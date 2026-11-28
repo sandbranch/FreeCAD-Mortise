@@ -1,0 +1,117 @@
+
+==== A3 split, post driven by spreadsheet
+  recompute[initial] -> 6 objects, bad=[], cyclic=None
+ -- sheet: post_w=260 post_x=0
+  recompute[sheet change] -> 5 objects, bad=[], cyclic=None
+   [ok  ] recompute clean
+   [ok  ] expressions applied (Width 260.0, Start.x 0.0)
+  fit[A3 w=260 x=0]
+   [ok  ] both final shapes valid
+   [ok  ] one solid each (tenon 1, mortise 1)
+   [ok  ] no interference between final shapes (0.000000)
+   [ok  ] mortise void 1733333.333 == tenon volume inside post box 1733333.333
+   [ok  ] void fully filled by tenon (leftover 0.000000)
+   [ok  ] void == T*W*L = 50.000*133.333*260.000 = 1733333.333
+   [ok  ] tenon centroid lies on tenon member axis
+ -- sheet: post_w=260 post_x=150
+  recompute[sheet change] -> 5 objects, bad=[], cyclic=None
+   [ok  ] recompute clean
+   [ok  ] expressions applied (Width 260.0, Start.x 150.0)
+  fit[A3 w=260 x=150]
+   [ok  ] both final shapes valid
+   [ok  ] one solid each (tenon 1, mortise 1)
+   [ok  ] no interference between final shapes (0.000000)
+   [ok  ] mortise void 1733333.333 == tenon volume inside post box 1733333.333
+   [ok  ] void fully filled by tenon (leftover 0.000000)
+   [ok  ] void == T*W*L = 50.000*133.333*260.000 = 1733333.333
+   [ok  ] tenon centroid lies on tenon member axis
+ -- sheet: post_w=180 post_x=-250
+  recompute[sheet change] -> 5 objects, bad=[], cyclic=None
+   [ok  ] recompute clean
+   [ok  ] expressions applied (Width 180.0, Start.x -250.0)
+  fit[A3 w=180 x=-250]
+   [ok  ] both final shapes valid
+   [ok  ] one solid each (tenon 1, mortise 1)
+   [ok  ] no interference between final shapes (0.000000)
+   [ok  ] mortise void 1200000.000 == tenon volume inside post box 1200000.000
+   [ok  ] void fully filled by tenon (leftover 0.000000)
+   [ok  ] void == T*W*L = 50.000*133.333*180.000 = 1200000.000
+   [ok  ] tenon centroid lies on tenon member axis
+
+==== B1 observer, post driven by spreadsheet, Post created first
+  recompute[initial] -> 3 objects, bad=[], cyclic=None
+  DAG order: ['Post', 'Params', 'Beam']
+ -- sheet: post_w=260 post_x=0
+  recompute[sheet change (one recompute)] -> 3 objects, bad=[], cyclic=None
+   [ok  ] one recompute leaves nothing touched
+  fit[B1 w=260 x=0 after ONE recompute]
+   [ok  ] both final shapes valid
+   [ok  ] one solid each (tenon 1, mortise 1)
+   [ok  ] no interference between final shapes (0.000000)
+   [ok  ] mortise void 1733333.333 == tenon volume inside post box 1733333.333
+   [ok  ] void fully filled by tenon (leftover 0.000000)
+   [ok  ] void == T*W*L = 50.000*133.333*260.000 = 1733333.333
+   [ok  ] tenon centroid lies on tenon member axis
+ -- sheet: post_w=260 post_x=150
+  recompute[sheet change (one recompute)] -> 3 objects, bad=[], cyclic=None
+   [ok  ] one recompute leaves nothing touched
+  fit[B1 w=260 x=150 after ONE recompute]
+   [ok  ] both final shapes valid
+   [ok  ] one solid each (tenon 1, mortise 1)
+   [ok  ] no interference between final shapes (0.000000)
+   [ok  ] mortise void 1733333.333 == tenon volume inside post box 1733333.333
+   [ok  ] void fully filled by tenon (leftover 0.000000)
+   [ok  ] void == T*W*L = 50.000*133.333*260.000 = 1733333.333
+   [ok  ] tenon centroid lies on tenon member axis
+ -- sheet: post_w=180 post_x=-250
+  recompute[sheet change (one recompute)] -> 3 objects, bad=[], cyclic=None
+   [ok  ] one recompute leaves nothing touched
+  fit[B1 w=180 x=-250 after ONE recompute]
+   [ok  ] both final shapes valid
+   [ok  ] one solid each (tenon 1, mortise 1)
+   [ok  ] no interference between final shapes (0.000000)
+   [ok  ] mortise void 1200000.000 == tenon volume inside post box 1200000.000
+   [ok  ] void fully filled by tenon (leftover 0.000000)
+   [ok  ] void == T*W*L = 50.000*133.333*180.000 = 1200000.000
+   [ok  ] tenon centroid lies on tenon member axis
+
+==== B1 observer, post driven by spreadsheet, Beam created first
+  recompute[initial] -> 4 objects, bad=[], cyclic=None
+  DAG order: ['Beam', 'Post', 'Params']
+ -- sheet: post_w=260 post_x=0
+  recompute[sheet change (one recompute)] -> 3 objects, bad=[], cyclic=None
+   [ok  ] one recompute leaves nothing touched
+  fit[B1 w=260 x=0 after ONE recompute]
+   [ok  ] both final shapes valid
+   [ok  ] one solid each (tenon 1, mortise 1)
+   [ok  ] no interference between final shapes (0.000000)
+   [ok  ] mortise void 1733333.333 == tenon volume inside post box 1733333.333
+   [ok  ] void fully filled by tenon (leftover 0.000000)
+   [ok  ] void == T*W*L = 50.000*133.333*260.000 = 1733333.333
+   [ok  ] tenon centroid lies on tenon member axis
+ -- sheet: post_w=260 post_x=150
+  recompute[sheet change (one recompute)] -> 3 objects, bad=[], cyclic=None
+   [ok  ] one recompute leaves nothing touched
+  fit[B1 w=260 x=150 after ONE recompute]
+   [ok  ] both final shapes valid
+   [ok  ] one solid each (tenon 1, mortise 1)
+   [ok  ] no interference between final shapes (0.000000)
+   [ok  ] mortise void 1733333.333 == tenon volume inside post box 1733333.333
+   [ok  ] void fully filled by tenon (leftover 0.000000)
+   [ok  ] void == T*W*L = 50.000*133.333*260.000 = 1733333.333
+   [ok  ] tenon centroid lies on tenon member axis
+ -- sheet: post_w=180 post_x=-250
+  recompute[sheet change (one recompute)] -> 3 objects, bad=[], cyclic=None
+   [ok  ] one recompute leaves nothing touched
+  fit[B1 w=180 x=-250 after ONE recompute]
+   [ok  ] both final shapes valid
+   [ok  ] one solid each (tenon 1, mortise 1)
+   [ok  ] no interference between final shapes (0.000000)
+   [ok  ] mortise void 1200000.000 == tenon volume inside post box 1200000.000
+   [ok  ] void fully filled by tenon (leftover 0.000000)
+   [ok  ] void == T*W*L = 50.000*133.333*180.000 = 1200000.000
+   [ok  ] tenon centroid lies on tenon member axis
+
+A3 failed checks: 0, B1 (post first): 0, B1 (beam first): 0
+SPIKE-OK
+

@@ -1,0 +1,339 @@
+######## B0: joint data on timbers, NO solver
+
+-- 1 initial: through tenon, beam end at post axis
+  recompute[1 initial: through tenon, beam end at post axis] -> 2 objects, bad=[], cyclic=None
+   [ok  ] recompute clean (no touched/invalid objects, no cycle)
+  fit[1 initial: through tenon, beam end at post axis]
+   [ok  ] both final shapes valid
+   [ok  ] one solid each (tenon 1, mortise 1)
+   [ok  ] no interference between final shapes (0.000000)
+   [ok  ] mortise void 1333333.333 == tenon volume inside post box 1333333.333
+   [ok  ] void fully filled by tenon (leftover 0.000000)
+   [ok  ] void == T*W*L = 50.000*133.333*200.000 = 1333333.333
+   [ok  ] tenon centroid lies on tenon member axis
+
+-- 2a move post +100 along beam axis (beam overlaps)
+  recompute[2a move post +100 along beam axis (beam overlaps)] -> 1 objects, bad=[], cyclic=None
+   [ok  ] recompute clean (no touched/invalid objects, no cycle)
+  fit[2a move post +100 along beam axis (beam overlaps)]
+   [ok  ] both final shapes valid
+   [ok  ] one solid each (tenon 1, mortise 1)
+   [FAIL] no interference between final shapes (2333333.333333)
+   [FAIL] mortise void 1333333.333 == tenon volume inside post box 3666666.667
+   [ok  ] void fully filled by tenon (leftover 0.000000)
+   [ok  ] void == T*W*L = 50.000*133.333*200.000 = 1333333.333
+   [ok  ] tenon centroid lies on tenon member axis
+
+-- 2b move post to x=-300 (beam end short of post)
+  recompute[2b move post to x=-300 (beam end short of post)] -> 1 objects, bad=[], cyclic=None
+   [ok  ] recompute clean (no touched/invalid objects, no cycle)
+  fit[2b move post to x=-300 (beam end short of post)]
+   [ok  ] both final shapes valid
+   [ok  ] one solid each (tenon 1, mortise 1)
+   [ok  ] no interference between final shapes (0.000000)
+   [FAIL] mortise void 1333333.333 == tenon volume inside post box 0.000
+   [FAIL] void fully filled by tenon (leftover 1333333.333333)
+   [ok  ] void == T*W*L = 50.000*133.333*200.000 = 1333333.333
+
+-- 3 move post sideways y=+20 (mortise off centre)
+  recompute[3 move post sideways y=+20 (mortise off centre)] -> 1 objects, bad=[], cyclic=None
+   [ok  ] recompute clean (no touched/invalid objects, no cycle)
+  fit[3 move post sideways y=+20 (mortise off centre)]
+   [ok  ] both final shapes valid
+   [ok  ] one solid each (tenon 1, mortise 1)
+   [ok  ] no interference between final shapes (0.000000)
+   [FAIL] mortise void 1333333.333 == tenon volume inside post box 0.000
+   [FAIL] void fully filled by tenon (leftover 1333333.333333)
+   [ok  ] void == T*W*L = 50.000*133.333*200.000 = 1333333.333
+
+-- 4 rotate beam 90 deg about post axis (enters other face)
+  recompute[4 rotate beam 90 deg about post axis (enters other face)] -> 2 objects, bad=[], cyclic=None
+   [ok  ] recompute clean (no touched/invalid objects, no cycle)
+  fit[4 rotate beam 90 deg about post axis (enters other face)]
+   [ok  ] both final shapes valid
+   [ok  ] one solid each (tenon 1, mortise 1)
+   [ok  ] no interference between final shapes (0.000000)
+   [ok  ] mortise void 1333333.333 == tenon volume inside post box 1333333.333
+   [ok  ] void fully filled by tenon (leftover 0.000000)
+   [ok  ] void == T*W*L = 50.000*133.333*200.000 = 1333333.333
+   [ok  ] tenon centroid lies on tenon member axis
+
+-- 5 change sections: post 250x250, beam 120x240
+  recompute[5 change sections: post 250x250, beam 120x240] -> 2 objects, bad=[], cyclic=None
+   [ok  ] recompute clean (no touched/invalid objects, no cycle)
+  fit[5 change sections: post 250x250, beam 120x240]
+   [ok  ] both final shapes valid
+   [ok  ] one solid each (tenon 1, mortise 1)
+   [ok  ] no interference between final shapes (0.000000)
+   [ok  ] mortise void 1600000.000 == tenon volume inside post box 1600000.000
+   [ok  ] void fully filled by tenon (leftover 0.000000)
+   [ok  ] void == T*W*L = 40.000*160.000*250.000 = 1600000.000
+   [ok  ] tenon centroid lies on tenon member axis
+
+-- 6 rotate BOTH 30 deg in plan (post roll 30, beam at 30 deg), beam to z=2000
+  recompute[6 rotate BOTH 30 deg in plan (post roll 30, beam at 30 deg), beam to z=2000] -> 2 objects, bad=[], cyclic=None
+   [ok  ] recompute clean (no touched/invalid objects, no cycle)
+  fit[6 rotate BOTH 30 deg in plan (post roll 30, beam at 30 deg), beam to z=2000]
+   [ok  ] both final shapes valid
+   [ok  ] one solid each (tenon 1, mortise 1)
+   [ok  ] no interference between final shapes (0.000000)
+   [ok  ] mortise void 1600000.000 == tenon volume inside post box 1600000.000
+   [ok  ] void fully filled by tenon (leftover 0.000000)
+   [ok  ] void == T*W*L = 40.000*160.000*250.000 = 1600000.000
+   [ok  ] tenon centroid lies on tenon member axis
+
+-- 7 roll post back to 0: beam now enters 30 deg oblique
+  recompute[7 roll post back to 0: beam now enters 30 deg oblique] -> 1 objects, bad=[], cyclic=None
+   [ok  ] recompute clean (no touched/invalid objects, no cycle)
+  fit[7 roll post back to 0: beam now enters 30 deg oblique]
+   [ok  ] both final shapes valid
+   [ok  ] one solid each (tenon 1, mortise 1)
+   [FAIL] no interference between final shapes (425588.884698)
+   [FAIL] mortise void 1847520.863 == tenon volume inside post box 2149349.317
+   [FAIL] void fully filled by tenon (leftover 123760.431713)
+   [ok  ] void == T*W*L = 40.000*160.000*288.675 = 1847520.863
+   [FAIL] tenon centroid lies on tenon member axis
+
+-- 8 blind tenon (still oblique)
+  recompute[8] -> 1 objects, bad=[], cyclic=None
+   [ok  ] recompute clean
+  fit[8 blind]
+   [ok  ] both final shapes valid
+   [ok  ] one solid each (tenon 1, mortise 1)
+   [ok  ] no interference between final shapes (0.000000)
+   [FAIL] mortise void 1847520.863 == tenon volume inside post box 1231680.576
+   [FAIL] void fully filled by tenon (leftover 615840.287808)
+   [FAIL] void == T*W*L = 40.000*160.000*192.450 = 1231680.576
+   [ok  ] tenon centroid lies on tenon member axis
+
+-- 9 swap beam start/end (tenon now on start end)
+  recompute[9 swap beam start/end (tenon now on start end)] -> 1 objects, bad=[], cyclic=None
+   [ok  ] recompute clean (no touched/invalid objects, no cycle)
+  fit[9 swap beam start/end (tenon now on start end)]
+   [ok  ] both final shapes valid
+   [ok  ] one solid each (tenon 1, mortise 1)
+   [ok  ] no interference between final shapes (0.000000)
+   [FAIL] mortise void 1847520.863 == tenon volume inside post box 1231680.576
+   [FAIL] void fully filled by tenon (leftover 615840.287808)
+   [FAIL] void == T*W*L = 40.000*160.000*192.450 = 1231680.576
+   [ok  ] tenon centroid lies on tenon member axis
+
+-- 10 translate both timbers by (500,500,-100)
+  recompute[10 translate both timbers by (500,500,-100)] -> 2 objects, bad=[], cyclic=None
+   [ok  ] recompute clean (no touched/invalid objects, no cycle)
+  fit[10 translate both timbers by (500,500,-100)]
+   [ok  ] both final shapes valid
+   [ok  ] one solid each (tenon 1, mortise 1)
+   [ok  ] no interference between final shapes (0.000000)
+   [ok  ] mortise void 1231680.576 == tenon volume inside post box 1231680.576
+   [ok  ] void fully filled by tenon (leftover 0.000000)
+   [ok  ] void == T*W*L = 40.000*160.000*192.450 = 1231680.576
+   [ok  ] tenon centroid lies on tenon member axis
+
+== spike_b0: 16 failed checks
+   FAILED: no interference between final shapes (2333333.333333)
+   FAILED: mortise void 1333333.333 == tenon volume inside post box 3666666.667
+   FAILED: mortise void 1333333.333 == tenon volume inside post box 0.000
+   FAILED: void fully filled by tenon (leftover 1333333.333333)
+   FAILED: mortise void 1333333.333 == tenon volume inside post box 0.000
+   FAILED: void fully filled by tenon (leftover 1333333.333333)
+   FAILED: no interference between final shapes (425588.884698)
+   FAILED: mortise void 1847520.863 == tenon volume inside post box 2149349.317
+   FAILED: void fully filled by tenon (leftover 123760.431713)
+   FAILED: tenon centroid lies on tenon member axis
+   FAILED: mortise void 1847520.863 == tenon volume inside post box 1231680.576
+   FAILED: void fully filled by tenon (leftover 615840.287808)
+   FAILED: void == T*W*L = 40.000*160.000*192.450 = 1231680.576
+   FAILED: mortise void 1847520.863 == tenon volume inside post box 1231680.576
+   FAILED: void fully filled by tenon (leftover 615840.287808)
+   FAILED: void == T*W*L = 40.000*160.000*192.450 = 1231680.576
+
+######## B1: joint data on timbers + observer solver
+
+-- 1 initial: through tenon, beam end at post axis
+  recompute[1 initial: through tenon, beam end at post axis] -> 2 objects, bad=[], cyclic=None
+   [ok  ] recompute clean (no touched/invalid objects, no cycle)
+  fit[1 initial: through tenon, beam end at post axis]
+   [ok  ] both final shapes valid
+   [ok  ] one solid each (tenon 1, mortise 1)
+   [ok  ] no interference between final shapes (0.000000)
+   [ok  ] mortise void 1333333.333 == tenon volume inside post box 1333333.333
+   [ok  ] void fully filled by tenon (leftover 0.000000)
+   [ok  ] void == T*W*L = 50.000*133.333*200.000 = 1333333.333
+   [ok  ] tenon centroid lies on tenon member axis
+
+-- 2a move post +100 along beam axis (beam overlaps)
+  recompute[2a move post +100 along beam axis (beam overlaps)] -> 2 objects, bad=[], cyclic=None
+   [ok  ] recompute clean (no touched/invalid objects, no cycle)
+  fit[2a move post +100 along beam axis (beam overlaps)]
+   [ok  ] both final shapes valid
+   [ok  ] one solid each (tenon 1, mortise 1)
+   [ok  ] no interference between final shapes (0.000000)
+   [ok  ] mortise void 1333333.333 == tenon volume inside post box 1333333.333
+   [ok  ] void fully filled by tenon (leftover 0.000000)
+   [ok  ] void == T*W*L = 50.000*133.333*200.000 = 1333333.333
+   [ok  ] tenon centroid lies on tenon member axis
+
+-- 2b move post to x=-300 (beam end short of post)
+  recompute[2b move post to x=-300 (beam end short of post)] -> 2 objects, bad=[], cyclic=None
+   [ok  ] recompute clean (no touched/invalid objects, no cycle)
+  fit[2b move post to x=-300 (beam end short of post)]
+   [ok  ] both final shapes valid
+   [ok  ] one solid each (tenon 1, mortise 1)
+   [ok  ] no interference between final shapes (0.000000)
+   [ok  ] mortise void 1333333.333 == tenon volume inside post box 1333333.333
+   [ok  ] void fully filled by tenon (leftover 0.000000)
+   [ok  ] void == T*W*L = 50.000*133.333*200.000 = 1333333.333
+   [ok  ] tenon centroid lies on tenon member axis
+
+-- 3 move post sideways y=+20 (mortise off centre)
+  recompute[3 move post sideways y=+20 (mortise off centre)] -> 2 objects, bad=[], cyclic=None
+   [ok  ] recompute clean (no touched/invalid objects, no cycle)
+  fit[3 move post sideways y=+20 (mortise off centre)]
+   [ok  ] both final shapes valid
+   [ok  ] one solid each (tenon 1, mortise 1)
+   [ok  ] no interference between final shapes (0.000000)
+   [ok  ] mortise void 1333333.333 == tenon volume inside post box 1333333.333
+   [ok  ] void fully filled by tenon (leftover 0.000000)
+   [ok  ] void == T*W*L = 50.000*133.333*200.000 = 1333333.333
+   [ok  ] tenon centroid lies on tenon member axis
+
+-- 4 rotate beam 90 deg about post axis (enters other face)
+  recompute[4 rotate beam 90 deg about post axis (enters other face)] -> 2 objects, bad=[], cyclic=None
+   [ok  ] recompute clean (no touched/invalid objects, no cycle)
+  fit[4 rotate beam 90 deg about post axis (enters other face)]
+   [ok  ] both final shapes valid
+   [ok  ] one solid each (tenon 1, mortise 1)
+   [ok  ] no interference between final shapes (0.000000)
+   [ok  ] mortise void 1333333.333 == tenon volume inside post box 1333333.333
+   [ok  ] void fully filled by tenon (leftover 0.000000)
+   [ok  ] void == T*W*L = 50.000*133.333*200.000 = 1333333.333
+   [ok  ] tenon centroid lies on tenon member axis
+
+-- 5 change sections: post 250x250, beam 120x240
+  recompute[5 change sections: post 250x250, beam 120x240] -> 2 objects, bad=[], cyclic=None
+   [ok  ] recompute clean (no touched/invalid objects, no cycle)
+  fit[5 change sections: post 250x250, beam 120x240]
+   [ok  ] both final shapes valid
+   [ok  ] one solid each (tenon 1, mortise 1)
+   [ok  ] no interference between final shapes (0.000000)
+   [ok  ] mortise void 1600000.000 == tenon volume inside post box 1600000.000
+   [ok  ] void fully filled by tenon (leftover 0.000000)
+   [ok  ] void == T*W*L = 40.000*160.000*250.000 = 1600000.000
+   [ok  ] tenon centroid lies on tenon member axis
+
+-- 6 rotate BOTH 30 deg in plan (post roll 30, beam at 30 deg), beam to z=2000
+  recompute[6 rotate BOTH 30 deg in plan (post roll 30, beam at 30 deg), beam to z=2000] -> 2 objects, bad=[], cyclic=None
+   [ok  ] recompute clean (no touched/invalid objects, no cycle)
+  fit[6 rotate BOTH 30 deg in plan (post roll 30, beam at 30 deg), beam to z=2000]
+   [ok  ] both final shapes valid
+   [ok  ] one solid each (tenon 1, mortise 1)
+   [ok  ] no interference between final shapes (0.000000)
+   [ok  ] mortise void 1600000.000 == tenon volume inside post box 1600000.000
+   [ok  ] void fully filled by tenon (leftover 0.000000)
+   [ok  ] void == T*W*L = 40.000*160.000*250.000 = 1600000.000
+   [ok  ] tenon centroid lies on tenon member axis
+
+-- 7 roll post back to 0: beam now enters 30 deg oblique
+  recompute[7 roll post back to 0: beam now enters 30 deg oblique] -> 2 objects, bad=[], cyclic=None
+   [ok  ] recompute clean (no touched/invalid objects, no cycle)
+  fit[7 roll post back to 0: beam now enters 30 deg oblique]
+   [ok  ] both final shapes valid
+   [ok  ] one solid each (tenon 1, mortise 1)
+   [ok  ] no interference between final shapes (0.000000)
+   [ok  ] mortise void 1847520.863 == tenon volume inside post box 1847520.863
+   [ok  ] void fully filled by tenon (leftover 0.000000)
+   [ok  ] void == T*W*L = 40.000*160.000*288.675 = 1847520.863
+   [ok  ] tenon centroid lies on tenon member axis
+
+-- 8 blind tenon (still oblique)
+  recompute[8] -> 2 objects, bad=[], cyclic=None
+   [ok  ] recompute clean
+  fit[8 blind]
+   [ok  ] both final shapes valid
+   [ok  ] one solid each (tenon 1, mortise 1)
+   [ok  ] no interference between final shapes (0.000000)
+   [ok  ] mortise void 1231680.576 == tenon volume inside post box 1231680.576
+   [ok  ] void fully filled by tenon (leftover 0.000000)
+   [ok  ] void == T*W*L = 40.000*160.000*192.450 = 1231680.576
+   [ok  ] tenon centroid lies on tenon member axis
+
+-- 9 swap beam start/end (tenon now on start end)
+  recompute[9 swap beam start/end (tenon now on start end)] -> 2 objects, bad=[], cyclic=None
+   [ok  ] recompute clean (no touched/invalid objects, no cycle)
+  fit[9 swap beam start/end (tenon now on start end)]
+   [ok  ] both final shapes valid
+   [ok  ] one solid each (tenon 1, mortise 1)
+   [ok  ] no interference between final shapes (0.000000)
+   [ok  ] mortise void 1231680.576 == tenon volume inside post box 1231680.576
+   [ok  ] void fully filled by tenon (leftover 0.000000)
+   [ok  ] void == T*W*L = 40.000*160.000*192.450 = 1231680.576
+   [ok  ] tenon centroid lies on tenon member axis
+
+-- 10 translate both timbers by (500,500,-100)
+  recompute[10 translate both timbers by (500,500,-100)] -> 2 objects, bad=[], cyclic=None
+   [ok  ] recompute clean (no touched/invalid objects, no cycle)
+  fit[10 translate both timbers by (500,500,-100)]
+   [ok  ] both final shapes valid
+   [ok  ] one solid each (tenon 1, mortise 1)
+   [ok  ] no interference between final shapes (0.000000)
+   [ok  ] mortise void 1231680.576 == tenon volume inside post box 1231680.576
+   [ok  ] void fully filled by tenon (leftover 0.000000)
+   [ok  ] void == T*W*L = 40.000*160.000*192.450 = 1231680.576
+   [ok  ] tenon centroid lies on tenon member axis
+
+-- 11 save, close, reopen
+   [ok  ] reopened shapes match saved (54674758.4, 186268319.4)
+   states after open: all clean
+
+-- 11b after reopen: move post to (0,0,0)
+  recompute[11b after reopen: move post to (0,0,0)] -> 2 objects, bad=[], cyclic=None
+   [ok  ] recompute clean (no touched/invalid objects, no cycle)
+  fit[11b after reopen: move post to (0,0,0)]
+   [ok  ] both final shapes valid
+   [ok  ] one solid each (tenon 1, mortise 1)
+   [ok  ] no interference between final shapes (0.000000)
+   [ok  ] mortise void 1231680.576 == tenon volume inside post box 1231680.576
+   [ok  ] void fully filled by tenon (leftover 0.000000)
+   [ok  ] void == T*W*L = 40.000*160.000*192.450 = 1231680.576
+   [ok  ] tenon centroid lies on tenon member axis
+
+-- 12 undo
+  recompute[12 moved] -> 2 objects, bad=[], cyclic=None
+  fit[12 moved]
+   [ok  ] both final shapes valid
+   [ok  ] one solid each (tenon 1, mortise 1)
+   [ok  ] no interference between final shapes (0.000000)
+   [ok  ] mortise void 1478016.691 == tenon volume inside post box 1478016.691
+   [ok  ] void fully filled by tenon (leftover 0.000000)
+   [ok  ] void == T*W*L = 40.000*160.000*230.940 = 1478016.691
+   [ok  ] tenon centroid lies on tenon member axis
+   [ok  ] move changed the tenon timber
+   [ok  ] post parameters restored by undo
+  recompute[12 undone] -> 2 objects, bad=[], cyclic=None
+   [ok  ] recompute clean after undo
+   [ok  ] both timbers back to pre-move volume after undo+recompute
+  fit[12 undone]
+   [ok  ] both final shapes valid
+   [ok  ] one solid each (tenon 1, mortise 1)
+   [ok  ] no interference between final shapes (0.000000)
+   [ok  ] mortise void 1231680.576 == tenon volume inside post box 1231680.576
+   [ok  ] void fully filled by tenon (leftover 0.000000)
+   [ok  ] void == T*W*L = 40.000*160.000*192.450 = 1231680.576
+   [ok  ] tenon centroid lies on tenon member axis
+  recompute[12 redone] -> 2 objects, bad=[], cyclic=None
+  fit[12 redone]
+   [ok  ] both final shapes valid
+   [ok  ] one solid each (tenon 1, mortise 1)
+   [ok  ] no interference between final shapes (0.000000)
+   [ok  ] mortise void 1478016.691 == tenon volume inside post box 1478016.691
+   [ok  ] void fully filled by tenon (leftover 0.000000)
+   [ok  ] void == T*W*L = 40.000*160.000*230.940 = 1478016.691
+   [ok  ] tenon centroid lies on tenon member axis
+
+== spike_b1: 0 failed checks
+solver touches (first 10): [('Post', 'Start', 'Beam'), ('Post', 'Start', 'Beam'), ('Post', 'Start', 'Beam'), ('Post', 'Start', 'Beam'), ('Post', 'Width', 'Beam'), ('Post', 'Roll', 'Beam'), ('Post', 'Roll', 'Beam'), ('Beam', 'Joints', 'Post'), ('Beam', 'Start', 'Post'), ('Post', 'Start', 'Beam')] total 14
+
+B0 failed checks: 16, B1 failed checks: 0
+SPIKE-OK
+

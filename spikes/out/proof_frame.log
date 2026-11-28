@@ -1,0 +1,106 @@
+
+-- frame as built
+  recompute[frame as built] -> 11 objects, bad=[], cyclic=None
+   [ok  ] recompute clean
+   [ok  ] Post1 valid single solid
+   [ok  ] Post2 valid single solid
+   [ok  ] Girt valid single solid
+   [ok  ] Tie valid single solid
+   [ok  ] no interference Post1/Post2 (0.000000)
+   [ok  ] no interference Post1/Girt (0.000000)
+   [ok  ] no interference Post1/Tie (0.000000)
+   [ok  ] no interference Post2/Girt (0.000000)
+   [ok  ] no interference Post2/Tie (0.000000)
+   [ok  ] no interference Girt/Tie (0.000000)
+   [ok  ] Post1 mortise voids 2355555.6 == sum of tenons 2355555.6
+   [ok  ] Post1 mortises fully filled (leftover 0.000000)
+   [ok  ] Post2 mortise voids 1466666.7 == sum of tenons 1466666.7
+   [ok  ] Post2 mortises fully filled (leftover 0.000000)
+
+-- post 2 moved 600 out along the girt (girt end NOT edited)
+  recompute[post 2 moved 600 out along the girt (girt end NOT edited)] -> 4 objects, bad=[], cyclic=None
+   [ok  ] recompute clean
+   [ok  ] Post1 valid single solid
+   [ok  ] Post2 valid single solid
+   [ok  ] Girt valid single solid
+   [ok  ] Tie valid single solid
+   [ok  ] no interference Post1/Post2 (0.000000)
+   [ok  ] no interference Post1/Girt (0.000000)
+   [ok  ] no interference Post1/Tie (0.000000)
+   [ok  ] no interference Post2/Girt (0.000000)
+   [ok  ] no interference Post2/Tie (0.000000)
+   [ok  ] no interference Girt/Tie (0.000000)
+   [ok  ] Post1 mortise voids 2355555.6 == sum of tenons 2355555.6
+   [ok  ] Post1 mortises fully filled (leftover 0.000000)
+   [ok  ] Post2 mortise voids 1466666.7 == sum of tenons 1466666.7
+   [ok  ] Post2 mortises fully filled (leftover 0.000000)
+
+-- negative: post 2 moved 300 sideways, girt axis now misses it
+   invalid/touched objects: {'Post2': ['Touched'], 'GirtPost2': ['Touched', 'Invalid']}
+   [ok  ] joint reports the error (Invalid)
+   [ok  ] post 2 left un-recomputed (Touched) rather than silently wrong
+   Girt state: ['Up-to-date'] (keeps last good shape)
+
+-- girt end moved onto post 2 again: errors clear, girt skewed in plan
+  recompute[girt end moved onto post 2 again: errors clear, girt skewed in plan] -> 7 objects, bad=[], cyclic=None
+   [ok  ] recompute clean
+   [ok  ] Post1 valid single solid
+   [ok  ] Post2 valid single solid
+   [ok  ] Girt valid single solid
+   [ok  ] Tie valid single solid
+   [ok  ] no interference Post1/Post2 (0.000000)
+   [ok  ] no interference Post1/Girt (0.000000)
+   [ok  ] no interference Post1/Tie (0.000000)
+   [ok  ] no interference Post2/Girt (0.000000)
+   [ok  ] no interference Post2/Tie (0.000000)
+   [ok  ] no interference Girt/Tie (0.000000)
+   [ok  ] Post1 mortise voids 2360639.3 == sum of tenons 2360639.3
+   [ok  ] Post1 mortises fully filled (leftover 0.000000)
+   [ok  ] Post2 mortise voids 1471750.4 == sum of tenons 1471750.4
+   [ok  ] Post2 mortises fully filled (leftover -0.000000)
+
+-- post 1 to 260x260, girt raised to 2600 and deepened to 250
+  recompute[post 1 to 260x260, girt raised to 2600 and deepened to 250] -> 9 objects, bad=[], cyclic=None
+   [ok  ] recompute clean
+   [ok  ] Post1 valid single solid
+   [ok  ] Post2 valid single solid
+   [ok  ] Girt valid single solid
+   [ok  ] Tie valid single solid
+   [ok  ] no interference Post1/Post2 (0.000000)
+   [ok  ] no interference Post1/Girt (0.000000)
+   [ok  ] no interference Post1/Tie (0.000000)
+   [ok  ] no interference Post2/Girt (0.000000)
+   [ok  ] no interference Post2/Tie (0.000000)
+   [ok  ] no interference Girt/Tie (0.000000)
+   [ok  ] Post1 mortise voids 3329732.4 == sum of tenons 3329732.4
+   [ok  ] Post1 mortises fully filled (leftover 0.000000)
+   [ok  ] Post2 mortise voids 1672443.7 == sum of tenons 1672443.7
+   [ok  ] Post2 mortises fully filled (leftover 0.000000)
+
+-- tie swung 31 deg in plan (oblique entry into post 1)
+  recompute[tie swung 31 deg in plan (oblique entry into post 1)] -> 4 objects, bad=[], cyclic=None
+   [ok  ] recompute clean
+   [ok  ] Post1 valid single solid
+   [ok  ] Post2 valid single solid
+   [ok  ] Girt valid single solid
+   [ok  ] Tie valid single solid
+   [ok  ] no interference Post1/Post2 (0.000000)
+   [ok  ] no interference Post1/Girt (0.000000)
+   [ok  ] no interference Post1/Tie (0.000000)
+   [ok  ] no interference Post2/Girt (0.000000)
+   [ok  ] no interference Post2/Tie (0.000000)
+   [ok  ] no interference Girt/Tie (0.000000)
+   [ok  ] Post1 mortise voids 3521774.6 == sum of tenons 3521774.6
+   [ok  ] Post1 mortises fully filled (leftover 0.000000)
+   [ok  ] Post2 mortise voids 1672443.7 == sum of tenons 1672443.7
+   [ok  ] Post2 mortises fully filled (leftover 0.000000)
+
+== proof_frame: 0 failed checks
+DAG (dependents first): ['Post2', 'Post1', 'Girt', 'GirtPost2', 'GirtPost1', 'GirtMember', 'Post2Member', 'Tie', 'TiePost1', 'Post1Member', 'TieMember']
+gui: importing FreeCADGui
+gui: getDocument
+gui: view
+gui: timber display modes [['Flat Lines', 'Shaded', 'Wireframe', 'Points']]
+screenshot written
+tree children of Post1: ['Post1Member']
+SPIKE-OK

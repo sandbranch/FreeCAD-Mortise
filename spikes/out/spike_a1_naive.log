@@ -1,0 +1,54 @@
+
+==== A1 LinkList (cycle)
+  Beam.OutList ['Joint']  Joint.OutList ['Beam', 'Post']
+3e-08 <App> Document.cpp(2504): The graph must be a DAG.
+0.132237 <App> Document.cpp(2760): a1#Joint still touched after recompute
+  recompute[initial] -> 6 objects, bad=[('Joint', ['Touched'])], cyclic=DocumentObject::getOutListRecursive(): cyclic dependency detected!
+  fit[initial]
+   [ok  ] both final shapes valid
+   [ok  ] one solid each (tenon 1, mortise 1)
+   [ok  ] no interference between final shapes (0.000000)
+   [ok  ] mortise void 1333333.333 == tenon volume inside post box 1333333.333
+   [ok  ] void fully filled by tenon (leftover 0.000000)
+   [ok  ] void == T*W*L = 50.000*133.333*200.000 = 1333333.333
+   [ok  ] tenon centroid lies on tenon member axis
+  -- move post +100 x and widen to 260 (only the post is edited)
+  touched before recompute: ['Post', 'Joint']
+0.190137 <App> Document.cpp(2504): The graph must be a DAG.
+0.310122 <App> Document.cpp(2760): a1#Joint still touched after recompute
+  recompute[after post move] -> 6 objects, bad=[('Joint', ['Touched'])], cyclic=DocumentObject::getOutListRecursive(): cyclic dependency detected!
+  fit[after post move]
+   [ok  ] both final shapes valid
+   [ok  ] one solid each (tenon 1, mortise 1)
+   [ok  ] no interference between final shapes (0.000000)
+   [ok  ] mortise void 1333333.333 == tenon volume inside post box 1333333.333
+   [ok  ] void fully filled by tenon (leftover 0.000000)
+   [ok  ] void == T*W*L = 50.000*133.333*200.000 = 1333333.333
+   [ok  ] tenon centroid lies on tenon member axis
+
+==== A2 LinkListHidden back-link
+  Beam.OutList []  Joint.OutList ['Beam', 'Post']
+  recompute[initial] -> 3 objects, bad=[], cyclic=None
+  fit[initial]
+   [ok  ] both final shapes valid
+   [ok  ] one solid each (tenon 1, mortise 1)
+   [ok  ] no interference between final shapes (0.000000)
+   [ok  ] mortise void 1333333.333 == tenon volume inside post box 1333333.333
+   [ok  ] void fully filled by tenon (leftover 0.000000)
+   [ok  ] void == T*W*L = 50.000*133.333*200.000 = 1333333.333
+   [ok  ] tenon centroid lies on tenon member axis
+  -- move post +100 x and widen to 260 (only the post is edited)
+  touched before recompute: ['Post']
+  recompute[after post move] -> 2 objects, bad=[], cyclic=None
+  fit[after post move]
+   [ok  ] both final shapes valid
+   [ok  ] one solid each (tenon 1, mortise 1)
+   [FAIL] no interference between final shapes (2333333.333333)
+   [FAIL] mortise void 1333333.333 == tenon volume inside post box 3666666.667
+   [ok  ] void fully filled by tenon (leftover 0.000000)
+   [ok  ] void == T*W*L = 50.000*133.333*200.000 = 1333333.333
+   [ok  ] tenon centroid lies on tenon member axis
+
+expected failures above are the finding; spike ran to completion
+SPIKE-OK
+
