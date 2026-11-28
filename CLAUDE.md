@@ -1055,3 +1055,48 @@ sills are one length (no scarf yet).
 post (TRADA p115: near the tying joint but not in it; p51 bridle scarf);
 no roof (rafters, purlins) yet; no floor; the frame's parameters are the
 same for every bay; brace and jowl sizes are chosen.
+
+### Step 4, piece 3 (2026-11-29): cut list / bill of materials
+
+`freecad/mortise/cutlist.py` (pure): `stock_extents(frame, plan)` is the
+extent along the member frame of the body, jowl and every added solid
+(tenons, laps, blades): exact for the convex solids; a curved body adds 33
+samples of its arc, which include the mid-length section where the bow is
+largest (by symmetry), so that is exact too. `rows(timbers, joints)`:
+Timber lines (section, stock length, jowl, curve and blank, joints on it,
+machined volume), Peg lines per joint (diameter, finished length = the
+peg's length through the timbers, count), Wedge lines, totals per peg
+diameter, per section (count, total length) and the total volume.
+`features.timber_plan` (factored out of `Timber.execute`), `cut_list`,
+`make_cut_list_sheet` (a `CutList` Spreadsheet, refilled on a second run;
+text cells quoted so "200 x 200" stays text), `write_cut_list_csv`;
+command `Mortise_CutList` (sheet, plus `<doc>_cutlist.csv` beside a saved
+document; no file dialog, so it runs headless and in the GUI test).
+Lengths are finished sizes; the book gives no allowances, so none are
+added (the README says to add them).
+
+**Verification (2026-11-29):**
+- `python3 -m pytest tests`: 106 passed (4 new in `tests/test_cutlist.py`:
+  a girt between posts 2000 apart with Fig AIII.1 tenons is 2000 - 200 +
+  2 x 89 = 1978 long; frame: a post = foot tenon + body to the tie
+  underside + the jowl tenon into the tie (2728), plates bay + overhangs,
+  40 pegs of 19 mm, stock counts per section; curved blank deeper than the
+  section by the rise; CSV round trip).
+- `tests/run_freecad_tests.sh cutlist`: 24 checks, 0 failed
+  (`MORTISE_CUTLIST_OK`): every timber's stock length against the final
+  OCCT shape's tight bounding box (`optimalBoundingBox`) in the member's
+  own frame, worst difference under the 0.1 mm rounding, for a one bay
+  frame, after a +400 bay length sheet edit, for curved braces and for a
+  tusk tenon (beam 1695 = 1500 - 100 + 200 through + 95 projection); total
+  volume equals the shapes; pegs per diameter (19 mm: 40) equal the
+  cylinders counted on the joints' shapes; spreadsheet cells equal the row
+  values; the CSV holds the same rows; bay +400 makes plates and sills
+  exactly 400 longer, posts and ties unchanged; the curved blank (100 x
+  226) matches the shape (100.0 x 225.6); a tusk wedge gets its own line.
+  GUI: the Cut list command makes the sheet and the CSV beside the saved
+  document.
+
+**Open questions:** no grouping of identical timbers into one line with a
+quantity (each timber keeps its own label, which a frame needs for
+assembly marks); no allowances; peg stock length (pegs are made longer
+and tapered, TRADA p51) is not added.

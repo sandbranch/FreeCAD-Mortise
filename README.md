@@ -172,6 +172,17 @@ drops, reaches, rise and straight ends, sills), so editing a cell moves
 the frame and every joint follows. Plates and sills are single timbers
 over all bays (no scarfs yet).
 
+Cut list (**Mortise > Cut list**, or `features.cut_list(doc)`,
+`make_cut_list_sheet(doc)`, `write_cut_list_csv(doc, path)`): one line per
+timber with its section, the stock length including its tenons, laps and
+scarf blades, its jowl or curve (a curved brace's blank: chord length and
+depth including the bow) and the joints on it; a line per joint with pegs
+(diameter, finished length through the timbers, count) and per wedge;
+totals of pegs per diameter, stock per section, timber volume. The command
+fills a `CutList` spreadsheet and, for a saved document, writes
+`<document>_cutlist.csv` beside it. Lengths are finished sizes: add your
+own allowance for trimming and green oak over-length.
+
 Halved scarf: `ScarfPlane` Width = face-halved (each piece keeps its full
 depth), Height = edge-halved; `ScarfEnds` Bladed (a thin blade on each tip
 goes into a slot in the other piece's abutment), Bridled (each tip is
@@ -322,6 +333,8 @@ App.ActiveDocument.recompute()
   registry; adding a type means adding a module there.
 - `freecad/mortise/frames.py`: the box frame layout as expressions in the
   frame parameters (pure Python).
+- `freecad/mortise/cutlist.py`: cut list rows, stock extents, CSV (pure
+  Python).
 - `freecad/mortise/shapes.py`: OCCT solids from the core descriptions.
 - `freecad/mortise/features.py`: Member, Joint, Timber and view providers.
 - `freecad/mortise/taskpanels.py`, `commands.py`, `init_gui.py`: GUI.
@@ -331,7 +344,7 @@ App.ActiveDocument.recompute()
 
 ```sh
 python3 -m pytest tests              # pure core, joint types, traditions; no FreeCAD needed
-tests/run_freecad_tests.sh           # headless, joint library, step 3, tying joints, step 4, frame and GUI tests in Flatpak FreeCAD
+tests/run_freecad_tests.sh           # headless, joint library, step 3, tying joints, step 4, frame, cut list and GUI tests in Flatpak FreeCAD
 ```
 
 The FreeCAD runner caps memory at 2 GB, runs the GUI test under `xvfb-run`

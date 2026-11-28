@@ -397,25 +397,7 @@ class Timber(_Proxy):
         obj.setEditorMode("Placement", 2)
 
     def execute(self, obj):
-        member = obj.Member
-        if member is None or not is_type(member, Member):
-            raise ValueError("%s: no Member linked" % obj.Label)
-        listed = [j for j in obj.Joints if is_type(j, Joint)]
-        used = [j for j in listed if member in (j.TenonMember, j.MortiseMember)]
-        notes = []
-        for j in joints_on(member):
-            if j not in used:
-                used.append(j)
-                notes.append("%s acts on this timber but is not in Joints "
-                             "(run Mortise > Repair joint links)" % j.Label)
-        items = []
-        for j in used:
-            try:
-                res = result_of(j)
-            except ValueError as e:
-                raise ValueError("%s: joint %s: %s" % (obj.Label, j.Label, e)) from None
-            items.append((j.Label, res.cuts[0 if j.TenonMember == member else 1]))
-        plan = core.plan_cuts(frame_of(member), items)
+        plan, notes, _used = timber_plan(obj)
         if plan.errors:
             raise ValueError("%s: %s" % (obj.Label, "; ".join(plan.errors)))
         notes += plan.warnings
@@ -436,6 +418,85 @@ class Timber(_Proxy):
             want = obj.Label + " member"
             if obj.Member.Label != want:
                 obj.Member.Label = want
+
+
+def timber_plan(obj):
+    """(core.MemberPlan, notes, [(joint, JointResult)]) of a Timber, from
+    its Member and the joints on it (parameters only)."""
+    member = obj.Member
+    if member is None or not is_type(member, Member):
+        raise ValueError("%s: no Member linked" % obj.Label)
+    listed = [j for j in obj.Joints if is_type(j, Joint)]
+    used = [j for j in listed if member in (j.TenonMember, j.MortiseMember)]
+    notes = []
+    for j in joints_on(member):
+        if j not in used:
+            used.append(j)
+            notes.append("%s acts on this timber but is not in Joints "
+                         "(run Mortise > Repair joint links)" % j.Label)
+    items, results = [], []
+    for j in used:
+        try:
+            res = result_of(j)
+        except ValueError as e:
+            raise ValueError("%s: joint %s: %s" % (obj.Label, j.Label, e)) from None
+        items.append((j.Label, res.cuts[0 if j.TenonMember == member else 1]))
+        results.append((j, res))
+    return core.plan_cuts(frame_of(member), items), notes, results
+
+
+# ---------------------------------------------------------------- cut list
+def cut_list(doc):
+    """Cut list rows (cutlist.COLUMNS) for every Timber and Joint in a
+    document, in document order."""
+    from . import cutlist
+    ts, seen, jres = [], set(), []
+    for o in doc.Objects:
+        if not is_type(o, Timber):
+            continue
+        plan, _notes, results = timber_plan(o)
+        vol = o.Shape.Volume / 1e9 if not o.Shape.isNull() else None
+        ts.append((o.Label, frame_of(o.Member), plan,
+                   ["%s (%s)" % (j.Label, j.JointType) for j, _r in results], vol))
+        for j, r in results:
+            if j.Name not in seen:
+                seen.add(j.Name)
+                jres.append((j.Label, r))
+    return cutlist.rows(ts, jres)
+
+
+def write_cut_list_csv(doc, path):
+    from . import cutlist
+    table = cut_list(doc)
+    with open(path, "w", newline="") as fh:
+        cutlist.to_csv(table, fh)
+    return table
+
+
+def make_cut_list_sheet(doc, name="CutList"):
+    """Write the cut list into a Spreadsheet (made, or cleared and
+    refilled). Returns (sheet, rows)."""
+    from . import cutlist
+    table = cut_list(doc)
+    sheet = doc.getObject(name)
+    if sheet is None or sheet.TypeId != "Spreadsheet::Sheet":
+        sheet = doc.addObject("Spreadsheet::Sheet", name)
+        sheet.Label = "Cut list"
+    else:
+        sheet.clearAll()
+    cols = [chr(ord("A") + i) for i in range(len(cutlist.COLUMNS))]
+    for c, h in zip(cols, cutlist.COLUMNS):
+        sheet.set("%s1" % c, h)
+    for r, row in enumerate(table, start=2):
+        for c, h in zip(cols, cutlist.COLUMNS):
+            v = row[h]
+            if v == "" or v is None:
+                continue
+            # a leading quote keeps text text (a section "200 x 200" is not
+            # a formula); numbers stay numbers
+            sheet.set("%s%d" % (c, r), repr(v) if isinstance(v, (int, float)) else "'" + str(v))
+    doc.recompute()
+    return sheet, table
 
 
 # ----------------------------------------------------------------- helpers

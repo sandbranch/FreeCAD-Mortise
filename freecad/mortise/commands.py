@@ -251,7 +251,38 @@ class BoxFrameCommand:
         taskpanels.show_frame_panel()
 
 
+class CutListCommand:
+    def GetResources(self):
+        return {"MenuText": "Cut list",
+                "ToolTip": "Write the cut list (each timber's section and length "
+                           "including tenons, joints, pegs and wedges, totals per peg "
+                           "diameter and per section) into a CutList spreadsheet, and "
+                           "to <document>_cutlist.csv beside a saved document"}
+
+    def IsActive(self):
+        return App.ActiveDocument is not None and not Gui.Control.activeDialog()
+
+    def Activated(self):
+        import os
+        doc = App.ActiveDocument
+        doc.openTransaction("Cut list")
+        try:
+            sheet, table = features.make_cut_list_sheet(doc)
+        except ValueError as e:
+            doc.abortTransaction()
+            App.Console.PrintWarning("Mortise: %s\n" % e)
+            return
+        doc.commitTransaction()
+        msg = "Mortise: cut list in %s (%d rows)" % (sheet.Label, len(table))
+        if doc.FileName:
+            path = os.path.splitext(doc.FileName)[0] + "_cutlist.csv"
+            features.write_cut_list_csv(doc, path)
+            msg += ", %s" % path
+        App.Console.PrintMessage(msg + "\n")
+
+
 Gui.addCommand("Mortise_NewTimber", NewTimberCommand())
+Gui.addCommand("Mortise_CutList", CutListCommand())
 Gui.addCommand("Mortise_BoxFrame", BoxFrameCommand())
 Gui.addCommand("Mortise_Joint", JointCommand())
 Gui.addCommand("Mortise_MortiseTenon", MortiseTenonCommand())
@@ -261,5 +292,5 @@ Gui.addCommand("Mortise_TyingJoint", TyingJointCommand())
 
 TOOLBAR = ["Mortise_NewTimber", "Mortise_Joint", "Mortise_MortiseTenon",
            "Mortise_TyingJoint"]
-MENU = TOOLBAR + ["Separator", "Mortise_BoxFrame", "Separator", "Mortise_Tradition",
-                  "Mortise_RepairLinks"]
+MENU = TOOLBAR + ["Separator", "Mortise_BoxFrame", "Separator", "Mortise_CutList",
+                  "Separator", "Mortise_Tradition", "Mortise_RepairLinks"]

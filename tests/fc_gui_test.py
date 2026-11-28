@@ -766,6 +766,14 @@ def run_step4(chk):
     doc.redo()
     chk(fc.recompute(log, doc, "frame redo"), "redo clean")
     doc.saveAs(os.path.join(fc.OUT, "mortise_gui_step4.FCStd"))
+    csvp = os.path.join(fc.OUT, "mortise_gui_step4_cutlist.csv")
+    if os.path.exists(csvp):
+        os.remove(csvp)
+    Gui.runCommand("Mortise_CutList")
+    Gui.updateGui()
+    cl = doc.getObject("CutList")
+    chk(cl is not None and cl.get("A1") == "Kind" and os.path.exists(csvp),
+        "Cut list command: sheet and %s" % os.path.basename(csvp))
 
 
 def finish():
