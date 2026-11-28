@@ -530,3 +530,141 @@ All figures sit in `core.PLACEHOLDER_PROPORTIONS` with their source.
   migration could come with step 3.
 - The tusk wedge and the pegs are drawn as the Joint's shape, not as
   separate objects (no BOM entry per peg yet).
+
+### Step 3 started (2026-11-28): traditions, TRADA green oak, brace, halved scarfs
+
+Source: TRADA *Green oak in construction* (2007), David's decision; what it
+gives per joint is in "Source for step 3" above.
+
+**Tradition layer** (`freecad/mortise/traditions.py`, pure Python). A
+`Tradition` answers every auto proportion and detail convention through
+one call, `get(key, **context)`; each `Rule` carries a status (sourced,
+example, chosen) and its source, and a tradition falls back to its base
+for keys it does not define (`status(key)` then says "inherited"). Joint
+types no longer read `core.PLACEHOLDER_PROPORTIONS`; `core.joint_layout`
+takes the tradition. Profiles: **Placeholder (step 2)** (exactly the step
+2 values) and **TRADA green oak (UK)** (19 mm pegs, hole centre 1.5 D from
+the face, 3 mm drawbore, 4 % cross-grain shrinkage, Fig AIII.1 tenon:
+38 mm thick at most half the width, full depth, 89 mm blind at most 2/3 of
+the room, 12.5 mm clearance; tenon face distance 38 mm; book-silent keys
+inherited).
+
+**Where the setting lives, and why.** A `Tradition` enum on every Joint,
+defaulting at creation from a document-level setting (`doc.Meta
+["MortiseTradition"]`, saved in the file; Mortise > Joint tradition) or,
+without one, TRADA. Chosen over a live document-wide property that joints
+follow, because: a tradition is a design decision recorded with the joint,
+so changing a default never silently re-proportions joints already drawn
+(switching all of them is one explicit action, `set_default_tradition(...,
+joints_too=True)`, one undo step); a frame can mix traditions (a repair in
+another style, a UK frame with one Japanese joint); copy/paste between
+documents keeps a joint's look; and there is no extra link in the DAG. A
+per-frame setting needs a Frame object, which does not exist yet; the
+Meta default is where a future Frame object's setting would slot in.
+Verified: the Meta change itself is not recorded by FreeCAD's undo (log:
+`UndoNames` empty after setting only the default); joint switches are.
+
+**Old files.** On restore, a Joint without the Tradition property gets
+"Placeholder (step 2)". Two auto semantics changed, both migrated:
+`DrawboreOffset` 0 meant "no drawbore" and now means auto (a stored 0
+becomes `PlainPinned` = True), `MortiseClearance` 0 is now auto (the
+placeholder's auto is 0). Fixture `tests/fixtures/step2_joints.FCStd`
+(made by `make_step2_fixture.py` at cf3b0e6) opens with all eight timber
+volumes equal to the step 2 values to 1e-6 mm^3, also after a forced full
+recompute and save/reopen. Step 1 and 2 suites pin new joints to the
+placeholder (`fc_common.pin_legacy()`) and pass unchanged.
+
+**New properties:** `Tradition`, `TenonFace` (Centred / +y face / -y face:
+the tradition's face distance; the member frame's y is not a consistent
+"outside of the wall" across members, so it is not applied by default),
+`PlainPinned`, `TenonDepth` (brace), `ScarfEnds`, `BladeLength`,
+`BladeThickness`; result `Drying`.
+
+**Peg and drying checks** (item 4), warnings, TRADA only (the placeholder
+returns None for these rules, so step 2 warnings are unchanged): less than
+one peg diameter of timber from a hole to the mortise face, the tenon's
+edges, between holes (centres 2 D, chosen) or the tenon end (relish 1.5 D);
+drawbore less than 4 % of the face-to-peg distance (the draw would be lost
+to drying; derived from p54 and p55, e.g. a peg 90 mm into a 300 post
+warns, 70 mm does not); halved scarf hole to tip. `Drying` notes: member
+depth shrinkage, face-to-peg shrinkage vs draw, the brace shoulder gap
+(4 % of brace depth / cos of the entry angle), wedge re-drive (tusk).
+
+**New joint types** (registry order keeps the step 2 types first):
+- `BraceTenon` (Fig 5.23): brace in the frame plane; tenon tile
+  (nu, mu) = (0, mu_lo), (0, mu_hi), (L, hi(L)), (L, lo(L)), the edge on
+  the side the brace leans to cut square, the other along the slope, end
+  parallel to the face, full brace depth; one convex hexahedron.
+  Errors: brace out of the plane or rolled, tenon too deep for the angle
+  (the two edges meet), peg holes breaking into an edge. The Joint command
+  offers it first for ends more than 10 deg off square.
+- `HalvedScarf` (Figs 5.29b, 5.30): face- or edge-halved; ends bladed
+  (thin full-depth blade on each tip into a slot in the other abutment),
+  bridled (tongue on each abutment, tip forked over it) or plain; Auto =
+  the book's pairings. TRADA prefers it for collinear pairs
+  (`preferred_scarf`). Length 4 x depth (Sobon), blade a quarter of the
+  depth long and half the stock it is cut from thick: chosen.
+
+**Verification (2026-11-28):**
+- `python3 -m pytest tests`: 56 passed (38 step 1/2, 11
+  `test_traditions.py`: the Fig AIII.1 joint rebuilt from the TRADA profile
+  to the book's numbers (38 / 150 / 89, clearance in 10-15, 19 mm peg, 19 mm
+  of timber to the face, 16 mm to the shoulder in the tenon, 75/75, no
+  warnings), Fig 5.22b, face convention, overrides, peg and drying checks;
+  7 `test_step3_joints.py`).
+- Flatpak FreeCAD 1.1.4, `tests/run_freecad_tests.sh`: headless 399,
+  joints 435, step 3 284 checks (new `fc_step3_test.py`), GUI 100 checks,
+  all 0 failed, no traceback. Step 3 suite: M (fixture migration), D
+  (document default, save/reopen, undo/redo of a switch, switch all), A
+  (Fig AIII.1 measured on the OCCT shapes: tenon 38 x 150 x 89, mortise
+  101.5 deep, hole radius 9.5, 19 mm to the face, tenon hole 16 mm from the
+  shoulder), B (brace: 45, 30, 60 deg, falling mirror, sections, frame
+  turned 90 deg, explicit depth/clearance/offset, square entry, two
+  negative cases; per step clean recompute, zero interference, post void ==
+  tile + peg holes, brace == body + tile - holes, void - inside ==
+  clearance + holes, a square mortise end and a sloping one found on the
+  final shape), H (face-halved bladed, edge-halved bridled, edge bladed,
+  plain, face bridled, flips, offsets, 3D diagonal, sizes, negative; union
+  == section x span - holes, each piece == body + half without pegs, the
+  blade reaching exactly its volume past the abutment), R (save, reopen,
+  undo/redo).
+- Same headless and GUI suites on the official FreeCAD 1.1.4 AppImage
+  (extracted, as in the workflow): 399 / 435 / 284 / 100 checks, all
+  passed. `.github/workflows/test.yml` mirrors those commands (checkout@v7,
+  setup-python@v7, cache@v6, upload-artifact@v7); not run on GitHub yet.
+- Screenshots (`docs/images/joint_brace_tenon.png`, `_iso`,
+  `joint_face_halved_scarf.png`, `joint_edge_halved_scarf.png`,
+  `joint_trada_aiii1.png`), looked at and compared with the book: the brace
+  section shows the tenon end parallel to the face, the acute-side edge
+  square (the brace rises here, so it is the upper edge; Fig 5.23 has a
+  falling brace and the lower edge square: the same rule mirrored), two
+  pegs in a line along the post, clearance at the mortise end. The AIII.1
+  section shows the full-depth tenon in the 200 post with one peg at mid
+  depth near the face and the end clearance, as in Fig AIII.1's side view.
+  The face-halved scarf shows the halving on the top face with a slot
+  near each abutment holding the other piece's blade (cf. Fig 5.33 "face
+  edged scarf", where the slot shows on the top face); the edge-halved one
+  shows the stacked halves with a tongue on each abutment and forked tips
+  (cf. Fig 5.30a). Blade proportions differ from the drawings, which give
+  none.
+
+**Open questions / left:**
+- Tie beam to wall plate (lapped dovetail, cog: Fig 5.27, p50), the jowl
+  post (needs a member with a widened head) and the English tying joint
+  (three members: post teazle tenon into the plate, tie lapped over the
+  plate, post tenon into the tie) are not built. The cog is the next
+  candidate: the book says modern framers prefer it to the dovetail.
+- Bridle scarf (Fig 5.29a), notched lap (Fig 5.24), wedged dovetail tenon
+  (Fig 5.25), collar brace with several pegs (Fig 5.28) not built.
+- Housing depth, scarf lengths, blade sizes, tusk sizes: the book gives
+  none; still placeholder or chosen.
+- The brace is limited to the frame plane and a straight brace; curved
+  braces (common in the book's frames) and compound angles are step 4.
+- TRADA tenon 38 mm is one test joint applied as the default; a framer's
+  usual rule (e.g. 50 mm tenons in heavier members) would refine it.
+- `Through` stays explicit (default through); TRADA's blind default
+  appears only when Through is off. A tradition-owned default for booleans
+  would need an "Auto" enum.
+- The Actions workflow has not run on GitHub (David pushes); apt package
+  names for the Xvfb step were not tried on a runner.
+

@@ -1,0 +1,96 @@
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - name: Pure core, joint types and traditions (no FreeCAD)
+        run: |
+          python -m pip install pytest
+          python -m pytest -q tests
+
+  freecad:
+    runs-on: ubuntu-latest
+    env:
+      # Pinned to the version the suites are run against locally (Flatpak
+      # org.freecad.FreeCAD 1.1.4); bump deliberately.
+      FREECAD_VERSION: "1.1.4"
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Cache the FreeCAD AppImage
+        id: cache
+        uses: actions/cache@v6
+        with:
+          path: FreeCAD.AppImage
+          key: freecad-appimage-${{ env.FREECAD_VERSION }}-x86_64-py311
+
+      - name: Download the FreeCAD AppImage
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          curl -sSfL -o FreeCAD.AppImage \
+            "https://github.com/FreeCAD/FreeCAD/releases/download/${FREECAD_VERSION}/FreeCAD_${FREECAD_VERSION}-Linux-x86_64-py311.AppImage"
+
+      - name: Extract it (no FUSE on the runners)
+        run: |
+          chmod +x FreeCAD.AppImage
+          ./FreeCAD.AppImage --appimage-extract > /dev/null
+          ls squashfs-root/usr/bin/ | grep -i freecad
+
+      - name: Headless suites (step 1, joint library, step 3)
+        run: |
+          mkdir -p tests/out
+          status=0
+          for t in headless:MORTISE_HEADLESS_OK joints:MORTISE_JOINTS_OK step3:MORTISE_STEP3_OK; do
+            name=${t%%:*}; marker=${t##*:}
+            # FreeCADCmd exits 0 even when the script raises, so each
+            # script writes its own log ending in a success marker.
+            timeout 900 ./squashfs-root/usr/bin/freecadcmd "$PWD/tests/fc_${name}_test.py" \
+              > "tests/out/fc_${name}_stdout.txt" 2>&1 || true
+            grep -E "FAIL|EXCEPTION|Traceback|== [0-9]+ failed|MORTISE_" "tests/out/fc_${name}_test.txt" || true
+            if ! grep -q "$marker" "tests/out/fc_${name}_test.txt"; then
+              echo "::error::fc_${name}_test.py did not reach $marker"
+              tail -40 "tests/out/fc_${name}_stdout.txt"
+              status=1
+            fi
+          done
+          exit $status
+
+      - name: GUI suite under Xvfb
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb libgl1 libegl1 libxkbcommon-x11-0 libxcb-cursor0 \
+            libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxcb-xinerama0 libxcb-randr0 \
+            libxcb-render-util0 libxcb-image0 > /dev/null
+          # Locally the Flatpak's offscreen platform has no OpenGL, so the
+          # GUI test runs under Xvfb with the xcb platform there and here.
+          timeout 900 xvfb-run -a -s "-screen 0 1600x1200x24" env QT_QPA_PLATFORM=xcb \
+            ./squashfs-root/usr/bin/freecad "$PWD/tests/fc_gui_test.py" \
+            > tests/out/fc_gui_stdout.txt 2>&1 || true
+          grep -E "FAIL|EXCEPTION|Traceback|== [0-9]+ failed|MORTISE_" tests/out/fc_gui_test.txt || true
+          if ! grep -q MORTISE_GUI_OK tests/out/fc_gui_test.txt; then
+            echo "::error::fc_gui_test.py did not reach MORTISE_GUI_OK"
+            tail -40 tests/out/fc_gui_stdout.txt
+            exit 1
+          fi
+          if grep -q Traceback tests/out/fc_gui_stdout.txt; then
+            echo "::error::Python traceback in FreeCAD's own output"
+            grep -A6 Traceback tests/out/fc_gui_stdout.txt | head -40
+            exit 1
+          fi
+
+      - name: Keep logs and screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: freecad-test-output
+          path: tests/out/

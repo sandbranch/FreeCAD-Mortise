@@ -465,10 +465,10 @@ def connect(a, b):
 
 
 # ------------------------------------------------------------- proportions
-# PLACEHOLDER proportions. Step 3 of the pathway (joint layout traditions)
-# replaces these with a swappable tradition/style object; until then every
-# "0 = auto" joint parameter resolves through this table so the defaults
-# live in one place. The ratios are simple and deliberately unopinionated,
+# PLACEHOLDER proportions: the step 2 defaults. Since step 3 no joint type
+# reads this table directly; traditions.PLACEHOLDER ("Placeholder (step
+# 2)") serves these values through the tradition interface, so files made
+# before step 3 rebuild identically. The ratios are simple and deliberately unopinionated,
 # not taken from any one tradition:
 #   tenon thickness = 1/3 of the tenon member width
 #   tenon width     = 2/3 of the tenon member height
