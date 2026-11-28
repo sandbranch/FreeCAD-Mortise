@@ -2,7 +2,7 @@
 <package format="1" xmlns="https://wiki.freecad.org/Package_Metadata">
   <name>Mortise</name>
   <description>Timber framing: parametric members and joints (mortise and tenon, tusk tenon, half laps, scarf)</description>
-  <version>0.2.0</version>
+  <version>0.3.0</version>
   <date>2026-11-28</date>
   <maintainer email="david@katalystnord.com">David</maintainer>
   <license file="LICENSE">LGPL-2.1-or-later</license>
