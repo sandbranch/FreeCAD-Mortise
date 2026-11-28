@@ -180,6 +180,84 @@ nothing worth copying.
 `SPIKE-OK` on success; FreeCADCmd exits 0 even on exceptions). Logs of
 the runs above are in `spikes/out/*.log`. One FreeCAD at a time.
 
+## Source for step 3: TRADA, *Green oak in construction* (read 2026-11-28)
+
+David decided (2026-11-28) to use the TRADA standard for now: Peter Ross,
+Christopher Mettem, Andrew Holloway, *Green oak in construction*, TRADA
+Technology 2007, ISBN 978-1900510-45-5 (his copy: `~/store/Nextcloud/
+Library/Books/Architecture/Timber Frame/Green Oak in Construction.pdf`,
+186 PDF pages, text-extractable). Copyrighted: only dimensional rules and
+facts are taken, with page numbers, paraphrased; no text passages, figures
+or page images go into the repo. **Page numbers below are the book's
+printed numbers; PDF page = printed page + 1.**
+
+What kind of source it is: the book says itself (p9) that it is not a
+manual of framing techniques. It is a design guide (procurement, grading,
+movement, enclosure, case studies). Joint geometry is in one section,
+5.3.1.6 *Framing joints* (pp48-52), mostly as drawings without
+dimensions, plus one fully dimensioned test joint (Fig AIII.1, p163).
+Figures were looked at as rendered images (pdftoppm), not only as text.
+So most TRADA "rules" below are typical values or a worked example, and
+many joints are described without any proportion.
+
+Kinds: **rule** = a design rule the book states; **typical** = a usual
+value it gives; **example** = read off one dimensioned joint or figure;
+**description** = the joint is shown or named, no numbers; **fact** =
+material data.
+
+| Topic | What the book gives | Page | Kind |
+|---|---|---|---|
+| Joints in general | all timber, load carried by interlock, pegs tighten and lock | p48 | description |
+| Mortise and tenon | compression through the shoulders, shear by the tenon's side bearing; pegs (seasoned oak) draw the frame together | p48, Fig 5.22a-b | description |
+| Pegs in M&T | dowel 19 mm, edge distance 19 mm, draw boring offset typically 3 mm | p48 Fig 5.22b | typical |
+| Test joint (pull-out) | post 200 x 200, beam 150 deep x 100 wide; tenon 38 thick, set 38 from the face, 89 long, full beam depth (no top/bottom shoulders), 10-15 mm clearance at the tenon end; one 19 mm peg at mid depth (75/75), 3 mm draw, hole one peg diameter from the shoulder | p163 Fig AIII.1 | example |
+| Test joint strength | 15 joints failed at 6-8 kN; characteristic about 5 kN short term, 1.5-2 kN permissible long term; slip under 1 mm at working load; tapered pegs weaker than die-driven or turned | p163 | fact |
+| Through M&T | only moderate loads (limited bearing on the lower mortice wall, shear) | p48 | description |
+| Housed (shouldered) tenon | late medieval improvement, still preferred: tenoned end let into the post for bearing; with unequal members or two beams entering at right angles the beam ends are reduced in breadth. No housing depth given | p48 Fig 5.22c | description |
+| Brace | another M&T variant. Figure: tenon end cut parallel to the post face, the edge on the acute side cut square to the face (not running on at the brace angle), two pegs | p48 Fig 5.23 | description (figure) |
+| Brace tenon draw boring | photo of a raking brace being drawbored | p52 Fig 5.34 | description |
+| Braces generally | in opposing pairs, because a pegged joint has little tension capacity; the compression brace does the work | p39 | rule |
+| Peg making | cleft from a green butt, shaved, then dried before use; a large peg 300 mm (12 in.) long, 25 mm (1 in.) tapering to 20-22 mm near the point; 19 mm (3/4 in.) usual; die-driven pegs follow the grain without taper | pp51-52 | typical |
+| Draw boring | tenon hole about 1/8 in. (3 mm) nearer the shoulder; driving the peg pulls the shoulders tight. Laps: a square peg driven in a round hole instead | p52 | rule |
+| Edge distance | timber between peg hole and face usually one peg diameter; engineers find it small, but an oak peg is not steel, and keeping it small stops shrinkage loosening the peg | p52 | rule |
+| Peg functions | draw and hold the joint tight, frame robustness, occasionally tension (arch-braced collar) | p51 | description |
+| Automated framing | turned (often kiln-dried white oak) dowels; draw boring sometimes left out (disputed); semicircular mortice ends | p58 | description |
+| Notched lap | small tensile strength through the notch, usually not calculated | p49 Fig 5.24 | description |
+| Wedged dovetail tenon, wedged through tenon | end laps with more tension; the wedge tightens strongly, gives bending and tension resistance; both wedges can be re-driven to take up shrinkage | p49 Figs 5.25, 5.26 | description |
+| Tie beam to wall plate | lapped dovetail or a simple cog | p49 Fig 5.27 | description |
+| Collar brace | several pegs, but the thin tenon can split along the peg line; modern framers add a bolt | p49 Fig 5.28, p46 | description |
+| Scarf placement | at low bending stress, e.g. near a brace support; mainly shear there | p50 | rule |
+| Shear scarfs | bridle scarf, simple side-halved scarf | p50 Fig 5.29 | description |
+| Bending scarfs | need a longer overlap: edge-halved scarf with bridled abutments, face-halved and bladed scarf (stiffer, keeps full depth throughout); both depend on peg shear, about 15-25 % of an unjointed section. No lengths given | p50 Fig 5.30 | description, fact |
+| Top plate splice | near the post head tying joint but not inside it | p115 Fig 9.4.6 | rule |
+| Counter-bladed scarf | long, in bridge carriage beams, kept away from midspan | p139 | description |
+| Feather scarf 1:7 | gridshell laths, not frame timber | p131 | example (not framing) |
+| Tie beam lap dovetail assembly | post widened at the head (jowl) to take tie and plate; the dovetail shrinks and may start a split in the post head; modern framers use a cog instead | p50 Fig 5.31 | description |
+| English tying joint | tie beam, plate and jowl post joined by M&Ts, half dovetail lap between tie and plate; draw-bored riven pegs | p116 | description |
+| Jowl post | thickened head from the root flare of the butt, grain following the jowl; cut by hand even in automated shops | pp57-58, p116 | description |
+| Polygon (Globe) | tie over the post head, wall plates tenoned into the tie from both sides | p105 Fig 9.1.3 | description |
+| Jetty assembly | the tying detail used twice (under the jetty beam and inverted as a post base); anchor the joist ends against uplift | p50 Fig 5.32, p45 | description |
+| Tension joints | half dovetail wedged through-tenons where there is tension (interrupted tie to post) | p116 | description |
+| Truss joints | king post to tie: long double-pegged or through tenon; gib and cotter takes up shrinkage | p52 Figs 5.35-5.37 | description |
+| Wall plate joints | plates scarfed (bridle scarf in Fig 5.33) away from the frame posts | p51 Fig 5.33, p105 | description |
+| Shrinkage | green to about 10-12 %: radial about 4.5 %, tangential about 7 %; along the grain about 0.15 %, ignore | pp24-25 | fact |
+| Net shrinkage | across the grain about 4 % of the face size on average (fissures absorb some) | p54 | rule |
+| Drying time | 100-200 mm members dry in a heated building in 5-8 years; old rule a year per inch | p54, p28 | fact |
+| Settlement | cumulative upwards; some 1.25 m of cross grain timber gives about 50 mm | p54 Fig 5.41 | fact |
+| Joint shrinkage | a drawbored peg's grip takes up the small shrinkage of a square-cut joint; splayed brace and rafter ends open a tapering gap; dovetails loosen | p55 Fig 5.42 | rule |
+| Exposed joints | inverted brace-to-post joints trap water; outside, use open-bottomed or vented mortices | p55 Fig 5.43, p92, p139 | rule |
+| Bridge joints | 0.1 % longitudinal shrinkage assumed outside; oversized holes for bolts; housed (not mortised) handrail posts | p137 | example |
+| Fissures | grading limit: end splits no longer than the larger section size and clear of joints; drying fissures rarely reach past half the section | p157, p28 | rule, fact |
+| Sections | bending members square or nearly square to limit drying distortion | p40 | rule |
+| Defects near joints | knots, short and wild grain kept out of joint regions | p60, p69 | rule |
+| Fire | pegged joints do not shorten fire resistance | p42 | fact |
+
+Not in the book: splayed scarf, tusk (keyed) tenon proportions, half lap
+proportions, tenon thickness as a rule, housing depths, scarf lengths,
+blade sizes, peg spacing. Where TRADA is silent the TRADA profile falls
+back to the step 2 placeholder value and the code says so
+(`traditions.TRADA.status(key)` returns "inherited").
+
 ## Status
 
 ### Step 1 built (2026-11-28): workbench package on architecture A3

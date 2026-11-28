@@ -192,14 +192,14 @@ TRADA = Tradition(
                                   "(midpoint chosen)"),
         # pegs and draw boring
         "peg_diameter": Rule(const(19.0), SOURCED,
-                             "19 mm (3/4 in.) pegs are common, p52; dowel diameter "
-                             "19 mm, Fig 5.22b p48; 25 mm (1 in.) for large pegs, p52"),
+                             "19 mm (3/4 in.) pegs usual, p52; 19 mm dowel in Fig "
+                             "5.22b p48; 25 mm (1 in.) for large pegs, p52"),
         "peg_distance": Rule(lambda diameter, **_: 1.5 * diameter, SOURCED,
                              "edge distance (solid timber between hole and face) "
-                             "generally the peg diameter, p52 and Fig 5.22b p48: hole "
-                             "centre 1.5 D from the face"),
+                             "usually equal to the peg diameter, p52 and Fig 5.22b p48: "
+                             "hole centre 1.5 D from the face"),
         "peg_edge_min": Rule(lambda diameter, **_: diameter, SOURCED,
-                             "edge distance generally set at the peg diameter, p52; "
+                             "edge distance usually one peg diameter, p52; "
                              "applied to every face of the tenon and the mortise "
                              "member (our reading)"),
         "peg_relish_min": Rule(lambda diameter, **_: 1.5 * diameter, SOURCED,
@@ -212,8 +212,8 @@ TRADA = Tradition(
                                 "hole in the tenon about 1/8 in. (3 mm) towards the "
                                 "shoulder, p52; offset typically 3 mm, Fig 5.22b p48"),
         "cross_grain_shrinkage": Rule(const(0.04), SOURCED,
-                                      "average net cross-grain shrinkage about 4 % of the "
-                                      "face dimension, p54 (radial 4.5 %, tangential 7 %, "
+                                      "net shrinkage across the grain about 4 % of the "
+                                      "face size, p54 (radial 4.5 %, tangential 7 %, "
                                       "p24); along the grain negligible, p24 and p54"),
         # splayed scarf: not in the book (it shows bridle, side-halved,
         # edge-halved and face-halved scarfs, p50); only the peg follows it
@@ -221,21 +221,21 @@ TRADA = Tradition(
                                    "19 mm pegs, p52 (book has no splayed scarf)"),
         "halved_scarf_ends": Rule(lambda plane, **_: "Bladed" if plane == "Width" else "Bridled",
                                   SOURCED, "edge-halved scarf with bridled abutments and "
-                                  "face-halved and bladed scarf, the two in common use "
-                                  "today, p50 Fig 5.30"),
+                                  "face-halved and bladed scarf, the two in common modern "
+                                  "use, p50 Fig 5.30"),
     },
     base=PLACEHOLDER,
     notes=(
-        "Scarfs go where bending is low, e.g. close to a brace support, p50; a "
-        "top plate splice close to, but not within, the post head tying "
-        "assembly, p115 Fig 9.4.6.",
+        "Scarfs go where bending is low, e.g. near a brace support, p50; a top "
+        "plate splice near the post head tying joint but clear of it, p115 "
+        "Fig 9.4.6.",
         "Pegged scarfs give only some 15-25 % of the strength of an unjointed "
         "section, p50.",
         "Pegs are of seasoned (dried) oak, p48 and p52; a cleft peg tapers from "
         "25 mm to 20-22 mm over 300 mm, p52.",
-        "The bite of a draw-bored peg overcomes the small shrinkage at a "
-        "square-cut joint; at splayed brace and rafter ends shrinkage opens a "
-        "wedge-shaped gap; dovetails relax, p55 Fig 5.42.",
+        "A drawbored peg's grip takes up the small shrinkage of a square-cut "
+        "joint; splayed brace and rafter ends open a tapering gap as they dry; "
+        "dovetails loosen, p55 Fig 5.42.",
     ))
 
 

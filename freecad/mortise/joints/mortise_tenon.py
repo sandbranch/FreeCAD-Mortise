@@ -50,8 +50,8 @@ def drying_note(trad, d_face, off, member_depth=None, what="tenon member"):
 
     d_face: normal distance from the mortise face to the peg centre; the
     mortise member's timber in between shrinks across its grain, which
-    takes up the draw (TRADA p55: the bite of a draw-bored peg is generally
-    enough for the small shrinkage at a square-cut joint)."""
+    takes up the draw (TRADA p55: a drawbored peg's grip covers the small
+    shrinkage of a square-cut joint, so the draw must exceed it)."""
     s = trad.get("cross_grain_shrinkage")
     if not s:
         return "", []
