@@ -12,6 +12,7 @@ import traceback
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import fc_common as fc  # noqa: E402
+from fc_shots import shoot  # noqa: E402
 
 log = fc.Log("fc_gui_test.txt")
 
@@ -301,6 +302,7 @@ def run():
     path = os.path.join(fc.OUT, "mortise_gui.FCStd")
     doc.saveAs(path)
     run_joints(chk)
+    run_step3(chk)
     guard.stop()
 
 
@@ -344,7 +346,7 @@ def run_joints(chk):
     Gui.updateGui()
     p = taskpanels.ACTIVE
     j = p.joint
-    chk(p.type_names() == ["MortiseTenon", "TuskTenon", "HalfLap"],
+    chk(p.type_names() == ["MortiseTenon", "TuskTenon", "HalfLap", "BraceTenon"],
         "end to side offers %s" % p.type_names())
     chk(j.TenonMember == beam.Member, "the beam (end) was made the tenon member")
     chk("end to side" in p.kind.text(), "panel names the topology: %s" % p.kind.text())
@@ -398,7 +400,9 @@ def run_joints(chk):
     select(sa, sb)
     Gui.runCommand("Mortise_Joint")
     p = taskpanels.ACTIVE
-    chk(p.type_names() == ["Scarf"], "collinear offers only %s" % p.type_names())
+    chk(p.type_names() == ["Scarf", "HalvedScarf"] and p.joint.JointType == "Scarf",
+        "collinear offers %s, the placeholder tradition picks the splayed scarf"
+        % p.type_names())
     p.fields["Pegs"].setValue(4)
     p.joint.Label = "Scarf"
     p.accept()
@@ -478,6 +482,107 @@ def run_joints(chk):
         log("saved", out)
         chk(os.path.getsize(out) > 10000, "screenshot %s written" % name)
     del Part, core
+
+
+def run_step3(chk):
+    """Step 3: the tradition row in the joint panel, the document tradition
+    command, the Joint command picking the brace and the tradition's
+    scarf, and screenshots of the new types."""
+    import FreeCAD as App
+    import FreeCADGui as Gui
+
+    from freecad.mortise import commands, features, taskpanels, traditions
+
+    V = App.Vector
+    TRADA, LEGACY = traditions.TRADA.name, traditions.LEGACY
+    log("\n== Step 3: traditions in the GUI, brace and halved scarf")
+    doc = App.newDocument("MortiseGuiStep3")
+    doc.UndoMode = 1
+    commands.apply_tradition(doc, TRADA)
+    log("   undo names after setting only the document default:", doc.UndoNames)
+    chk(features.default_tradition(doc) == TRADA, "tradition command sets the document default")
+    mk = features.make_timber
+    post = mk((0, 0, 0), (0, 0, 3000), 200, 200, label="Post", doc=doc)
+    brace = mk((800, 0, 1500), (0, 0, 2300), 100, 150, label="Brace", doc=doc)
+    sa = mk((2000, 0, 0), (3300, 0, 0), 150, 200, label="PlateL", doc=doc)
+    sb = mk((3300, 0, 0), (4800, 0, 0), 150, 200, label="PlateR", doc=doc)
+    ea = mk((2000, 1500, 0), (3300, 1500, 0), 150, 200, label="EdgeL", doc=doc)
+    eb = mk((3300, 1500, 0), (4800, 1500, 0), 150, 200, label="EdgeR", doc=doc)
+    apost = mk((0, 3000, 0), (0, 3000, 2000), 200, 200, label="TestPost", doc=doc)
+    abeam = mk((1500, 3000, 1000), (0, 3000, 1000), 100, 150, label="TestBeam", doc=doc)
+    doc.recompute()
+
+    def select(*ts):
+        Gui.Selection.clearSelection()
+        for t in ts:
+            Gui.Selection.addSelection(t)
+        Gui.updateGui()
+
+    select(post, brace)
+    Gui.runCommand("Mortise_Joint")
+    Gui.updateGui()
+    p = taskpanels.ACTIVE
+    j = p.joint
+    chk(j.JointType == "BraceTenon" and j.TenonMember == brace.Member,
+        "an oblique end gets the brace tenon, the brace as tenon member (%s)" % j.JointType)
+    chk(j.Tradition == TRADA and "Tradition" in p.combos,
+        "the joint starts on the document tradition, shown as a combo")
+    chk("TenonDepth" in p.fields and "PlainPinned" in p.checks, "brace rows %s" % sorted(p.fields))
+    p.fields["Pegs"].setValue(2)
+    Gui.updateGui()
+    chk(abs(j.ActualThickness.Value - 38) < 1e-9, "TRADA tenon 38 mm")
+    p.combos["Tradition"].setCurrentIndex(list(traditions.NAMES).index(LEGACY))
+    Gui.updateGui()
+    chk(j.Tradition == LEGACY and abs(j.ActualThickness.Value - 100 / 3) < 1e-6,
+        "tradition combo drives the joint (thickness now %.2f)" % j.ActualThickness.Value)
+    p.combos["Tradition"].setCurrentIndex(list(traditions.NAMES).index(TRADA))
+    Gui.updateGui()
+    chk("Drying" in p.status.text(), "status shows the drying note: %s" % p.status.text())
+    j.Label = "BraceJoint"
+    p.accept()
+    bj = j
+
+    select(sa, sb)
+    Gui.runCommand("Mortise_Joint")
+    p = taskpanels.ACTIVE
+    chk(p.joint.JointType == "HalvedScarf", "TRADA document: collinear gets the halved scarf")
+    chk("ScarfEnds" in p.combos and "BladeLength" in p.fields, "halved scarf rows")
+    p.combos["ScarfPlane"].setCurrentIndex(1)       # Width: face-halved
+    p.fields["Pegs"].setValue(4)
+    Gui.updateGui()
+    chk(p.joint.Variant == "face-halved and bladed scarf", "variant %s" % p.joint.Variant)
+    p.joint.Label = "FaceHalved"
+    p.accept()
+    fj = p.joint
+
+    select(ea, eb)
+    Gui.runCommand("Mortise_Joint")
+    p = taskpanels.ACTIVE
+    p.fields["Pegs"].setValue(3)
+    Gui.updateGui()
+    chk(p.joint.Variant == "edge-halved scarf with bridled abutments", "variant %s" % p.joint.Variant)
+    p.joint.Label = "EdgeHalved"
+    p.accept()
+    ej = p.joint
+
+    aj = features.make_joint(abeam, apost, label="AIII1", doc=doc, Through=False, Pegs=1)
+    chk(fc.recompute(log, doc, "step3 gui"), "clean")
+    timbers = [o for o in doc.Objects if features.is_type(o, features.Timber)]
+    chk(all(not t.Warnings for t in timbers), "no warnings %s"
+        % [(t.Label, list(t.Warnings)) for t in timbers if t.Warnings])
+    n = len([o for o in doc.Objects if features.is_type(o, features.Joint)])
+    changed = commands.apply_tradition(doc, LEGACY, joints_too=True)
+    chk(len(changed) == n, "tradition command can switch every joint (%d)" % len(changed))
+    doc.undo()
+    chk(all(o.Tradition == TRADA for o in doc.Objects if features.is_type(o, features.Joint)),
+        "and undo switches them back")
+    doc.recompute()
+    doc.saveAs(os.path.join(fc.OUT, "mortise_gui_step3.FCStd"))
+
+    log("\n== step 3 screenshots")
+    from fc_shots import step3_shots
+    for out in step3_shots(doc):
+        chk(os.path.getsize(out) > 5000, "screenshot %s written" % os.path.basename(out))
 
 
 def finish():
