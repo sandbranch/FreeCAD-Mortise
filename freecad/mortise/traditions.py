@@ -160,6 +160,7 @@ PLACEHOLDER = Tradition(
                                 "the step 2 splayed scarf stays the default splice"),
         "blade_length": Rule(lambda depth, **_: depth / 4, CHOSEN, "a quarter of the depth"),
         # tie beam to wall plate (TRADA Fig 5.27 names them, gives no sizes)
+        "peg_line_note": Rule(const(None), CHOSEN, "no note"),
         # bridle scarf (TRADA Fig 5.29a draws it, gives no sizes)
         "bridle_scarf_length": Rule(lambda depth, **_: 2.5 * depth, CHOSEN,
                                     "2.5 x the depth"),
@@ -169,6 +170,12 @@ PLACEHOLDER = Tradition(
         "bridle_abutment_slope": Rule(const(2.0), CHOSEN,
                                       "abutments leaning 1 in 2 (TRADA Fig 5.29a draws "
                                       "them splayed, no angle)"),
+        # notched lap (TRADA Fig 5.24 draws it, gives no sizes)
+        "notch_reach": Rule(lambda post_width, **_: post_width / 2, CHOSEN,
+                            "half way across the post (Fig 5.24 draws a little less)"),
+        "notch_depth": Rule(lambda footprint, **_: footprint / 3, CHOSEN,
+                            "a third of what the brace covers on the post edge (about "
+                            "as drawn in Fig 5.24)"),
         "preferred_tie_lap": Rule(const("Cog"), CHOSEN,
                                   "the cog, for a tie beam crossing over a plate"),
         "cog_width": Rule(lambda plate_width, **_: plate_width / 3, CHOSEN,
@@ -241,6 +248,11 @@ TRADA = Tradition(
         "preferred_scarf": Rule(const("HalvedScarf"), SOURCED,
                                 "the book's bending scarfs are halved ones (p50 Fig "
                                 "5.30); it has no splayed scarf"),
+        "peg_line_note": Rule(const("several pegs in a line can split a thin tenon "
+                                    "along the peg line; modern framers add a bolt "
+                                    "(TRADA p49, collar brace Fig 5.28)"), SOURCED,
+                              "collar brace: multiple pegs, thin tenon vulnerable to "
+                              "splitting along the peg line, bolt along line X, p49"),
         "preferred_tie_lap": Rule(const("Cog"), SOURCED,
                                   "modern framers often use a cog instead of the "
                                   "lapped dovetail, which loosens and may split the "

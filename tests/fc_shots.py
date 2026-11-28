@@ -158,6 +158,13 @@ def tying_shots(doc):
         (sl, V(0, 0, 0), W1), (sr, V(0, 0, 0), W2), (pg, V(0, 0, 0), PEG),
         (sl, V(-350, 0, -650), W1), (sr, V(350, 0, -650), W2)],
         V(-0.45, 1, -0.6)))
+    crop = box(V(-2850, -100, 2300), 420, 300, 520)
+    lp, lb = get("LapPost").common(crop), get("LapBrace").common(crop)
+    lpg = get("NotchedJoint")
+    out.append(shoot_parts("notched_lap", [
+        (lp, V(0, 0, 0), W3), (lb, V(0, 0, 0), W1), (lpg, V(0, 0, 0), PEG),
+        (lp, V(1100, 0, 0), W3), (lb, V(1100, -350, 0), W1)],
+        V(0.35, 1, -0.3)))
     crop = box(V(60, 0, 2850), 480, 420, 500)
     post, plate, tie = (get(n).common(crop) for n in ("Post", "Plate", "Tie"))
     pegs = get("TyingPostTie")

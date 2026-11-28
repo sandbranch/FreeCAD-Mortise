@@ -277,6 +277,7 @@ LABELS = {
     "DovetailWidth": "Dovetail width (wide end)", "DovetailSlope": "Dovetail splay (1 in n)",
     "DovetailSides": "Dovetail sides splayed",
     "AbutmentSlope": "Abutment splay (1 in n)", "SquareAbutments": "Square abutments",
+    "NotchReach": "Lap reaches across the post", "NotchDepth": "Notch below the upper edge",
 }
 
 
@@ -365,7 +366,17 @@ class JointPanel(_Panel):
     def type_changed(self, _index=None):
         if self._loading:
             return
-        self.joint.JointType = self.type_box.currentData()
+        name = self.type_box.currentData()
+        self.joint.JointType = name
+        conn = self.connection()
+        if conn is not None and joints.get(name).accepts(conn.kind) == "swap":
+            # the type wants the members the other way round: swap them now
+            # instead of building a joint that cannot be made
+            j = self.joint
+            j.TenonMember, j.MortiseMember = j.MortiseMember, j.TenonMember
+            self._loading = True
+            self.fill_types()
+            self._loading = False
         self.build_params()
         self.doc.recompute()
         self.refresh()

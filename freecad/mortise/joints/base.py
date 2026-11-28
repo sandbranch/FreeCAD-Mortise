@@ -153,6 +153,13 @@ PROPS = (
          "unitless); 0 = auto (from the tradition)"),
     Prop("SquareAbutments", "bool", "Scarf",
          "Bridle scarf: square abutments instead of splayed ones", False),
+    # notched lap (step 3, TRADA Fig 5.24)
+    Prop("NotchReach", "length", "Notched lap",
+         "How far the lap reaches across the post from the edge the brace "
+         "comes in over; 0 = auto (from the tradition)"),
+    Prop("NotchDepth", "length", "Notched lap",
+         "How far the shoulder sits below the brace's upper edge, along the "
+         "post edge; 0 = auto (from the tradition)"),
     # tie beam to wall plate (step 3, TRADA Fig 5.27)
     Prop("CogWidth", "length", "Tie lap",
          "Cog: width of the cog left standing in the plate, square to the plate "
@@ -229,7 +236,7 @@ def through_peg(frame, centre, direction, radius, overshoot=1.0):
     s0, n0, s1, n1 = ex
 
     def lean(n):
-        c = abs(n.dot(direction))
+        c = min(1.0, abs(n.dot(direction)))   # rounding can give 1 + 1e-16
         return radius * (1.0 - c * c) ** 0.5 / c if c > core.EPS else 0.0
 
     l0, l1 = lean(n0), lean(n1)

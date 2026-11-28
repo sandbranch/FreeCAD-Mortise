@@ -10,6 +10,7 @@ Sections
   J  jowl post on its own: volume from parameters, edits, both ends
   E  English tying joint: jowl post, plate, tie, three pairwise joints
   S  bridle scarf (Fig 5.29a)
+  N  notched lap (Fig 5.24)
   R  save, reopen, undo, redo
 """
 import math
@@ -435,6 +436,102 @@ def main():
     sj.BladeThickness = 0
     bridle("8 auto tongue again")
 
+    # ------------------------------------------------------------ N
+    log("\n== N: notched lap (TRADA Fig 5.24)")
+    ndoc = App.newDocument("TyingN")
+    npost = features.make_timber((0, 0, 0), (0, 0, 3000), 200, 200, label="LapPost", doc=ndoc)
+
+    def brace_pts(deg, sunk, t=100, side=1.0, face=-1.0, top=2000.0, run=1200.0):
+        yc = face * (100 + t / 2 - sunk)
+        return (V(side * run, yc, top + run * math.tan(math.radians(deg))), V(0, yc, top))
+
+    s0, e0 = brace_pts(35, 50)
+    nbr = features.make_timber(s0, e0, 100, 150, label="LapBrace", doc=ndoc)
+    nj = features.make_joint(nbr, npost, label="Notched", JointType="NotchedLap", Pegs=1)
+
+    def notched(label):
+        log("\n-- N " + label)
+        ok = clean(label, ndoc, [nbr, npost])
+        res = features.result_of(nj)
+        e = res.expected
+        log("   summary:", nj.Summary)
+        r = math.sqrt(e["peg"] / math.pi) if e["peg"] else 0.0
+        fpost = features.frame_of(npost.Member)
+        fbr = features.frame_of(nbr.Member)
+        # post depth along the peg line (square to the face) and brace thickness
+        n = res.detail["frame"].e3
+        post_d = fpost.width if abs(abs(fpost.y.dot(n)) - 1) < 1e-6 else fpost.height
+        br_t = fbr.width if abs(abs(fbr.y.dot(n)) - 1) < 1e-6 else fbr.height
+        hole_post = math.pi * r * r * (post_d - e["depth"]) if r else 0.0
+        lost = nominal(npost).Volume - npost.Shape.Volume
+        ok &= chk(abs(lost - e["housing"] - hole_post) < TOL,
+                  "post lost %.3f == housing %.3f + peg hole beyond it %.3f"
+                  % (lost, e["housing"], hole_post))
+        cut = res.cuts[0]
+        body = shapes.member_solid(fbr, *((None, cut.end_plane) if cut.end
+                                         else (cut.end_plane, None)))
+        chunk = body.common(shapes.solid(res.detail["shoulder_tool"])).Volume
+        seat = (e["sunk"] - e["depth"]) * e["area"]
+        hole_br = math.pi * r * r * (br_t - (e["sunk"] - e["depth"])) if r else 0.0  # less the part in the seat
+        exp = body.Volume - chunk - seat - hole_br
+        ok &= chk(abs(nbr.Shape.Volume - exp) < TOL,
+                  "brace %.3f == body to its end cut - the band above the shoulder %.3f "
+                  "- seat %.3f - peg hole %.3f (diff %.3f)"
+                  % (nbr.Shape.Volume, chunk, seat, hole_br, nbr.Shape.Volume - exp))
+        # the brace keeps exactly the lap polygon inside the post band
+        f = res.detail["frame"]
+        poly = e["polygon"]
+        lo_n = min((v - f.origin).dot(n) for v in res.cuts[1].regions[0].vertices)
+        band = shapes.solid(f.box(-5000, 5000, -res.detail["hb"], res.detail["hb"],
+                                  lo_n, lo_n + e["depth"]))
+        inside = nbr.Shape.common(band).Volume
+        ok &= chk(abs(inside - (e["housing"] - (math.pi * r * r * e["depth"] if r else 0))) < TOL,
+                  "brace inside the post band at the lap depth == housing (- peg) %.3f"
+                  % inside)
+        if r:
+            ok &= chk(all(pg.common(t.Shape).Volume < TOL for pg in nj.Shape.Solids
+                          for t in (nbr, npost)), "peg fills its holes")
+        log("   polygon corners:", len(poly))
+        return ok
+
+    notched("1 TRADA auto: brace at 35 deg on the -Y face, sunk 50, one peg")
+    us = sorted(pt[0] for pt in features.result_of(nj).expected["polygon"])
+    chk(abs(us[-1] - us[-2]) < 1e-9, "the shoulder is square to the post")
+    s0, e0 = brace_pts(50, 50)
+    set_member(nbr, Start=s0, End=e0)
+    notched("2 brace at 50 deg")
+    nj.NotchReach = 140
+    nj.NotchDepth = 40
+    notched("3 reach 140, notch 40")
+    nj.NotchReach = 0
+    nj.NotchDepth = 0
+    s0, e0 = brace_pts(35, 40, face=1.0)
+    set_member(nbr, Start=s0, End=e0)
+    notched("4 on the +Y face, sunk 40")
+    s0, e0 = brace_pts(35, 50, side=-1.0)
+    set_member(nbr, Start=s0, End=e0)
+    notched("5 brace on the -X side")
+    s0, e0 = brace_pts(-30, 50)
+    set_member(nbr, Start=s0, End=e0)
+    notched("6 falling brace (from above)")
+    s0, e0 = brace_pts(35, 60)
+    set_member(nbr, Start=s0, End=e0)
+    nj.LapDepth = 40
+    notched("7 sunk 60, housing 40: seat cut on the brace")
+    nj.LapDepth = 0
+    set_member(npost, Width=240, Height=220)
+    s0, e0 = brace_pts(35, 50)
+    s0, e0 = s0 + V(0, -10, 0), e0 + V(0, -10, 0)    # post face now at y = -110
+    set_member(nbr, Start=s0, End=e0, Height=170)
+    notched("8 post 240 x 220, brace 100 x 170")
+    nbr.Member.Start = nbr.Member.Start + V(0, -60, 0)
+    nbr.Member.End = nbr.Member.End + V(0, -60, 0)
+    ndoc.recompute()
+    chk("Invalid" in nj.State, "brace pulled off the face: refused")
+    nbr.Member.Start = nbr.Member.Start + V(0, 60, 0)
+    nbr.Member.End = nbr.Member.End + V(0, 60, 0)
+    notched("9 back on the face")
+
     # ------------------------------------------------------------ R
     log("\n== R: save, reopen, undo, redo")
     path = os.path.join(fc.OUT, "tying_english.FCStd")
@@ -483,7 +580,15 @@ def main():
         abs(sdoc.getObject(n).Shape.Volume - v) < 1e-6 for n, v in sv.items())
         and sdoc.getObject("Bridle").JointType == "BridleScarf",
         "bridle scarf document reopens unchanged")
-    for d in (cdoc, vdoc, jdoc, edoc, sdoc):
+    npath = os.path.join(fc.OUT, "tying_notched.FCStd")
+    nv = {t.Label: t.Shape.Volume for t in (nbr, npost)}
+    ndoc.saveAs(npath)
+    App.closeDocument(ndoc.Name)
+    ndoc = App.openDocument(npath)
+    chk(fc.bad_objects(ndoc) == [] and all(
+        abs(ndoc.getObject(n).Shape.Volume - v) < 1e-6 for n, v in nv.items()),
+        "notched lap document reopens unchanged")
+    for d in (cdoc, vdoc, jdoc, edoc, sdoc, ndoc):
         App.closeDocument(d.Name)
     del V
     return log.failures

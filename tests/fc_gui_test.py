@@ -348,7 +348,7 @@ def run_joints(chk):
     p = taskpanels.ACTIVE
     j = p.joint
     chk(p.type_names() == ["MortiseTenon", "TuskTenon", "HalfLap", "BraceTenon",
-                           "Cog", "LappedDovetail"],
+                           "Cog", "LappedDovetail", "NotchedLap"],
         "end to side offers %s" % p.type_names())
     chk(j.TenonMember == beam.Member, "the beam (end) was made the tenon member")
     chk("end to side" in p.kind.text(), "panel names the topology: %s" % p.kind.text())
@@ -614,6 +614,9 @@ def run_tying(chk):
     dtie = mk((-400, 6500, 3075), (2000, 6500, 3075), 200, 250, label="DoveTie", doc=doc)
     bl = mk((0, -4000, 0), (2000, -4000, 0), 150, 200, label="BridleL", doc=doc)
     br = mk((2000, -4000, 0), (4500, -4000, 0), 150, 200, label="BridleR", doc=doc)
+    lpost = mk((-3000, 0, 0), (-3000, 0, 3000), 200, 200, label="LapPost", doc=doc)
+    lbrace = mk((-1800, -100, 2000 + 1200 * 0.7), (-3000, -100, 2000), 100, 150,
+                label="LapBrace", doc=doc)
     doc.recompute()
 
     def select(*ts):
@@ -654,6 +657,19 @@ def run_tying(chk):
     Gui.updateGui()
     chk(p.joint.LooseParts == 2 and p.joint.Variant == "bridle scarf", "two pegs built")
     p.joint.Label = "BridleJoint"
+    p.accept()
+
+    select(lpost, lbrace)
+    Gui.runCommand("Mortise_Joint")
+    p = taskpanels.ACTIVE
+    p.set_type("NotchedLap")
+    Gui.updateGui()
+    chk("NotchReach" in p.fields and "NotchDepth" in p.fields, "notched lap rows")
+    p.fields["Pegs"].setValue(1)
+    Gui.updateGui()
+    chk(p.joint.TenonMember == lbrace.Member and p.joint.Variant == "notched lap"
+        and p.joint.LooseParts == 1, "notched lap built, the brace first")
+    p.joint.Label = "NotchedJoint"
     p.accept()
 
     select(tie, post, plate)

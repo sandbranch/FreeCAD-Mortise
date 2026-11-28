@@ -93,6 +93,18 @@ def pick_joint(first, second):
             want = None
     if want in names:
         jt, how = offered[names.index(want)]
+    # the pick must actually build here; else the first offered type that does
+    # (a brace lapped onto a post face is oblique but no brace tenon)
+    order = [(jt, how)] + [o for o in offered if o[0] is not jt]
+    trad = traditions.get(features.default_tradition(first.Document))
+    for cand, chow in order:
+        x, y = (b, a) if chow == "swap" else (a, b)
+        try:
+            joints.layout(cand.NAME, x, y, Tradition=trad.name)
+        except ValueError:
+            continue
+        jt, how = cand, chow
+        break
     if how == "swap":
         first, second = second, first
     return first, second, jt.NAME

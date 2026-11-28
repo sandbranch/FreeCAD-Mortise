@@ -240,3 +240,60 @@ def test_bridle_scarf_options_and_errors():
         joints.layout("BridleScarf", a, b, ScarfLength=90, AbutmentSlope=2)
     with pytest.raises(ValueError, match="same section"):
         joints.layout("BridleScarf", a, member_frame((2000, 0, 0), (4500, 0, 0), 150, 180))
+
+
+# ----------------------------------------------------------- notched lap
+def lap_brace(sunk=50.0, deg=35.0, top=2000.0, w=150, t=100):
+    """Brace in the XZ plane rising from the post at x = 100 (its +X edge)
+    away to +X at deg, lying on the post's -Y face (post 200 x 200), sunk
+    ``sunk`` into it."""
+    import math
+    yc = -100 - t / 2 + sunk
+    run = 1200.0
+    end = Vec(0, yc, top)
+    start = Vec(run, yc, top + run * math.tan(math.radians(deg)))
+    # unrolled, a sloping member's y is horizontal (here along Y): width t
+    # is the thickness through the post face, height w lies in the frame
+    return member_frame(start, end, t, w)
+
+
+def test_notched_lap_polygon_and_checks():
+    post = member_frame((0, 0, 0), (0, 0, 3000), 200, 200)
+    br = lap_brace()
+    r = joints.layout("NotchedLap", br, post, Tradition=TRADA, Pegs=1)
+    e = r.expected
+    assert approx(e["reach"], 100) and approx(e["depth"], 50)
+    poly = e["polygon"]
+    ws = [p[1] for p in poly]
+    assert approx(min(ws), 0) and approx(max(ws), 100)        # end line .. near edge
+    # the shoulder is square to the post: two polygon corners share u_shoulder
+    us = sorted(p[0] for p in poly)
+    assert approx(us[-1], us[-2]) and approx(us[-1], r.detail["u_shoulder"])
+    assert approx(r.cuts[1].regions[0].volume(), e["area"] * 50)
+    assert len(r.loose) == 1 and r.warnings == []
+    # the notch is a third of the brace footprint on the post edge
+    import math
+    foot = 150 / math.cos(math.radians(35))
+    assert approx(e["notch"], foot / 3)
+    with pytest.raises(ValueError, match="stands"):
+        joints.layout("NotchedLap", lap_brace(sunk=-5), post)
+    with pytest.raises(ValueError, match="part way"):
+        joints.layout("NotchedLap", br, post, NotchReach=200)
+    with pytest.raises(ValueError, match="one peg"):
+        joints.layout("NotchedLap", br, post, Pegs=2)
+
+
+# ------------------------------------------------- collar brace (Fig 5.28)
+def test_collar_brace_is_a_shallow_brace_tenon_with_several_pegs():
+    import math
+    collar = member_frame((0, 0, 4000), (3000, 0, 4000), 150, 200)
+    run = 1100 / math.tan(math.radians(25))
+    br = member_frame((1500 - run, 0, 2900), (1500, 0, 4000), 100, 150)
+    r = joints.layout("BraceTenon", br, collar, Tradition=TRADA, Pegs=3)
+    assert r.warnings == [] and len(r.loose) == 3
+    assert approx(r.results["EntryAngle"], 65)
+    assert "split a thin tenon" in r.summary and "bolt" in r.summary
+    two = joints.layout("BraceTenon", br, collar, Tradition=TRADA, Pegs=2)
+    assert "split" not in two.summary
+    legacy = joints.layout("BraceTenon", br, collar, Tradition=traditions.LEGACY, Pegs=3)
+    assert "split" not in legacy.summary

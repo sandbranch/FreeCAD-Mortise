@@ -219,6 +219,9 @@ class BraceTenon(JointType):
         if pegs:
             summary += ("; %d peg(s) %.1f mm, %.1f mm from the face, drawbore %.1f mm"
                         % (len(pegs), d, dist, off))
+            note = trad.get("peg_line_note") if len(pegs) >= 3 else None
+            if note:
+                summary += "; " + note
         return JointResult(self.NAME, conn.kind if conn else "", (ct, cm), loose=pegs,
                            display=[tenon], summary=summary, results=res,
                            warnings=warns,
