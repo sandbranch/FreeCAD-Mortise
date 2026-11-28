@@ -28,7 +28,8 @@ def params(p):
         tenon_width=p["TenonWidth"], tenon_length=p["TenonLength"],
         thickness_offset=p["ThicknessOffset"], width_offset=p["WidthOffset"],
         shoulder_depth=p["ShoulderDepth"], mortise_clearance=p["MortiseClearance"],
-        tenon_face=p.get("TenonFace", "Centred"))
+        tenon_face=p.get("TenonFace", "Centred"),
+        tenon_align=p.get("TenonAlign", "Member"))
 
 
 def peg_setup(p, trad, thickness):
@@ -94,6 +95,7 @@ def drawbore_pegs(t, m, lay, p, tenon_end_plane, trad=None):
                          "tenon" % (n_pegs, d, lay.tenon_width))
     face = core.Plane(lay.shoulder_plane.point + lay.face_normal * float(p["ShoulderDepth"]),
                       lay.face_normal)
+    t = lay.tenon_frame or t
     tdir, y, z = lay.tenon_dir, t.y, t.z
     warns = []
     spacing = lay.tenon_width / (n_pegs + 1.0)
@@ -159,15 +161,39 @@ def drawbore_pegs(t, m, lay, p, tenon_end_plane, trad=None):
     return m_tools, m_regs, t_tools, t_regs, pegs, info
 
 
+def notch_around(t, m, lay):
+    """The mortise member's box over the tenon member's reach along it: cut
+    from the tenon member before its tenon is added (``MemberCut.pre_subs``),
+    so a member that runs on past the shoulder keeps only what stands beside
+    the mortise member (a jowl standing beside the plate, TRADA Fig 5.31).
+    The tenon member must reach the face it enters."""
+    end = t.end if lay.tenon_at_end else t.start
+    if (end - lay.shoulder_plane.point).dot(lay.face_normal) > -core.TOL:
+        raise ValueError("NotchAround: the tenon member stops short of the face it "
+                         "enters (its end must run past the shoulder)")
+    xs = [m.to_local(v).x for v in core.member_body(t).vertices]
+    jw = core.jowl_solid(t)
+    if jw is not None:
+        xs += [m.to_local(v).x for v in jw.vertices]
+    x0, x1 = max(0.0, min(xs) - 1.0), min(m.length, max(xs) + 1.0)
+    if x1 - x0 < core.TOL:
+        raise ValueError("NotchAround: the tenon member does not reach along the "
+                         "mortise member")
+    return core.clipped_prism(m.start, m.x, m.y, m.z,
+                              core.rect_corners(0.0, 0.0, m.width, m.height),
+                              core.Plane(m.start + m.x * x0, m.x),
+                              core.Plane(m.start + m.x * x1, m.x))
+
+
 class MortiseTenon(JointType):
     NAME = "MortiseTenon"
     LABEL = "Mortise and tenon"
     KINDS = (core.END_SIDE,)
     ROLES = ("tenon", "mortise")
     USES = ("Tradition", "Through", "Thickness", "TenonWidth", "TenonLength",
-            "ThicknessOffset", "TenonFace", "WidthOffset", "ShoulderDepth",
-            "MortiseClearance", "Pegs", "PegDiameter", "PegDistance",
-            "DrawboreOffset", "PlainPinned")
+            "ThicknessOffset", "TenonFace", "TenonAlign", "WidthOffset",
+            "ShoulderDepth", "MortiseClearance", "NotchAround", "Pegs",
+            "PegDiameter", "PegDistance", "DrawboreOffset", "PlainPinned")
 
     def layout(self, a, b, p, conn):
         trad = traditions.of(p)
@@ -185,6 +211,13 @@ class MortiseTenon(JointType):
         for w in info.get("warnings", []):
             ct.warnings.append(w)
             cm.warnings.append(w)
+        notch = None
+        if p.get("NotchAround"):
+            notch = notch_around(a, b, lay)
+            ct.end, ct.end_plane = None, None
+            ct.pre_subs.append(notch)
+            ct.regions.append(notch)
+            ct.cut_noun = "notch"
         res = tenon_results(lay)
         res["Drying"] = info.get("drying", "") or drying_note(trad, None, 0.0)[0]
         summary = ("Tenon %.1f x %.1f x %.1f mm, %s end, face %s, %.1f deg off square"
@@ -195,11 +228,14 @@ class MortiseTenon(JointType):
         if pegs:
             summary += ("; %d peg(s) %.1f mm, %.1f mm from the face, drawbore %.1f mm"
                         % (len(pegs), info["diameter"], info["distance"], info["offset"]))
+        if notch is not None:
+            summary += "; tenon member notched around the mortise member"
+            res["Variant"] = "notched around (post head)"
         return JointResult(self.NAME, conn.kind if conn else "", (ct, cm), loose=pegs,
                            display=[lay.tenon], summary=summary, results=res,
                            warnings=list(lay.warnings) + info.get("warnings", []),
                            expected={"tenon": lay.expected_tenon_volume,
                                      "void": lay.expected_void,
                                      "clearance": lay.clearance_volume,
-                                     "pegs": info},
+                                     "pegs": info, "notch": notch},
                            detail=lay)

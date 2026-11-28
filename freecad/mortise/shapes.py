@@ -44,6 +44,24 @@ def hexa_solid(h):
     return solid
 
 
+def poly_solid(pl):
+    """Part.Solid from a core.Poly (convex, planar faces)."""
+    pts = [vec(p) for p in pl.vertices]
+    faces = []
+    for f in pl.faces:
+        ring = [pts[i] for i in f]
+        faces.append(Part.Face(Part.makePolygon(ring + [ring[0]])))
+    shell = Part.Shell(faces)
+    solid = Part.Solid(shell)
+    if not solid.isValid():
+        sewn = shell.copy()
+        sewn.sewShape()
+        solid = Part.Solid(sewn)
+    if solid.Volume < 0:
+        solid.reverse()
+    return solid
+
+
 def cyl_solid(c):
     """Part.Solid from a core.Cyl."""
     d = vec(c.p1) - vec(c.p0)
@@ -56,6 +74,8 @@ def solid(s):
         return cyl_solid(s)
     if isinstance(s, core.Hexa):
         return hexa_solid(s)
+    if isinstance(s, core.Poly):
+        return poly_solid(s)
     raise TypeError("no OCCT builder for %r" % type(s).__name__)
 
 
@@ -72,9 +92,30 @@ def member_box(frame):
     return hexa_solid(core.member_body(frame))
 
 
+def member_solid(frame, start_plane=None, end_plane=None):
+    """Body plus jowl, unmachined, between two planes (default: the nominal
+    ends)."""
+    shape = hexa_solid(core.member_body(frame, start_plane, end_plane))
+    jw = core.jowl_solid(frame, start_plane, end_plane)
+    if jw is not None:
+        shape = shape.fuse(poly_solid(jw)).removeSplitter()
+        if len(shape.Solids) == 1:
+            shape = shape.Solids[0]
+    return shape
+
+
 def member_shape(plan):
-    """Final machined solid of one member from a core.MemberPlan."""
+    """Final machined solid of one member from a core.MemberPlan: body and
+    jowl, minus the pre-cuts, plus tenons and laps, minus every other cut."""
     shape = hexa_solid(plan.body)
+    extras = getattr(plan, "extras", [])
+    pre = getattr(plan, "pre_cuts", [])
+    if extras:
+        shape = shape.fuse([solid(h) for h in extras])
+    if pre:
+        shape = shape.cut([solid(h) for h in pre])
+    if extras or pre:
+        shape = shape.removeSplitter()
     if plan.tenons:
         shape = shape.fuse([solid(h) for h in plan.tenons])
     if plan.cuts:

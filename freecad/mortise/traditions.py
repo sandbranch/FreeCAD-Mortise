@@ -159,6 +159,14 @@ PLACEHOLDER = Tradition(
         "preferred_scarf": Rule(const("Scarf"), CHOSEN,
                                 "the step 2 splayed scarf stays the default splice"),
         "blade_length": Rule(lambda depth, **_: depth / 4, CHOSEN, "a quarter of the depth"),
+        # tie beam to wall plate (TRADA Fig 5.27 names them, gives no sizes)
+        "preferred_tie_lap": Rule(const("Cog"), CHOSEN,
+                                  "the cog, for a tie beam crossing over a plate"),
+        "cog_width": Rule(lambda plate_width, **_: plate_width / 3, CHOSEN,
+                          "a third of the plate width, centred"),
+        "dovetail_width": Rule(lambda tie_width, **_: tie_width * 0.75, CHOSEN,
+                               "three quarters of the tie width at the wide end"),
+        "dovetail_slope": Rule(const(6.0), CHOSEN, "each side splayed 1 in 6"),
         "blade_thickness": Rule(lambda half, **_: half / 2, CHOSEN,
                                 "half the thickness it is cut from"),
     })
@@ -224,6 +232,10 @@ TRADA = Tradition(
         "preferred_scarf": Rule(const("HalvedScarf"), SOURCED,
                                 "the book's bending scarfs are halved ones (p50 Fig "
                                 "5.30); it has no splayed scarf"),
+        "preferred_tie_lap": Rule(const("Cog"), SOURCED,
+                                  "modern framers often use a cog instead of the "
+                                  "lapped dovetail, which loosens and may split the "
+                                  "post head as it dries, p50 (Figs 5.27, 5.31)"),
         "halved_scarf_ends": Rule(lambda plane, **_: "Bladed" if plane == "Width" else "Bridled",
                                   SOURCED, "edge-halved scarf with bridled abutments and "
                                   "face-halved and bladed scarf, the two in common modern "

@@ -94,6 +94,40 @@ class Vec(tuple):
 
 
 # --------------------------------------------------------------- members
+JOWL_FACES = ("+z", "-z", "+y", "-y")
+
+
+@dataclass(frozen=True)
+class Jowl:
+    """Widened head of a post (TRADA p50, Fig 5.31; p116): the section
+    grows by ``size`` on one face over the last ``length`` of the member at
+    one end, with a straight taper of ``taper`` below that. Pure
+    parameters; the solid comes from ``jowl_solid``."""
+    at_end: bool = True     # True: at the member's End (a post head)
+    face: str = "+z"        # face of the member section that grows
+    size: float = 0.0       # extra section depth at the head (0 = no jowl)
+    length: float = 300.0   # full-size part, from the head end
+    taper: float = 600.0    # taper from full size back to the plain section
+
+    def axis(self, f):
+        """(unit direction of growth, half section size on that side,
+        the other section axis, its full size)."""
+        sign = 1.0 if self.face[0] == "+" else -1.0
+        if self.face[1] == "z":
+            return f.z * sign, f.height / 2, f.y, f.width
+        return f.y * sign, f.width / 2, f.z, f.height
+
+    def extra(self, f, lx):
+        """Jowl depth beyond the plain face at axial coordinate lx (no
+        limit beyond the head: an extended member keeps its jowl)."""
+        u = (f.length - lx) if self.at_end else lx   # distance back from the head
+        if u <= self.length:
+            return self.size
+        if self.taper > EPS and u < self.length + self.taper:
+            return self.size * (self.length + self.taper - u) / self.taper
+        return 0.0
+
+
 @dataclass(frozen=True)
 class MemberFrame:
     start: Vec
@@ -103,6 +137,7 @@ class MemberFrame:
     length: float
     width: float
     height: float
+    jowl: object = None   # Jowl or None
 
     @property
     def end(self):
@@ -114,14 +149,35 @@ class MemberFrame:
 
     def contains(self, p, tol=TOL):
         lx, ly, lz = self.to_local(p)
-        return (-tol <= lx <= self.length + tol
-                and abs(ly) <= self.width / 2 + tol
-                and abs(lz) <= self.height / 2 + tol)
+        if not -tol <= lx <= self.length + tol:
+            return False
+        if abs(ly) <= self.width / 2 + tol and abs(lz) <= self.height / 2 + tol:
+            return True
+        j = self.jowl
+        if j is None or j.size <= 0:
+            return False
+        g, half, o, osize = j.axis(self)
+        d = Vec.of(p) - self.start
+        along, across = d.dot(g), d.dot(o)
+        return (abs(across) <= osize / 2 + tol
+                and -half - tol <= along <= half + j.extra(self, lx) + tol)
+
+    def turned(self):
+        """The same box with y and z swapped (rolled 90 deg): z' = -y,
+        y' = z. A tenon laid out in this frame has its thickness along the
+        original z."""
+        j = self.jowl
+        if j is not None:
+            face = {"+z": "+y", "-z": "-y", "+y": "-z", "-y": "+z"}[j.face]
+            j = Jowl(j.at_end, face, j.size, j.length, j.taper)
+        return MemberFrame(self.start, self.x, self.z, -self.y, self.length,
+                           self.height, self.width, j)
 
 
-def member_frame(start, end, width, height, roll_deg=0.0):
+def member_frame(start, end, width, height, roll_deg=0.0, jowl=None):
     """Frame from two axis points. Reference 'up' is global Z, or global X
-    for (near) vertical members. Roll turns the section about the axis."""
+    for (near) vertical members. Roll turns the section about the axis.
+    jowl: optional Jowl (a post with a widened head)."""
     start, end = Vec.of(start), Vec.of(end)
     axis = end - start
     length = axis.length
@@ -136,7 +192,17 @@ def member_frame(start, end, width, height, roll_deg=0.0):
     if roll_deg:
         y = y.rotated(x, roll_deg)
         z = z.rotated(x, roll_deg)
-    return MemberFrame(start, x, y, z, length, float(width), float(height))
+    if jowl is not None:
+        if jowl.face not in JOWL_FACES:
+            raise ValueError("jowl face must be one of %s" % ", ".join(JOWL_FACES))
+        if jowl.size < 0 or jowl.length < 0 or jowl.taper < 0:
+            raise ValueError("jowl sizes must not be negative")
+        if jowl.size <= 0:
+            jowl = None
+        elif jowl.length + jowl.taper > length + 1e-6:
+            raise ValueError("jowl (%.1f full + %.1f taper) is longer than the member "
+                             "(%.1f)" % (jowl.length, jowl.taper, length))
+    return MemberFrame(start, x, y, z, length, float(width), float(height), jowl)
 
 
 # ------------------------------------------------------------ hexahedra
@@ -227,6 +293,66 @@ def _convex_volume(vertices, faces):
             a, b = p[i], p[(i + 1) % len(p)]
             vol += abs((a - c).dot((b - c).cross(fc - c))) / 6.0
     return vol
+
+
+def clip_convex(solid, plane, keep_point):
+    """Convex solid (Hexa or Poly) clipped by a plane, keeping the side
+    that contains keep_point. Returns a Poly, or None if nothing is left."""
+    verts, faces = _convex(solid)
+    n = plane.normal
+    sgn = 1.0 if (Vec.of(keep_point) - plane.point).dot(n) >= 0 else -1.0
+
+    def dist(p):
+        return sgn * (p - plane.point).dot(n)
+
+    if all(dist(v) >= -TOL for v in verts):
+        return Poly(tuple(verts), tuple(tuple(f) for f in faces))
+    if all(dist(v) <= TOL for v in verts):
+        return None
+    out_v, out_f, cap = [], [], []
+
+    def idx(p):
+        for i, q in enumerate(out_v):
+            if (p - q).length < 1e-7:
+                return i
+        out_v.append(p)
+        return len(out_v) - 1
+
+    for f in faces:
+        ring = [verts[i] for i in f]
+        poly = []
+        for i in range(len(ring)):
+            a, b = ring[i], ring[(i + 1) % len(ring)]
+            da, db = dist(a), dist(b)
+            if da >= -TOL:
+                poly.append(a)
+            if (da > TOL and db < -TOL) or (da < -TOL and db > TOL):
+                q = a + (b - a) * (da / (da - db))
+                poly.append(q)
+                cap.append(q)
+            elif abs(da) <= TOL:
+                cap.append(a)
+        ids = []
+        for q in poly:
+            k = idx(q)
+            if k not in ids:
+                ids.append(k)
+        if len(ids) >= 3:
+            out_f.append(tuple(ids))
+    pts = []
+    for q in cap:
+        if all((q - r).length >= 1e-7 for r in pts):
+            pts.append(q)
+    if len(pts) >= 3:
+        c = sum(pts, Vec()) / float(len(pts))
+        ref = Vec(1, 0, 0) if abs(n.x) < 0.9 else Vec(0, 1, 0)
+        u = (ref - n * ref.dot(n)).normalized()
+        v = n.cross(u)
+        pts.sort(key=lambda q: math.atan2((q - c).dot(v), (q - c).dot(u)))
+        out_f.append(tuple(idx(q) for q in pts))
+    if len(out_f) < 4:
+        return None
+    return Poly(tuple(out_v), tuple(out_f))
 
 
 @dataclass(frozen=True)
@@ -530,7 +656,11 @@ class JointParams:
     shoulder_depth: float = 0.0   # housing: whole section let in (normal depth)
     mortise_clearance: float = 0.0  # blind mortise deeper than the tenon (0 = auto)
     tenon_face: str = "Centred"   # or "+y face" / "-y face": set the tenon
-                                  # the tradition's face distance from that face
+                                  # the tradition's face distance from that face;
+                                  # "Jowl": centred in the tenon member's jowl
+    tenon_align: str = "Member"   # "Member": thickness along the member's y
+                                  # (step 1); "Mortise member axis": the tenon's
+                                  # long side runs along the mortise member
 
 
 @dataclass
@@ -560,6 +690,9 @@ class JointLayout:
     warnings: list = field(default_factory=list)
     clearance: float = 0.0      # blind mortise clearance used
     thickness_offset: float = 0.0  # tenon centre shift along the member y used
+    tenon_frame: object = None  # the tenon member frame the tenon was laid out
+                                # in (turned 90 deg by TenonAlign)
+    width_offset: float = 0.0   # tenon centre shift along the member z used
 
     def tenon_cut(self):
         return MemberCut(end=self.tenon_at_end, end_plane=self.shoulder_plane,
@@ -595,6 +728,9 @@ def joint_layout(t, m, jp, trad=None):
     if trad is None:
         from . import traditions
         trad = traditions.PLACEHOLDER
+    if jp.tenon_align == "Mortise member axis" and \
+            abs(t.y.dot(m.x)) > abs(t.z.dot(m.x)) + 1e-9:
+        t = t.turned()
     t1, t2 = _closest_params(t.start, t.x, m.start, m.x)
     tenon_at_end = t1 > t.length / 2
     tdir = t.x if tenon_at_end else -t.x
@@ -631,10 +767,33 @@ def joint_layout(t, m, jp, trad=None):
         oy = t.width / 2 - fd - thickness / 2
         if jp.tenon_face == "-y face":
             oy = -oy
-    if abs(oy) + thickness / 2 > t.width / 2 + TOL:
+    # room across the section: the plain section, plus the jowl on its side
+    ylim = [-t.width / 2, t.width / 2]
+    zlim = [-t.height / 2, t.height / 2]
+    jw = t.jowl
+    if jw is not None and jw.at_end == tenon_at_end:
+        k = (0 if jw.face[0] == "-" else 1)
+        lim = zlim if jw.face[1] == "z" else ylim
+        lim[k] += jw.size if k else -jw.size
+    if jp.tenon_face == "Jowl":
+        # TRADA p50 Fig 5.31: the jowl carries the tenon into the tie beam
+        if jw is None or jw.at_end != tenon_at_end:
+            raise ValueError("TenonFace Jowl needs a jowl at the tenon end of the "
+                             "tenon member")
+        sgn = 1.0 if jw.face[0] == "+" else -1.0
+        if jw.face[1] == "z":
+            twidth = jp.tenon_width or min(trad.get("tenon_width", height=jw.size), jw.size)
+            if not oz:
+                oz = sgn * (t.height / 2 + jw.size / 2)
+        else:
+            thickness = jp.thickness or min(trad.get("tenon_thickness", width=jw.size),
+                                            jw.size)
+            if not oy:
+                oy = sgn * (t.width / 2 + jw.size / 2)
+    if oy - thickness / 2 < ylim[0] - TOL or oy + thickness / 2 > ylim[1] + TOL:
         raise ValueError("tenon thickness %.1f with offset %.1f leaves the "
                          "%.1f wide member" % (thickness, oy, t.width))
-    if abs(oz) + twidth / 2 > t.height / 2 + TOL:
+    if oz - twidth / 2 < zlim[0] - TOL or oz + twidth / 2 > zlim[1] + TOL:
         raise ValueError("tenon width %.1f with offset %.1f leaves the "
                          "%.1f high member" % (twidth, oz, t.height))
     clearance = 0.0
@@ -695,7 +854,7 @@ def joint_layout(t, m, jp, trad=None):
                        axis_pt, available, thickness, twidth, length,
                        bool(jp.through), tenon, mortise, mortise_region,
                        housing, housing_region, tenon_vol, void, clear_vol,
-                       warnings, clearance, oy)
+                       warnings, clearance, oy, t, oz)
 
 
 # ----------------------------------------------------------- member body
@@ -710,6 +869,38 @@ def member_body(t, start_plane=None, end_plane=None):
                          rect_corners(0.0, 0.0, t.width, t.height), sp, ep)
 
 
+def jowl_solid(t, start_plane=None, end_plane=None):
+    """The jowl of a member as a convex solid (a trapezoid in the plane of
+    the axis and the growth direction, swept across the section), clipped
+    by the same planes as the body; None without a jowl. It shares the
+    plain face with the body, so a fuse merges the two."""
+    j = t.jowl
+    if j is None or j.size <= 0:
+        return None
+    g, half, o, osize = j.axis(t)
+    far = t.length + 10.0 * (t.length + t.width + t.height)   # past any extension
+    if j.at_end:
+        x_full, x_root, x_out = t.length - j.length, t.length - j.length - j.taper, far
+    else:
+        x_full, x_root, x_out = j.length, j.length + j.taper, t.length - far
+    quad = ((x_root, half), (x_full, half + j.size), (x_out, half + j.size), (x_out, half))
+    pts = []
+    for oc in (-osize / 2, osize / 2):
+        for lx, lg in quad:
+            pts.append(t.start + t.x * lx + g * lg + o * oc)
+    s = Hexa(tuple(pts))
+    sp = start_plane or Plane(t.start, t.x)
+    ep = end_plane or Plane(t.end, t.x)
+    s0 = _line_plane(t.start, t.x, sp)
+    s1 = _line_plane(t.start, t.x, ep)
+    mid = t.start + t.x * ((s0 + s1) / 2)
+    for pl in (sp, ep):
+        s = clip_convex(s, pl, mid)
+        if s is None:
+            return None
+    return s
+
+
 @dataclass
 class MemberCut:
     """What one joint does to one of its members (compas_wood's "Cut").
@@ -721,6 +912,9 @@ class MemberCut:
     subs: list = field(default_factory=list)        # cutting tools (may overshoot faces)
     regions: list = field(default_factory=list)     # exact removed regions (checks)
     intrusions: list = field(default_factory=list)  # partner solids in this member's voids
+    pre_subs: list = field(default_factory=list)    # cut from the body before any adds
+                                                    # are fused (a post head notched
+                                                    # around a plate, keeping its tenon)
     add_noun: str = "tenon"      # words for conflict messages
     cut_noun: str = "mortise"
     warnings: list = field(default_factory=list)
@@ -735,6 +929,8 @@ class MemberPlan:
     cuts: list     # every cutting tool
     errors: list
     warnings: list
+    extras: list = field(default_factory=list)     # fused onto the body first (jowl)
+    pre_cuts: list = field(default_factory=list)   # cut before the tenons are fused
 
 
 def plan_cuts(t, items):
@@ -757,12 +953,15 @@ def plan_cuts(t, items):
         elif cut.end is False and sp is None:
             sp = cut.end_plane
     body = member_body(t, sp, ep)
+    jw = jowl_solid(t, sp, ep)
     adds = [s for _, c in items for s in c.adds]
     subs = [s for _, c in items for s in c.subs]
+    pre = [s for _, c in items for s in c.pre_subs]
     warnings.extend(cut_conflicts(items))
     for name, cut in items:
         warnings.extend("%s: %s" % (name, w) for w in cut.warnings)
-    return MemberPlan(body, adds, subs, errors, warnings)
+    return MemberPlan(body, adds, subs, errors, warnings,
+                      extras=[jw] if jw is not None else [], pre_cuts=pre)
 
 
 def _plural(noun):

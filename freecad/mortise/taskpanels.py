@@ -264,7 +264,7 @@ LABELS = {
     "DrawboreOffset": "Drawbore offset", "TuskProjection": "Projection past far face",
     "WedgeThrough": "Wedge passes through", "WedgeHoleWidth": "Wedge hole width",
     "WedgeHoleLength": "Wedge hole length", "WedgeSlope": "Wedge slope (1 in n)",
-    "WedgeDraw": "Wedge draw", "LapDepth": "Lap depth (first member)",
+    "WedgeDraw": "Wedge draw", "LapDepth": "Lap depth (first member) / plate housing depth",
     "LapFlip": "Cut the first member from the top", "ScarfLength": "Scarf length",
     "ButtDepth": "Butt depth", "ScarfOffset": "Scarf offset",
     "ScarfPlane": "Splay / halving seen on", "ScarfFlip": "First member takes the upper half",
@@ -272,6 +272,10 @@ LABELS = {
     "PlainPinned": "Plain pinned (no drawbore)", "ScarfEnds": "Scarf ends",
     "BladeLength": "Blade / tongue length", "BladeThickness": "Blade / tongue thickness",
     "TenonDepth": "Tenon depth (normal to face)",
+    "TenonAlign": "Tenon runs along", "NotchAround": "Notch around the mortise member",
+    "CogWidth": "Cog width", "CogOffset": "Cog offset",
+    "DovetailWidth": "Dovetail width (wide end)", "DovetailSlope": "Dovetail splay (1 in n)",
+    "DovetailSides": "Dovetail sides splayed",
 }
 
 
@@ -406,7 +410,7 @@ class JointPanel(_Panel):
                 self.fields[name] = w
             else:
                 is_auto = "0 = auto" in prop.doc
-                suffix = "" if name == "WedgeSlope" else " mm"
+                suffix = "" if name in ("WedgeSlope", "DovetailSlope") else " mm"
                 w = _spin(v, 0.0, LEN_MAX, suffix=suffix, auto=is_auto,
                           decimals=2 if name == "DrawboreOffset" else 1)
                 w.valueChanged.connect(self.changed)

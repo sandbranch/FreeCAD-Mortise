@@ -303,6 +303,7 @@ def run():
     doc.saveAs(path)
     run_joints(chk)
     run_step3(chk)
+    run_tying(chk)
     guard.stop()
 
 
@@ -346,7 +347,8 @@ def run_joints(chk):
     Gui.updateGui()
     p = taskpanels.ACTIVE
     j = p.joint
-    chk(p.type_names() == ["MortiseTenon", "TuskTenon", "HalfLap", "BraceTenon"],
+    chk(p.type_names() == ["MortiseTenon", "TuskTenon", "HalfLap", "BraceTenon",
+                           "Cog", "LappedDovetail"],
         "end to side offers %s" % p.type_names())
     chk(j.TenonMember == beam.Member, "the beam (end) was made the tenon member")
     chk("end to side" in p.kind.text(), "panel names the topology: %s" % p.kind.text())
@@ -382,7 +384,9 @@ def run_joints(chk):
     select(xa, xb)
     Gui.runCommand("Mortise_Joint")
     p = taskpanels.ACTIVE
-    chk(p.type_names() == ["HalfLap"], "crossing offers only %s" % p.type_names())
+    chk(p.type_names() == ["HalfLap", "Cog", "LappedDovetail"]
+        and p.joint.JointType == "HalfLap",
+        "crossing offers %s, a level crossing picks the half lap" % p.type_names())
     chk("cross lap" in p.status.text().lower(), "status: %s" % p.status.text())
     p.joint.Label = "CrossLap"
     p.accept()
@@ -582,6 +586,86 @@ def run_step3(chk):
     log("\n== step 3 screenshots")
     from fc_shots import step3_shots
     for out in step3_shots(doc):
+        chk(os.path.getsize(out) > 5000, "screenshot %s written" % os.path.basename(out))
+
+
+def run_tying(chk):
+    """Tie beam over plate (Joint command picks the cog), the jowl post and
+    the English tying joint command, plus their screenshots."""
+    import FreeCAD as App
+    import FreeCADGui as Gui
+
+    from freecad.mortise import commands, features, taskpanels, traditions
+
+    TRADA = traditions.TRADA.name
+    log("\n== Tie laps, jowl post, English tying joint")
+    doc = App.newDocument("MortiseGuiTying")
+    doc.UndoMode = 1
+    commands.apply_tradition(doc, TRADA)
+    mk = features.make_timber
+    plate = mk((0, -1500, 2900), (0, 1500, 2900), 200, 200, label="Plate", doc=doc)
+    tie = mk((-400, 0, 3075), (3000, 0, 3075), 200, 250, label="Tie", doc=doc)
+    post = mk((0, 0, 0), (0, 0, 2950), 200, 200, label="Post", doc=doc,
+              jowl={"Size": 120})
+    cplate = mk((0, 2500, 2900), (0, 4500, 2900), 200, 200, label="CogPlate", doc=doc)
+    ctie = mk((-400, 3500, 3075), (2000, 3500, 3075), 200, 250, label="CogTie", doc=doc)
+    dplate = mk((0, 5500, 2900), (0, 7500, 2900), 200, 200, label="DovePlate", doc=doc)
+    dtie = mk((-400, 6500, 3075), (2000, 6500, 3075), 200, 250, label="DoveTie", doc=doc)
+    doc.recompute()
+
+    def select(*ts):
+        Gui.Selection.clearSelection()
+        for t in ts:
+            Gui.Selection.addSelection(t)
+        Gui.updateGui()
+
+    select(cplate, ctie)
+    Gui.runCommand("Mortise_Joint")
+    Gui.updateGui()
+    p = taskpanels.ACTIVE
+    chk(p.joint.JointType == "Cog" and "Cog" in p.type_names(),
+        "a raised crossing on TRADA gets the cog (%s, offered %s)"
+        % (p.joint.JointType, p.type_names()))
+    chk("CogWidth" in p.fields and "CogOffset" in p.fields, "cog rows %s" % sorted(p.fields))
+    p.joint.Label = "CogJoint"
+    p.accept()
+    select(dplate, dtie)
+    Gui.runCommand("Mortise_Joint")
+    p = taskpanels.ACTIVE
+    p.set_type("LappedDovetail")
+    Gui.updateGui()
+    chk("DovetailSides" in p.combos and "DovetailSlope" in p.fields,
+        "dovetail rows %s" % sorted(list(p.fields) + list(p.combos)))
+    p.joint.Label = "DoveJoint"
+    p.accept()
+
+    select(tie, post, plate)
+    chk(Gui.Command.get("Mortise_TyingJoint").isActive(), "tying joint command active")
+    n0 = len(doc.UndoNames)
+    Gui.runCommand("Mortise_TyingJoint")
+    Gui.updateGui()
+    js = [o for o in doc.Objects if features.is_type(o, features.Joint)
+          and o.Label.startswith("Tying")]
+    chk(len(js) == 3, "three joints made: %s" % [j.Label for j in js])
+    chk(doc.UndoNames[0] == "English tying joint" and len(doc.UndoNames) == n0 + 1,
+        "one undo step: %s" % doc.UndoNames[:2])
+    chk(fc.recompute(log, doc, "tying gui"), "clean")
+    timbers = [o for o in doc.Objects if features.is_type(o, features.Timber)]
+    chk(all(not t.Warnings for t in timbers), "no warnings %s"
+        % [(t.Label, list(t.Warnings)) for t in timbers if t.Warnings])
+    kids = post.ViewObject.Proxy.claimChildren()
+    chk(sum(1 for k in kids if features.is_type(k, features.Joint)) == 2,
+        "the post claims its two tenon joints in the tree")
+    doc.undo()
+    doc.recompute()
+    chk(not [o for o in doc.Objects if o.Label.startswith("Tying")], "undo removes all three")
+    doc.redo()
+    chk(fc.recompute(log, doc, "tying redo"), "redo clean")
+    doc.saveAs(os.path.join(fc.OUT, "mortise_gui_tying.FCStd"))
+
+    log("\n== tying screenshots")
+    from fc_shots import tying_shots
+    for out in tying_shots(doc):
         chk(os.path.getsize(out) > 5000, "screenshot %s written" % os.path.basename(out))
 
 

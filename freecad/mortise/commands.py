@@ -81,6 +81,16 @@ def pick_joint(first, second):
     elif kind == core.COLLINEAR:
         trad = traditions.get(features.default_tradition(first.Document))
         want = trad.get("preferred_scarf")
+    elif kind == core.CROSSING:
+        # a crossing at different heights is a tie beam over a plate when a
+        # tie lap can be made there (TRADA p50: modern framers prefer the cog)
+        trad = traditions.get(features.default_tradition(first.Document))
+        cand = trad.get("preferred_tie_lap")
+        try:
+            joints.layout(cand, a, b, Tradition=trad.name)
+            want = cand
+        except ValueError:
+            want = None
     if want in names:
         jt, how = offered[names.index(want)]
     if how == "swap":
@@ -110,6 +120,39 @@ class JointCommand:
             return
         Gui.Selection.clearSelection()
         taskpanels.show_joint_panel(tenon=first, mortise=second, joint_type=jtype)
+
+
+class TyingJointCommand:
+    def GetResources(self):
+        return {"Pixmap": features.icon("joint"),
+                "MenuText": "English tying joint",
+                "ToolTip": "Jowl post, wall plate and tie beam (TRADA p116, Fig "
+                           "5.31): select the three timbers in any order; makes the "
+                           "post tenons into plate and tie and the cog of the tie "
+                           "over the plate, as three ordinary joints"}
+
+    def IsActive(self):
+        return len(_selected_timbers()) == 3 and not Gui.Control.activeDialog()
+
+    def Activated(self):
+        ts = _selected_timbers()[:3]
+        doc = ts[0].Document
+        try:
+            features.tying_roles(*ts)
+        except ValueError as e:
+            App.Console.PrintWarning("Mortise: %s\n" % e)
+            return
+        doc.openTransaction("English tying joint")
+        try:
+            js = features.make_tying_joint(*ts, doc=doc)
+        except ValueError as e:
+            doc.abortTransaction()
+            App.Console.PrintWarning("Mortise: %s\n" % e)
+            return
+        doc.commitTransaction()
+        doc.recompute()
+        App.Console.PrintMessage("Mortise: English tying joint: %s\n"
+                                 % ", ".join(j.Label for j in js))
 
 
 def apply_tradition(doc, name, joints_too=False):
@@ -181,6 +224,8 @@ Gui.addCommand("Mortise_Joint", JointCommand())
 Gui.addCommand("Mortise_MortiseTenon", MortiseTenonCommand())
 Gui.addCommand("Mortise_RepairLinks", RepairLinksCommand())
 Gui.addCommand("Mortise_Tradition", TraditionCommand())
+Gui.addCommand("Mortise_TyingJoint", TyingJointCommand())
 
-TOOLBAR = ["Mortise_NewTimber", "Mortise_Joint", "Mortise_MortiseTenon"]
+TOOLBAR = ["Mortise_NewTimber", "Mortise_Joint", "Mortise_MortiseTenon",
+           "Mortise_TyingJoint"]
 MENU = TOOLBAR + ["Separator", "Mortise_Tradition", "Mortise_RepairLinks"]

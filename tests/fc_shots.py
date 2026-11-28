@@ -80,3 +80,88 @@ def step3_shots(doc):
         tb = [o for o in doc.Objects if o.Label == b and hasattr(o, "Joints")][0]
         out.append(shoot(name, joint, ta, tb, ex, vd, half, c, sec))
     return out
+
+
+def shoot_parts(name, parts, vdir, crop=None):
+    """parts: [(shape, offset vector, colour)], each cropped to the box
+    ``crop`` (a Part shape) if given, saved as tests/out/joint_<name>.png."""
+    import FreeCAD as App
+    import FreeCADGui as Gui
+    vdoc = App.newDocument("Shot_" + name)
+    for i, (shp, off, col) in enumerate(parts):
+        s_ = shp.common(crop) if crop is not None else shp.copy()
+        s_ = s_.copy()
+        s_.translate(off)
+        o = vdoc.addObject("Part::Feature", "P%d" % i)
+        o.Shape = s_
+        o.ViewObject.DisplayMode = "Flat Lines"
+        o.ViewObject.ShapeColor = col
+    vdoc.recompute()
+    view = Gui.getDocument(vdoc.Name).ActiveView
+    view.setCameraType("Orthographic")
+    z_up_view(view, vdir)
+    for _ in range(3):
+        Gui.updateGui()
+        view.fitAll()
+    out = os.path.join(fc.OUT, "joint_%s.png" % name)
+    view.saveImage(out, 1400, 900, "White")
+    log("saved", out)
+    App.closeDocument(vdoc.Name)
+    return out
+
+
+def z_up_view(view, d):
+    """Look along d with global Z up on the screen (setViewDirection alone
+    leaves the screen's up direction arbitrary)."""
+    import FreeCAD as App
+    d = App.Vector(d).normalize()
+    z = -d
+    up = App.Vector(0, 0, 1)
+    y = up - z * up.dot(z)
+    y.normalize()
+    x = y.cross(z)
+    m = App.Matrix(x.x, y.x, z.x, 0, x.y, y.y, z.y, 0, x.z, y.z, z.z, 0, 0, 0, 0, 1)
+    view.setCameraOrientation(App.Rotation(m))
+
+
+def tying_shots(doc):
+    """Cog, lapped dovetail, jowl post and the English tying joint, from
+    the document fc_gui_test.run_tying saves (tests/shots_tying.py redraws
+    them from the saved file). Each tie lap: assembled, the plate, and the
+    tie turned over to show its underside."""
+    import FreeCAD as App
+    import Part
+    V = App.Vector
+    W1, W2, W3, PEG = (0.82, 0.66, 0.44), (0.93, 0.83, 0.64), (0.7, 0.52, 0.32), \
+        (0.45, 0.28, 0.14)
+
+    def get(label):
+        return [o for o in doc.Objects if o.Label == label][0].Shape
+
+    def box(c, hx, hy, hz):
+        return Part.makeBox(2 * hx, 2 * hy, 2 * hz, c - V(hx, hy, hz))
+
+    out = []
+    for name, tl, pl, y in (("cog", "CogTie", "CogPlate", 3500),
+                            ("lapped_dovetail", "DoveTie", "DovePlate", 6500)):
+        crop = box(V(0, y, 3000), 420, 360, 260)
+        t, p = get(tl).common(crop), get(pl).common(crop)
+        tf = t.copy()
+        tf.rotate(V(0, y, 3075), V(1, 0, 0), 180)    # tie turned over
+        out.append(shoot_parts(name, [(t, V(0, 0, 0), W1), (p, V(0, 0, 0), W2),
+                                      (p, V(0, 900, 0), W2), (tf, V(0, 1700, 0), W1)],
+                               V(-0.9, 0.55, -1)))
+    crop = box(V(60, 0, 2850), 480, 420, 500)
+    post, plate, tie = (get(n).common(crop) for n in ("Post", "Plate", "Tie"))
+    pegs = get("TyingPostTie")
+    out.append(shoot_parts("jowl_post", [(post, V(0, 0, 0), W3)], V(-0.6, 1, -0.35)))
+    out.append(shoot_parts("english_tying", [(post, V(0, 0, 0), W3), (plate, V(0, 0, 0), W2),
+                                             (tie, V(0, 0, 0), W1), (pegs, V(0, 0, 0), PEG)],
+                           V(-1, 0.7, -0.6)))
+    out.append(shoot_parts("english_tying_exploded", [
+        (post, V(0, 0, 0), W3), (plate, V(0, 0, 450), W2), (tie, V(0, 0, 900), W1),
+        (pegs, V(0, 250, 900), PEG)], V(-1, 0.7, -0.6)))
+    out.append(shoot_parts("english_tying_below", [
+        (post, V(0, 0, 0), W3), (plate, V(0, 0, 450), W2), (tie, V(0, 0, 900), W1)],
+        V(-1, 0.7, 0.6)))
+    return out

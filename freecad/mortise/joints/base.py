@@ -68,8 +68,19 @@ PROPS = (
          traditions.DEFAULT, traditions.NAMES),
     Prop("TenonFace", "enum", "Joint",
          "Centre the tenon, or set it the tradition's face distance from the "
-         "tenon member's +y or -y face (ignored when ThicknessOffset is set)",
-         "Centred", ("Centred", "+y face", "-y face")),
+         "tenon member's +y or -y face (ignored when ThicknessOffset is set), or "
+         "centre it in the tenon member's jowl (a jowl post's tenon into the tie "
+         "beam)",
+         "Centred", ("Centred", "+y face", "-y face", "Jowl")),
+    Prop("TenonAlign", "enum", "Joint",
+         "Member: tenon thickness along the tenon member's y (step 1). Mortise "
+         "member axis: the tenon is turned so its long side runs along the "
+         "mortise member (a post tenoned up into a plate or a tie beam)",
+         "Member", ("Member", "Mortise member axis")),
+    Prop("NotchAround", "bool", "Joint",
+         "The tenon member keeps its own end instead of stopping at the "
+         "shoulder and is notched around the mortise member (the jowl post "
+         "head of an English tying joint, standing beside the plate)", False),
     # pegs (mortise and tenon: drawbored across the cheeks; scarf: through
     # the splay)
     Prop("Pegs", "int", "Pegs", "Number of pegs; 0 = none", 0),
@@ -104,8 +115,10 @@ PROPS = (
          "the wedge bears on the face and draws the joint; 0 = auto (from the tradition)"),
     # half lap
     Prop("LapDepth", "length", "Half lap",
-         "Depth cut from the first member; 0 = auto (half the depth the two "
-         "members share)"),
+         "Half lap: depth cut from the first member; 0 = auto (half the depth the "
+         "two members share). Cog and lapped dovetail: depth the plate is housed "
+         "from its top; 0 = auto (all of the depth the tie sits down over the "
+         "plate; anything less leaves a seat cut across the tie's underside)"),
     Prop("LapFlip", "bool", "Half lap",
          "Cut the first member from its top (+ side) instead of its bottom", False),
     # scarf
@@ -134,6 +147,22 @@ PROPS = (
     Prop("BladeThickness", "length", "Scarf",
          "Halved scarf: thickness of each blade or tongue; 0 = auto (from the "
          "tradition)"),
+    # tie beam to wall plate (step 3, TRADA Fig 5.27)
+    Prop("CogWidth", "length", "Tie lap",
+         "Cog: width of the cog left standing in the plate, square to the plate "
+         "axis; 0 = auto (from the tradition)"),
+    Prop("CogOffset", "distance", "Tie lap",
+         "Cog: shift of the cog across the plate from the plate's centre line, "
+         "towards the tie's +axis side"),
+    Prop("DovetailWidth", "length", "Tie lap",
+         "Lapped dovetail: width at its wide end (towards the tie's end); 0 = auto "
+         "(from the tradition)"),
+    Prop("DovetailSlope", "length", "Tie lap",
+         "Lapped dovetail: splay of each side as 1 in n (n given here, unitless); "
+         "0 = auto (from the tradition)"),
+    Prop("DovetailSides", "enum", "Tie lap",
+         "Lapped dovetail: Both sides splayed, or One (half dovetail, TRADA p116, "
+         "the English tying joint)", "Both", ("Both", "One")),
     # brace (step 3)
     Prop("TenonDepth", "length", "Brace",
          "Brace tenon depth into the mortise member, normal to its face; 0 = auto "

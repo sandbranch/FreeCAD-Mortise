@@ -89,6 +89,25 @@ class Member(_Proxy):
              "Section rotation about the axis", 0)
         _add(obj, "App::PropertyLength", "Length", "Member",
              "Axis length (result)", mode=1)
+        # jowl post (TRADA p50 Fig 5.31, p116): widened head, from parameters
+        _add(obj, "App::PropertyLength", "JowlSize", "Jowl",
+             "Jowl: extra section depth at the head on JowlFace; 0 = no jowl", 0)
+        _add(obj, "App::PropertyLength", "JowlLength", "Jowl",
+             "Length of the full-size jowl, back from the head end (chosen "
+             "default: the book gives no size)", 300)
+        _add(obj, "App::PropertyLength", "JowlTaper", "Jowl",
+             "Length of the straight taper from the full jowl back to the plain "
+             "section (chosen default)", 600)
+        if "JowlFace" not in obj.PropertiesList:
+            obj.addProperty("App::PropertyEnumeration", "JowlFace", "Jowl",
+                            "Face of the section that the jowl widens (+z is up for "
+                            "a level member, global X for a vertical one before Roll)")
+            obj.JowlFace = list(core.JOWL_FACES)
+        if "JowlEnd" not in obj.PropertiesList:
+            obj.addProperty("App::PropertyEnumeration", "JowlEnd", "Jowl",
+                            "Member end that carries the jowl (End: the head of a "
+                            "post drawn upwards)")
+            obj.JowlEnd = ["End", "Start"]
 
     def execute(self, obj):
         f = frame_of(obj)
@@ -96,9 +115,18 @@ class Member(_Proxy):
             obj.Length = f.length
 
 
+def jowl_of(member):
+    """core.Jowl of a Member, or None."""
+    size = member.JowlSize.Value if hasattr(member, "JowlSize") else 0.0
+    if size <= 0:
+        return None
+    return core.Jowl(member.JowlEnd == "End", member.JowlFace, size,
+                     member.JowlLength.Value, member.JowlTaper.Value)
+
+
 def frame_of(member):
     return core.member_frame(member.Start, member.End, member.Width.Value,
-                             member.Height.Value, member.Roll.Value)
+                             member.Height.Value, member.Roll.Value, jowl_of(member))
 
 
 # -------------------------------------------------------------- traditions
@@ -403,19 +431,26 @@ def _setup_view(obj, vp_cls, visible=True):
         obj.ViewObject.Visibility = visible
 
 
-def make_member(doc, start, end, width=150, height=150, roll=0.0, name="Member"):
+def make_member(doc, start, end, width=150, height=150, roll=0.0, name="Member",
+                jowl=None):
     obj = doc.addObject("App::FeaturePython", name)
     Member(obj)
     obj.Start, obj.End = App.Vector(*start), App.Vector(*end)
     obj.Width, obj.Height, obj.Roll = width, height, roll
+    if jowl:
+        for k, v in jowl.items():
+            setattr(obj, "Jowl" + k, v)
     _setup_view(obj, ViewProviderMember)
     return obj
 
 
-def make_timber(start, end, width=150, height=150, roll=0.0, label="Timber", doc=None):
-    """Member + Timber pair. Returns the Timber (its Member is .Member)."""
+def make_timber(start, end, width=150, height=150, roll=0.0, label="Timber", doc=None,
+                jowl=None):
+    """Member + Timber pair. Returns the Timber (its Member is .Member).
+    jowl: optional dict of Member jowl settings without the prefix, e.g.
+    {"Size": 100, "Face": "+z"} for a jowl post."""
     doc = doc or App.ActiveDocument or App.newDocument()
-    m = make_member(doc, start, end, width, height, roll, name=label + "Member")
+    m = make_member(doc, start, end, width, height, roll, name=label + "Member", jowl=jowl)
     m.Label = label + " member"
     obj = doc.addObject("Part::FeaturePython", label)
     Timber(obj)
@@ -447,6 +482,61 @@ def make_joint(tenon, mortise, label="MortiseTenon", doc=None, **params):
     sync_links(doc)  # onChanged already did; harmless if nothing changed
     _setup_view(obj, ViewProviderJoint, visible=False)
     return obj
+
+
+# --------------------------------------------------- English tying joint
+def tying_roles(t1, t2, t3):
+    """(post, plate, tie) from three Timbers or Members in any order: the
+    post's end meets both others, which cross; the higher of the two is the
+    tie beam. Raises ValueError when the three do not meet that way."""
+    ms = [member_of(t) for t in (t1, t2, t3)]
+    if any(m is None for m in ms) or len(set(ms)) != 3:
+        raise ValueError("select three different Mortise timbers")
+    fs = [frame_of(m) for m in ms]
+    for i in range(3):
+        j, k = [n for n in range(3) if n != i]
+        ends = all(core.connect(fs[i], fs[n]).kind == core.END_SIDE for n in (j, k))
+        if ends and core.connect(fs[j], fs[k]).kind in (core.CROSSING, core.END_SIDE,
+                                                        core.SIDE_END):
+            up = core.Vec(0, 0, 1)
+            hj, hk = fs[j].start.dot(up), fs[k].start.dot(up)
+            plate, tie = (j, k) if hj < hk else (k, j)
+            return ms[i], ms[plate], ms[tie]
+    raise ValueError("no English tying joint here: one timber (the post) must end "
+                     "against the other two, which cross (the tie beam over the plate)")
+
+
+def make_tying_joint(t1, t2, t3, lap="Cog", label="Tying", doc=None, pegs=1):
+    """English tying joint (TRADA p116, Fig 9.4.7; the lap dovetail assembly,
+    p50 Fig 5.31) as three pairwise joints on a jowl post, a wall plate and a
+    tie beam, given in any order:
+
+    - post to plate: a blind tenon up into the plate's underside, turned to run
+      along the plate; the post is notched around the plate (NotchAround), so
+      only its jowl stands beside the plate up to the tie;
+    - post to tie: a blind tenon from the jowl up into the tie (TenonFace
+      Jowl), drawbored with ``pegs`` pegs (TRADA p116: draw-bored riven pegs);
+    - tie over plate: a cog (``lap="Cog"``, TRADA p50: modern framers' choice)
+      or the half lapped dovetail (``lap="LappedDovetail"``, p116).
+
+    Returns the three Joint objects. Each joint links two members only, so
+    the document stays a DAG; consistency between them is checked by the
+    timbers' joint conflict checks (a tenon running into the plate notch, a
+    housing reaching a mortise)."""
+    post, plate, tie = tying_roles(t1, t2, t3)
+    if jowl_of(post) is None:
+        raise ValueError("%s needs a jowl (Member JowlSize) for the English tying "
+                         "joint: the jowl carries the tenon into the tie" % post.Label)
+    doc = doc or post.Document
+    j1 = make_joint(post, plate, label=label + "PostPlate", doc=doc,
+                    JointType="MortiseTenon", Through=False, NotchAround=True,
+                    TenonAlign="Mortise member axis")
+    j2 = make_joint(post, tie, label=label + "PostTie", doc=doc,
+                    JointType="MortiseTenon", Through=False, TenonFace="Jowl",
+                    TenonAlign="Mortise member axis", Pegs=pegs)
+    kw = {"DovetailSides": "One"} if lap == "LappedDovetail" else {}
+    j3 = make_joint(tie, plate, label=label + "TiePlate", doc=doc, JointType=lap, **kw)
+    return j1, j2, j3
 
 
 def delete_timber(timber):

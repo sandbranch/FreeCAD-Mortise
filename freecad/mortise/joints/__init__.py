@@ -7,10 +7,12 @@ from .half_lap import HalfLap
 from .halved_scarf import HalvedScarf
 from .mortise_tenon import MortiseTenon
 from .scarf import Scarf
+from .tie_lap import Cog, LappedDovetail
 from .tusk_tenon import TuskTenon
 
 # step 3 types are appended, so the step 2 order (and defaults) stay
-TYPES = (MortiseTenon(), TuskTenon(), HalfLap(), Scarf(), BraceTenon(), HalvedScarf())
+TYPES = (MortiseTenon(), TuskTenon(), HalfLap(), Scarf(), BraceTenon(), HalvedScarf(),
+         Cog(), LappedDovetail())
 BY_NAME = {t.NAME: t for t in TYPES}
 DEFAULT = TYPES[0].NAME
 

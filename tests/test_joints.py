@@ -56,11 +56,12 @@ def test_connection_kinds():
 def test_types_offered_per_kind():
     names = {k: [(t.NAME, how) for t, how in joints.for_kind(k)]
              for k in core.KIND_LABELS}
+    tie = [("Cog", "ok"), ("LappedDovetail", "ok")]   # step 3, TRADA Fig 5.27
     assert names[core.END_SIDE] == [("MortiseTenon", "ok"), ("TuskTenon", "ok"),
-                                    ("HalfLap", "ok"), ("BraceTenon", "ok")]
+                                    ("HalfLap", "ok"), ("BraceTenon", "ok")] + tie
     assert names[core.SIDE_END] == [("MortiseTenon", "swap"), ("TuskTenon", "swap"),
-                                    ("HalfLap", "ok"), ("BraceTenon", "swap")]
-    assert names[core.CROSSING] == [("HalfLap", "ok")]
+                                    ("HalfLap", "ok"), ("BraceTenon", "swap")] + tie
+    assert names[core.CROSSING] == [("HalfLap", "ok")] + tie
     assert names[core.CORNER] == [("HalfLap", "ok")]
     assert names[core.COLLINEAR] == [("Scarf", "ok"), ("HalvedScarf", "ok")]
     assert names[core.PARALLEL] == []
