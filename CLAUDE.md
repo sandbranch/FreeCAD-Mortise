@@ -179,3 +179,115 @@ nothing worth copying.
 `spikes/run.sh spikes/<script>.py` (headless, memory-capped, prints
 `SPIKE-OK` on success; FreeCADCmd exits 0 even on exceptions). Logs of
 the runs above are in `spikes/out/*.log`. One FreeCAD at a time.
+
+## Status
+
+### Step 1 built (2026-11-28): workbench package on architecture A3
+
+**Layout** (`freecad/mortise/`, namespace addon like FreeCAD-Knut):
+- `core.py`: pure Python, no FreeCAD import. Own `Vec`, `member_frame()`
+  (same frame convention as the spike), `JointParams`, `joint_layout()`,
+  `member_body()`, `plan_member()`, `conflicts()`. Every solid is a convex
+  hexahedron (`Hexa`: four parallel prism edges clipped by two planes), so
+  body, tenon, mortise and housing are exact eight-point solids, oblique
+  entries included, and the "tenon breaks out" test is a vertex-in-box
+  test. Conflicts use a separating-axis test on those hexahedra.
+- `shapes.py`: OCCT. `hexa_solid()` (eight points to a solid, no half-space
+  booleans any more), `member_shape()` (one fuse of tenons, one cut of
+  mortises, `removeSplitter`), `baked()` on everything assigned in
+  `execute()`.
+- `features.py`: `Member` (App::FeaturePython), `Joint`, `Timber`
+  (Part::FeaturePython), view providers, `make_timber()`, `make_joint()`,
+  `sync_links()`, `delete_timber()`. Placement hidden on Joint and Timber.
+- `taskpanels.py`, `commands.py`, `init_gui.py`: `Mortise_NewTimber`,
+  `Mortise_MortiseTenon`, `Mortise_RepairLinks`; icons in
+  `resources/icons/`.
+
+**Joint parameters** (Joint properties, 0 = auto): `Through`, `Thickness`,
+`TenonWidth`, `TenonLength` (blind), `ThicknessOffset`, `WidthOffset`
+(in the tenon member's own y/z, so they mean the same side at either end),
+`ShoulderDepth` (housing: the whole section let in, normal depth),
+`MortiseClearance` (blind). Read-only results: `ActualThickness`,
+`ActualTenonWidth`, `ActualTenonLength`, `EntryAngle`, `TenonEnd`, `Face`.
+Auto sizes come from `core.PLACEHOLDER_PROPORTIONS` (width/3, height*2/3,
+blind 2/3 of the depth behind the shoulder), one table for step 3 to
+replace with the tradition layer.
+
+**Spike open questions, resolved:**
+- *Member without a Shape*: done, Member is `App::FeaturePython`. Edits
+  propagate through Joint and Timber exactly as before (headless scenario,
+  frame, spreadsheet expressions all pass); the tree shows one Timber with
+  its Member and its tenon joints underneath.
+- *Joint delete/relink cleanup*: tested both options. Deletion needs no
+  code at all: `doc.removeObject()` drops the joint from every
+  `PropertyLinkList` and undo puts it back (verified in
+  `spikes/probe_links.py`, log in `spikes/out/probe_links.log`, and again
+  in the headless suite incl. redo). `unsetupObject` and `onChanged(link)`
+  fire on removal; there is no App-side `onDelete`. Relink: `Joint.onChanged`
+  on `TenonMember`/`MortiseMember` (and `Timber.onChanged` on `Member`)
+  calls `sync_links()`, skipped while `doc.Restoring`, `doc.Transacting`
+  (undo/redo restores the lists itself) or `obj.Removing`. As a backstop
+  the Timber derives the joints it machines from `Member.InList` at every
+  recompute, so a joint missing from `Joints` is still machined and
+  reported in `Warnings` ("run Mortise > Repair joint links"). Chosen:
+  both together; the real `Joints` link is what keeps the DAG honest.
+- *Several joints on one member*: a post with mortises from two faces and
+  a girt with tenons at both ends work (frame tests). Two joints putting a
+  tenon on the same member end raise a clear error on that Timber.
+  Interference is reported in `Timber.Warnings`, the Report view and the
+  joint task panel, never silently built: tenons colliding inside the
+  mortise member, intersecting mortises/housings, a mortise cutting into
+  the member's own tenon, and a housing wider than the face it enters
+  (oblique entries). Each reported collision was confirmed real with an
+  OCCT `common()` in the tests; two 100 mm blind tenons from opposite
+  faces of a 260 post do not warn and do not overlap, 170 mm ones do both.
+- *GUI interaction*: done (below).
+
+**Verification (2026-11-28, Flatpak FreeCAD 1.1.4):**
+- `python3 -m pytest tests`: 21 passed (core only).
+- `tests/run_freecad_tests.sh`: headless 399 checks, 0 failed
+  (`MORTISE_HEADLESS_OK`): the spike's 12 steps plus explicit sizes,
+  offsets, clearance and housing, save/close/reopen, undo/redo, Member type,
+  joint delete + undo/redo, relink + undo/redo, missing-link backstop and
+  repair, frame with edits and the negative case, conflicts, two tenons on
+  one end, `delete_timber`, no Placement jump, spreadsheet-driven member.
+  GUI 54 checks, 0 failed (`MORTISE_GUI_OK`), and no Python traceback in
+  FreeCAD's output: New timber from an edge, from two vertices and from
+  picked points (the click handler is driven, not a real mouse click),
+  cancel leaves nothing; Mortise and tenon with live preview, cancel,
+  wrong order fixed by Swap, blind; one undo step per command; edit by
+  `setEdit`; undo/redo; tree claiming; conflict text in the panel; Cancel
+  of an edit reverts everything done meanwhile; `Std_Delete` on a timber
+  removes its member and joints via `onDelete`. Screenshot
+  `docs/images/mortise_frame_iso.png` (checked by eye: through tenon end
+  visible on post 2's outer face) and `tests/out/mortise_post1_detail.png`
+  (post 1 alone, through and blind mortises open).
+
+**Gotchas found while building:**
+- `getStandardButtons()` must return the flag itself; `int(Ok | Cancel)`
+  raises under FreeCAD 1.1's PySide6 (FreeCAD then silently falls back,
+  so only the stdout traceback shows it). The runner now fails the GUI
+  test on any traceback in FreeCAD's output.
+- pytest collects `fc_*_test.py` by its default pattern and would
+  overwrite their logs; `tests/conftest.py` ignores `fc_*.py`.
+- Housing on an oblique entry: the shoulder sits where the axis meets the
+  face, so the let-in section can overhang the face edge. That is reported,
+  and the test volume formula is skipped for it.
+
+**Open questions:**
+- Discovery as an installed addon (FreeCAD scanning `Mod/*/freecad/*/init_gui.py`)
+  is assumed from the Knut layout; the tests import `init_gui` directly.
+  Not yet checked by installing into the Flatpak's Mod directory.
+- Editing a timber means editing its Member (child in the tree) or
+  double-clicking the Timber (section/axis panel). A Timber that mirrors
+  its Member's properties would be friendlier; not done.
+- Real 3D clicking in the New timber panel is untested by automation (only
+  the handler). Snapping is basic (vertex, near edge end, else the point
+  under the cursor or on the view plane).
+- A member end carrying a tenon and also receiving a mortise near that end
+  (girt end with a brace) should work (conflict check covers a mortise
+  hitting the tenon) but has no dedicated test yet. A member end meeting
+  two members (post foot into a sill corner) is refused, not modelled.
+- Pegs/drawbore, haunches, relish, reduced shoulders and wedges: step 2/3.
+- C2 (Arch Structure as Member, for IFC) not implemented; still an option.
+- Licence: TODO in `package.xml` and README (David decides).

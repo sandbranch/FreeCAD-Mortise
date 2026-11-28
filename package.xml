@@ -1,0 +1,21 @@
+<?xml version='1.0' encoding='utf-8'?>
+<package format="1" xmlns="https://wiki.freecad.org/Package_Metadata">
+  <name>Mortise</name>
+  <description>Timber framing: parametric members and mortise-and-tenon joints</description>
+  <version>0.1.0</version>
+  <date>2026-11-28</date>
+  <maintainer email="david@katalystnord.com">David</maintainer>
+  <!-- TODO: licence not chosen yet; David decides. No LICENSE file until then. -->
+  <license>TODO</license>
+  <url type="repository" branch="main">https://github.com/sandbranch/FreeCAD-Mortise.git</url>
+  <icon>freecad/mortise/resources/icons/mortise.svg</icon>
+  <freecad-min>1.1</freecad-min>
+  <content>
+    <workbench>
+      <classname>MortiseWorkbench</classname>
+      <name>Mortise</name>
+      <subdirectory>./</subdirectory>
+      <description>Timber members and square-cut mortise and tenon joints</description>
+    </workbench>
+  </content>
+</package>

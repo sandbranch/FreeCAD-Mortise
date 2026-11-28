@@ -1,0 +1,39 @@
+#!/bin/sh
+# Run the FreeCAD-side tests against the Flatpak FreeCAD 1.1.4, one at a
+# time, each capped at 2 GB of memory. Logs land in tests/out/.
+#
+# FreeCAD exits 0 even on uncaught exceptions, so each script writes a
+# success marker line that is grepped here.
+# The GUI test needs a real X server: Qt's offscreen platform in this
+# Flatpak has no OpenGL and saveImage() hangs, so it runs under xvfb-run.
+# Usage: tests/run_freecad_tests.sh [headless|gui]
+set -u
+cd "$(dirname "$0")/.."
+CAP="systemd-run --user --scope -q -p MemoryMax=2G -p MemorySwapMax=0"
+which="${1:-all}"
+status=0
+
+if [ "$which" = all ] || [ "$which" = headless ]; then
+  timeout 600 $CAP flatpak run --command=FreeCADCmd org.freecad.FreeCAD \
+      "$PWD/tests/fc_headless_test.py" >tests/out/fc_headless_stdout.txt 2>&1
+  grep -E "FAIL|EXCEPTION|Traceback|Error|== [0-9]+ failed|MORTISE_" tests/out/fc_headless_test.txt
+  grep -q MORTISE_HEADLESS_OK tests/out/fc_headless_test.txt || status=1
+fi
+
+if [ "$which" = all ] || [ "$which" = gui ]; then
+  timeout 600 xvfb-run -a -s "-screen 0 1600x1200x24" $CAP flatpak run \
+      --socket=x11 --env=QT_QPA_PLATFORM=xcb org.freecad.FreeCAD \
+      "$PWD/tests/fc_gui_test.py" >tests/out/fc_gui_stdout.txt 2>&1
+  grep -E "FAIL|EXCEPTION|Traceback|Error|== [0-9]+ failed|MORTISE_" tests/out/fc_gui_test.txt
+  grep -q MORTISE_GUI_OK tests/out/fc_gui_test.txt || status=1
+  # the GUI run provokes no errors on purpose, so any Python traceback in
+  # FreeCAD's own output (task panel callbacks, view providers) is a failure
+  if grep -q Traceback tests/out/fc_gui_stdout.txt; then
+    echo "Python traceback in tests/out/fc_gui_stdout.txt:"
+    grep -A6 Traceback tests/out/fc_gui_stdout.txt | head -20
+    status=1
+  fi
+fi
+
+[ $status = 0 ] && echo "ALL FREECAD TESTS PASSED" || echo "FREECAD TESTS FAILED"
+exit $status

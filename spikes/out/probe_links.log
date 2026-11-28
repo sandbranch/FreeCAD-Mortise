@@ -1,0 +1,35 @@
+J.onChanged A restoring=False
+J.onChanged A restoring=False
+exec M
+exec J 10.0
+exec J 10.0
+exec T ['J1', 'J2']
+M has Shape attr: False M.State ['Up-to-date']
+touched after edit: ['M']
+exec M
+exec J 20.0
+exec J 20.0
+exec T ['J1', 'J2']
+T box len 20.0
+J.unsetupObject
+J.onChanged A restoring=False
+after remove J1: T.Js = ['J2'] T.State ['Touched']
+exec T ['J2']
+J.onChanged A restoring=False
+after undo: objects ['M', 'J2', 'T', 'J1'] T.Js = ['J1', 'J2']
+exec J 20.0
+exec T ['J1', 'J2']
+states [('M', ['Up-to-date']), ('J2', ['Up-to-date']), ('T', ['Up-to-date']), ('J1', ['Up-to-date'])]
+reopened, states [('M', ['Up-to-date']), ('J2', ['Up-to-date']), ('T', ['Up-to-date']), ('J1', ['Up-to-date'])]
+PROBE-DONE
+FreeCAD 1.1.4, Libs: 1.1.4R45039 (Git)
+(C) 2001-2011 FreeCAD contributors
+FreeCAD is free and open-source software licensed under the terms of LGPL2+ license.
+
+Recompute......
+						(25 %)							(50 %)							(75 %)							(100 %)									Recompute......
+						(25 %)							(50 %)							(75 %)							(100 %)									Recompute......
+						(33 %)							(66 %)							(100 %)									Recompute......
+						(25 %)							(50 %)							(75 %)							(100 %)									Importing project files......
+						(100 %)									Postprocessing......
+						(100 %)									
