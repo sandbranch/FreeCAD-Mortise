@@ -601,6 +601,88 @@ def make_tying_joint(t1, t2, t3, lap="Cog", label="Tying", doc=None, pegs=1):
     return j1, j2, j3
 
 
+# ----------------------------------------------------------- frame generator
+def make_box_frame(doc=None, bays=1, braces="Straight", sills=True, values=None,
+                   label="Frame"):
+    """Build a UK green oak box frame (frames.box_frame: jowl posts, wall
+    plates, tie beams, English tying joints, brace tenons, optional sills)
+    driven by a Spreadsheet: every Member coordinate and size, and the brace
+    tenon depth, is an expression in the sheet's aliases, so editing the
+    sheet moves the whole frame and every joint follows. values: parameter
+    overrides ({alias: mm}). Returns (group, sheet, timbers by name, joints).
+    """
+    from . import frames
+    doc = doc or App.ActiveDocument or App.newDocument()
+    vals = dict(frames.DEFAULTS)
+    vals.update(values or {})
+    unknown = set(values or {}) - set(frames.DEFAULTS)
+    if unknown:
+        raise ValueError("unknown frame parameters: %s" % ", ".join(sorted(unknown)))
+    members, jdefs, tdefs = frames.box_frame(bays, braces, sills)
+    frames.member_frames(members, vals)          # raises before anything is made
+    sheet = doc.addObject("Spreadsheet::Sheet", frames.SHEET)
+    sheet.Label = label + " parameters"
+    sheet.set("A1", "Parameter")
+    sheet.set("B1", "Value (mm)")
+    sheet.set("C1", "Meaning")
+    for row, (name, _d, doc_) in enumerate(frames.PARAMS, start=2):
+        sheet.set("A%d" % row, name)
+        sheet.set("B%d" % row, repr(float(vals[name])))
+        sheet.setAlias("B%d" % row, name)
+        sheet.set("C%d" % row, doc_)
+    doc.recompute()
+    prefix = frames.SHEET + "."
+
+    def bind(obj, path, expr):
+        """Set the value now and keep it tied to the sheet."""
+        if isinstance(expr, str) and prefix in expr:
+            obj.setExpression(path, expr.replace(prefix, sheet.Name + "."))
+
+    group = doc.addObject("App::DocumentObjectGroup", label)
+    timbers = {}
+    for m in members:
+        ev = lambda e: frames.evaluate(e, vals)  # noqa: E731
+        jowl = None
+        if m.jowl:
+            jowl = {k: (ev(v) if k in ("Size", "Length", "Taper") else v)
+                    for k, v in m.jowl.items()}
+        curve = None
+        if m.curve:
+            curve = {"Curve": m.curve["Curve"], "Rise": ev(m.curve["Rise"]),
+                     "CurveFace": m.curve["CurveFace"],
+                     "StraightEnds": ev(m.curve.get("StraightEnds", 0.0))}
+        t = make_timber(tuple(ev(c) for c in m.start), tuple(ev(c) for c in m.end),
+                        ev(m.width), ev(m.height), m.roll, label=m.name, doc=doc,
+                        jowl=jowl, curve=curve)
+        mm = t.Member
+        for prop, coords in (("Start", m.start), ("End", m.end)):
+            for axis, c in zip("xyz", coords):
+                bind(mm, ".%s.%s" % (prop, axis), c)
+        bind(mm, "Width", m.width)
+        bind(mm, "Height", m.height)
+        if m.jowl:
+            for k in ("Size", "Length", "Taper"):
+                bind(mm, "Jowl" + k, m.jowl[k])
+        if m.curve:
+            bind(mm, "Rise", m.curve["Rise"])
+            bind(mm, "StraightEnds", m.curve.get("StraightEnds", 0.0))
+        group.addObject(t)
+        timbers[m.name] = t
+    made = []
+    for jd in jdefs:
+        params = {k: (frames.evaluate(v, vals) if isinstance(v, str) and prefix in v else v)
+                  for k, v in jd.params.items()}
+        j = make_joint(timbers[jd.a], timbers[jd.b], label=jd.name, doc=doc, **params)
+        for k, v in jd.params.items():
+            bind(j, k, v)
+        made.append(j)
+    for td in tdefs:
+        made.extend(make_tying_joint(timbers[td.post], timbers[td.plate], timbers[td.tie],
+                                     label=td.name, doc=doc))
+    group.addObject(sheet)
+    return group, sheet, timbers, made
+
+
 def delete_timber(timber):
     """Remove a Timber, its Member and every Joint on that Member."""
     doc = timber.Document

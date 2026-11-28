@@ -1,0 +1,213 @@
+"""Headless FreeCAD tests for the box frame generator (features.make_box_frame).
+
+Run: tests/run_freecad_tests.sh frame   (also part of the default run)
+Log: tests/out/fc_frame_test.txt, success marker MORTISE_FRAME_OK.
+
+Sections
+  F  one bay, straight braces, sills: built clean; every Member where the
+     pure layout puts it; every timber a valid single solid; zero
+     interference between any two timbers; no warnings; frame-level
+     bookkeeping (union of the plain timbers == the timbers + every mortise
+     clearance + the peg holes); then edits in the parameter sheet (bay
+     length, span, post height, post size, brace drop, jowl) with the same
+     checks after each, a bad value refused and recovered
+  T  two bays, curved braces, no sills: the same checks, a bay length edit
+  R  save, reopen, forced full recompute, undo and redo of a sheet edit
+"""
+import os
+import sys
+import time
+import traceback
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import fc_common as fc  # noqa: E402
+
+log = fc.Log("fc_frame_test.txt")
+TOL = 1e-3
+
+
+def main():
+    fc.use_package()
+    import FreeCAD as App
+    from freecad.mortise import core, features, frames, shapes
+
+    V = App.Vector
+    chk = log.check
+
+    def sheet_values(sheet):
+        return {n: float(sheet.get(n)) for n, _d, _t in frames.PARAMS}
+
+    def set_param(doc, sheet, name, value):
+        row = [n for n, _d, _t in frames.PARAMS].index(name) + 2
+        sheet.set("B%d" % row, repr(float(value)))
+
+    def plain_body(timber):
+        m = timber.Member
+        sp = ep = None
+        for j in features.joints_on(m):
+            cut = features.result_of(j).cuts[0 if j.TenonMember == m else 1]
+            if cut.end is True:
+                ep = cut.end_plane
+            elif cut.end is False:
+                sp = cut.end_plane
+        return shapes.member_solid(features.frame_of(m), sp, ep)
+
+    def check_frame(label, doc, sheet, timbers, bays, braces, sills, books=True):
+        log("\n-- " + label)
+        t0 = time.time()
+        ok = chk(fc.recompute(log, doc, label), "recompute clean")
+        log("   recompute %.1f s" % (time.time() - t0))
+        vals = sheet_values(sheet)
+        ms, _js, _ts = frames.box_frame(bays, braces, sills)
+        want = frames.member_frames(ms, vals)
+        worst = 0.0
+        for m in ms:
+            got = features.frame_of(timbers[m.name].Member)
+            w = want[m.name]
+            worst = max(worst, (got.start - w.start).length, (got.end - w.end).length,
+                        abs(got.width - w.width), abs(got.height - w.height))
+        ok &= chk(worst < 1e-6, "every Member where the layout puts it (worst %.2e)" % worst)
+        ts = list(timbers.values())
+        bad = [t.Label for t in ts if not (t.Shape.isValid() and len(t.Shape.Solids) == 1)]
+        ok &= chk(bad == [], "every timber a valid single solid %s" % bad)
+        clash = []
+        for i in range(len(ts)):
+            for k in range(i + 1, len(ts)):
+                a, b = ts[i].Shape, ts[k].Shape
+                bb = a.BoundBox
+                bb.enlarge(1.0)
+                if not bb.intersect(b.BoundBox):
+                    continue
+                v = a.common(b).Volume
+                if v > TOL:
+                    clash.append((ts[i].Label, ts[k].Label, round(v, 3)))
+        ok &= chk(clash == [], "no interference between any two timbers %s" % clash)
+        warns = [(t.Label, list(t.Warnings)) for t in ts if t.Warnings]
+        ok &= chk(warns == [], "no warnings %s" % warns)
+        js = [o for o in doc.Objects if features.is_type(o, features.Joint)]
+        ok &= chk(all("Invalid" not in j.State for j in js), "all %d joints valid" % len(js))
+        if books:
+            plain = [plain_body(t) for t in ts]
+            union = plain[0].fuse(plain[1:])
+            clear = sum(features.result_of(j).expected.get("clearance", 0.0) for j in js)
+            # peg holes left empty: the receiving timber's holes outside the
+            # tenon, and the tenon's own (drawbored) holes inside it; the
+            # crescent of the receiving hole that the offset tenon fills is
+            # timber, not hole
+            holes = []
+            for j in js:
+                ct, cm = features.result_of(j).cuts
+                intr = [shapes.solid(x) for x in cm.intrusions]
+                adds = [shapes.solid(x) for x in ct.adds]
+                for x in cm.regions:
+                    if isinstance(x, core.Cyl):
+                        h = shapes.solid(x)
+                        holes.append(h.cut(intr) if intr else h)
+                for x in ct.regions:
+                    if isinstance(x, core.Cyl) and adds:
+                        holes.append(shapes.solid(x).common(adds[0].fuse(adds[1:])
+                                                            if len(adds) > 1 else adds[0]))
+            holes = [h for h in holes if h.Volume > 1e-9]
+            hole_space = union.common(holes[0].fuse(holes[1:])).Volume if holes else 0.0
+            tot = sum(t.Shape.Volume for t in ts)
+            ok &= chk(abs(union.Volume - tot - clear - hole_space) < 0.05,
+                      "union of the plain timbers %.2f == timbers %.2f + clearances %.2f + "
+                      "peg holes %.2f (diff %.2e)" % (union.Volume, tot, clear, hole_space,
+                                                      union.Volume - tot - clear - hole_space))
+        pegs = sum(j.LooseParts for j in js)
+        log("   %d timbers, %d joints, %d pegs" % (len(ts), len(js), pegs))
+        return ok
+
+    # ------------------------------------------------------------ F
+    log("\n== F: one bay, straight braces, sills")
+    doc = App.newDocument("FrameF")
+    doc.UndoMode = 1
+    group, sheet, timbers, made = features.make_box_frame(doc, bays=1)
+    chk(len(timbers) == 18 and len(made) == 32, "18 timbers, 32 joints (%d, %d)"
+        % (len(timbers), len(made)))
+    chk(group.TypeId == "App::DocumentObjectGroup" and sheet in group.Group,
+        "frame group holds the timbers and the sheet")
+    chk(timbers["PostA0"].Member.ExpressionEngine != [], "members bound to the sheet")
+    check_frame("F1 defaults", doc, sheet, timbers, 1, "Straight", True)
+    pegs = sum(j.LooseParts for j in made)
+    chk(pegs == 4 * 1 + 4 * 1 + 8 * 2 * 2, "pegs: 4 feet + 4 tie tenons + 2 per brace end "
+        "(%d)" % pegs)
+    for name, value in (("BayLength", 3000), ("Span", 4200), ("PostHeight", 2700),
+                        ("PostSize", 225), ("WallBraceDrop", 550), ("JowlSize", 120)):
+        set_param(doc, sheet, name, value)
+        check_frame("F %s = %g" % (name, value), doc, sheet, timbers, 1, "Straight", True,
+                    books=name in ("PostSize", "JowlSize"))
+    log("\n-- F negative: brace foot below the sill top")
+    set_param(doc, sheet, "TieBraceDrop", 3000)
+    doc.recompute()
+    bad = [o.Label for o in doc.Objects if "Invalid" in o.State]
+    chk(bad != [], "refused: %s" % bad[:4])
+    set_param(doc, sheet, "TieBraceDrop", 1000)
+    check_frame("F recovered", doc, sheet, timbers, 1, "Straight", True, books=False)
+
+    # ------------------------------------------------------------ T
+    log("\n== T: two bays, curved braces, no sills")
+    tdoc = App.newDocument("FrameT")
+    _g, tsheet, ttimbers, tmade = features.make_box_frame(tdoc, bays=2, braces="Curved",
+                                                          sills=False)
+    chk(len(ttimbers) == 25, "25 timbers (%d)" % len(ttimbers))
+    curved = [t for t in ttimbers.values() if t.Member.Curve == "Arched axis"]
+    chk(len(curved) == 14, "14 curved braces (%d)" % len(curved))
+    check_frame("T1 defaults", tdoc, tsheet, ttimbers, 2, "Curved", False)
+    set_param(tdoc, tsheet, "BayLength", 3300)
+    set_param(tdoc, tsheet, "BraceRise", 90)
+    tdoc.recompute()
+    bad = sorted(o.Label for o in tdoc.Objects if "Invalid" in o.State)
+    chk(bad and all(b.startswith("WallBrace") for b in bad),
+        "rise 90 with auto straight ends: the steeper wall braces' shoulders land on "
+        "the curve, refused: %s" % bad)
+    set_param(tdoc, tsheet, "BraceStraightEnds", 250)
+    check_frame("T2 bay 3300, rise 90, straight ends 250", tdoc, tsheet, ttimbers, 2,
+                "Curved", False)
+
+    # ------------------------------------------------------------ R
+    log("\n== R: save, reopen, undo, redo")
+    path = os.path.join(fc.OUT, "frame_f.FCStd")
+    vols = {n: t.Shape.Volume for n, t in timbers.items()}
+    doc.saveAs(path)
+    App.closeDocument(doc.Name)
+    App.closeDocument(tdoc.Name)
+    doc = App.openDocument(path)
+    chk(fc.bad_objects(doc) == [], "clean after open %s" % fc.bad_objects(doc))
+    for o in doc.Objects:
+        o.touch()
+    chk(fc.recompute(log, doc, "R full"), "full recompute clean")
+    timbers = {n: doc.getObject(n) for n in vols}
+    chk(all(abs(timbers[n].Shape.Volume - v) < 1e-6 for n, v in vols.items()),
+        "every timber volume restored")
+    sheet = doc.getObject(frames.SHEET)
+    doc.UndoMode = 1
+    doc.openTransaction("span")
+    set_param(doc, sheet, "Span", 5000)
+    doc.commitTransaction()
+    chk(fc.recompute(log, doc, "R span 5000"), "recompute clean")
+    tie_len = timbers["Tie0"].Member.Length.Value
+    chk(abs(tie_len - (5000 + 2 * 300)) < 1e-6, "tie beam follows the span (%.1f)" % tie_len)
+    doc.undo()
+    chk(fc.recompute(log, doc, "R undo"), "recompute clean")
+    chk(all(abs(timbers[n].Shape.Volume - v) < 1e-6 for n, v in vols.items()),
+        "undo restores every timber")
+    doc.redo()
+    chk(fc.recompute(log, doc, "R redo"), "recompute clean")
+    chk(abs(timbers["Tie0"].Member.Length.Value - 5600) < 1e-6, "redo repeats")
+    App.closeDocument(doc.Name)
+    del V
+    return log.failures
+
+
+try:
+    fails = main()
+    log("\n== %d failed checks" % len(fails))
+    for f in fails:
+        log("   FAILED:", f)
+    if not fails:
+        log("MORTISE_FRAME_OK")
+except Exception:
+    log("EXCEPTION")
+    log(traceback.format_exc())
+log.close()

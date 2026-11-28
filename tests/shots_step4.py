@@ -1,5 +1,6 @@
-"""Screenshots of the step 4 braces for docs/images (compound brace, wind
-brace into an upright purlin, arched brace, arched soffit). Builds its own
+"""Screenshots of the step 4 braces and frames for docs/images (compound
+brace, wind brace into an upright purlin, arched brace, arched soffit, box
+frames from the generator). Builds its own
 documents. Run under Xvfb:
 
   xvfb-run -a -s "-screen 0 1600x1200x24" flatpak run --socket=x11 \\
@@ -106,6 +107,16 @@ def main():
     d.recompute()
     frame_shot("brace_arched_soffit", (post, tie, sb), (0, 1, 0), extra=(s1, s2))
     App.closeDocument(d.Name)
+
+    # box frames from the generator
+    for name, bays, braces in (("frame_box_1bay", 1, "Straight"),
+                               ("frame_box_2bay_curved", 2, "Curved")):
+        d = App.newDocument(name)
+        _g, _s, ts, js = features.make_box_frame(d, bays=bays, braces=braces)
+        d.recompute()
+        pegs = [j for j in js if j.LooseParts]
+        frame_shot(name, list(ts.values()), (-1, -1.6, -0.8), extra=pegs)
+        App.closeDocument(d.Name)
 
 
 def finish():

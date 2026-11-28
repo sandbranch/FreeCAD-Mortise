@@ -980,3 +980,78 @@ curve); result `AxisLength`. Old files: `Curve` defaults to Straight.
 - Long tenons along the collar of Fig 5.28 (the tenon runs along the
   receiving member, pegs in a line) are approximated by the brace tenon's
   pegs spread along the face.
+
+### Step 4, piece 2 (2026-11-29): box frame generator
+
+`freecad/mortise/frames.py` (pure): `box_frame(bays, braces, sills)` returns
+the members (start, end, sizes, jowl, curve) and joints of a box frame as
+**expressions** in 25 named parameters (`frames.PARAMS`, defaults chosen:
+the book gives no frame dimensions); `evaluate` computes them in plain
+Python for the tests. `features.make_box_frame(doc, bays, braces, sills,
+values)` writes the parameters to a Spreadsheet (`FrameParams`, aliases in
+column B, meaning in C), builds every Member with `setExpression` on
+`.Start.x` etc., Width, Height, jowl sizes, curve rise and straight ends,
+and binds the brace joints' `TenonDepth`; it groups the timbers and the
+sheet. Command `Mortise_BoxFrame` (task panel: bays, bay length, span, post
+height, post size, braces Straight / Curved / None, sills), one undo step.
+
+Why a spreadsheet and plain objects rather than a "Bent" feature that
+regenerates its timbers on recompute: creating or deleting document
+objects inside a recompute is what FreeCAD does not allow cleanly, and
+A3 already proved expression-driven Members propagate through Joint and
+Timber in one recompute (spike_expr.py). So spacing and heights are live
+(edit a cell), while the topology (number of bays, brace kind, sills) is
+chosen when the frame is generated.
+
+What it builds, with sources (TRADA): jowl posts with the jowl facing into
+the building (Roll +-90 so the post's +z points across the span; pp57-58,
+p116); at each post head the English tying joint via
+`make_tying_joint` (post teazle tenon up into the plate, tie cogged over
+the plate as modern framers prefer, p50; jowl tenoned into the tie and
+drawbored, p116); wall braces in opposing pairs in each bay (p39) and a
+tie brace from each post, brace tenons (Fig 5.23) with 2 pegs and a 70 mm
+tenon (a parameter: TRADA's blind default of 89 + 12.5 clearance would
+meet the opposite brace's mortise in a 200 mm interior post); curved
+braces bow into the corner (as Figs 5.16, 5.19); posts tenoned and pegged
+into sills along the walls. Wall braces land 600 below the plate, tie
+braces 1000 below the tie, so their mortises in a post (adjacent faces) do
+not meet; the tie brace foot stays clear of the jowl taper. Plates and
+sills are one length (no scarf yet).
+
+**Verification (2026-11-29, Flatpak FreeCAD 1.1.4):**
+- `python3 -m pytest tests`: 102 passed (11 new in `tests/test_frames.py`:
+  every joint of 1, 2 and 3 bay frames with straight, curved and no braces
+  lays out purely with zero plan errors and zero conflict or peg warnings
+  on every member; two other parameter sets; geometry (post head = tie
+  underside, jowl facing in on both rows, plate on the post); curved
+  braces bow into the corner; expression evaluator).
+- `tests/run_freecad_tests.sh frame`: 82 checks, 0 failed
+  (`MORTISE_FRAME_OK`). F: one bay, 18 timbers, 32 joints, 40 pegs (4 feet
+  + 4 tie tenons + 2 per brace end); after the build and after each of six
+  sheet edits (bay length 3000, span 4200, post height 2700, post size 225,
+  wall brace drop 550, jowl 120): clean recompute (about 1.1 s), every
+  Member where the pure layout puts it (worst 0), every timber a valid
+  single solid, zero interference between any two timbers, no warnings,
+  all joints valid, and frame-level bookkeeping: union of the plain
+  timbers == the timbers + every mortise clearance + the peg holes, to
+  1e-6 mm^3. (The first version of that check was off by exactly 2158
+  mm^3 per peg: the crescent of the receiving timber's hole that the
+  drawbored tenon fills; holes are now counted as receiving holes outside
+  the tenon plus the tenon's own holes.) A tie brace drop of 3000 is
+  refused and recovering clears it. T: two bays, curved braces, no sills,
+  25 timbers, 14 curved braces, same checks; rise 90 with auto straight
+  ends refuses only the steeper wall braces (shoulder on the curve), and
+  `BraceStraightEnds` 250 builds it. R: save, reopen clean, full recompute
+  identical, undo/redo of a span edit (tie beam length follows: 5600).
+- GUI (`fc_gui_test.py`, new `run_step4`): the Joint command picks the
+  compound brace for a brace skewed in plan (brace as tenon member), the
+  panel shows and drives `ShoulderDepth`; the Box frame command builds a
+  one bay frame from the panel in one undo step "Box frame", undo removes
+  it, redo; no traceback.
+- Screenshots looked at: `docs/images/frame_box_1bay.png`,
+  `frame_box_2bay_curved.png`.
+
+**Open questions:** plates and sills over several bays want scarfs near a
+post (TRADA p115: near the tying joint but not in it; p51 bridle scarf);
+no roof (rafters, purlins) yet; no floor; the frame's parameters are the
+same for every bay; brace and jowl sizes are chosen.

@@ -304,6 +304,7 @@ def run():
     run_joints(chk)
     run_step3(chk)
     run_tying(chk)
+    run_step4(chk)
     guard.stop()
 
 
@@ -700,6 +701,71 @@ def run_tying(chk):
     from fc_shots import tying_shots
     for out in tying_shots(doc):
         chk(os.path.getsize(out) > 5000, "screenshot %s written" % os.path.basename(out))
+
+
+def run_step4(chk):
+    """Step 4: the Joint command on a brace skewed in plan picks the compound
+    brace; the Box frame command builds a frame in one undo step."""
+    import FreeCAD as App
+    import FreeCADGui as Gui
+
+    from freecad.mortise import features, taskpanels
+
+    log("\n== step 4: compound brace pick, box frame command")
+    doc = App.newDocument("MortiseGuiStep4")
+    doc.UndoMode = 1
+    post = features.make_timber((0, 0, 0), (0, 0, 3000), 200, 200, label="SPost", doc=doc)
+    br = features.make_timber((700, 350, 1600), (100, 0, 2300), 100, 150, label="SBrace",
+                              doc=doc)
+    doc.recompute()
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(post)
+    Gui.Selection.addSelection(br)
+    Gui.updateGui()
+    Gui.runCommand("Mortise_Joint")
+    Gui.updateGui()
+    p = taskpanels.ACTIVE
+    chk(p is not None and p.joint.JointType == "CompoundBrace"
+        and p.joint.TenonMember == br.Member,
+        "a brace skewed in plan gets the compound brace, the brace as tenon member (%s)"
+        % (p.joint.JointType if p else None))
+    chk("ShoulderDepth" in p.fields and "TenonDepth" in p.fields,
+        "compound brace rows %s" % sorted(p.fields))
+    p.fields["ShoulderDepth"].setValue(12)
+    p.fields["Pegs"].setValue(2)
+    Gui.updateGui()
+    chk(p.joint.Variant == "compound" and abs(p.joint.ShoulderDepth.Value - 12) < 1e-9,
+        "panel drives the housing (%s)" % p.joint.Summary)
+    p.accept()
+    chk(fc.recompute(log, doc, "compound gui"), "clean")
+    chk(not post.Warnings and not br.Warnings, "no warnings")
+
+    n0 = len(doc.UndoNames)
+    chk(Gui.Command.get("Mortise_BoxFrame").isActive(), "Box frame command active")
+    Gui.runCommand("Mortise_BoxFrame")
+    Gui.updateGui()
+    fp = taskpanels.ACTIVE
+    chk(isinstance(fp, taskpanels.FramePanel), "frame panel shown")
+    fp.bays.setValue(1)
+    fp.fields["BayLength"].setValue(3000)
+    fp.braces.setCurrentIndex(fp.braces.findText("None"))
+    fp.sills.setChecked(False)
+    fp.accept()
+    Gui.updateGui()
+    chk(taskpanels.ACTIVE is None, "panel closed")
+    timbers = [o for o in doc.Objects if features.is_type(o, features.Timber)]
+    chk(len(timbers) == 2 + 8, "frame timbers made (%d)" % (len(timbers) - 2))
+    chk(doc.UndoNames[0] == "Box frame" and len(doc.UndoNames) == n0 + 1,
+        "one undo step: %s" % doc.UndoNames[:2])
+    chk(fc.recompute(log, doc, "frame gui"), "clean")
+    chk(abs(doc.getObject("PostA1").Member.Start.x - 3000) < 1e-9, "bay length from the panel")
+    doc.undo()
+    doc.recompute()
+    chk(len([o for o in doc.Objects if features.is_type(o, features.Timber)]) == 2,
+        "undo removes the frame")
+    doc.redo()
+    chk(fc.recompute(log, doc, "frame redo"), "redo clean")
+    doc.saveAs(os.path.join(fc.OUT, "mortise_gui_step4.FCStd"))
 
 
 def finish():

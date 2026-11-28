@@ -236,7 +236,23 @@ class RepairLinksCommand:
         App.Console.PrintMessage("Mortise: %d timber(s) relinked\n" % n)
 
 
+class BoxFrameCommand:
+    def GetResources(self):
+        return {"Pixmap": features.icon("timber"),
+                "MenuText": "Box frame...",
+                "ToolTip": "Generate a UK green oak box frame: jowl posts, wall "
+                           "plates, tie beams with English tying joints, braces and "
+                           "sills, all driven by a parameter spreadsheet"}
+
+    def IsActive(self):
+        return not Gui.Control.activeDialog()
+
+    def Activated(self):
+        taskpanels.show_frame_panel()
+
+
 Gui.addCommand("Mortise_NewTimber", NewTimberCommand())
+Gui.addCommand("Mortise_BoxFrame", BoxFrameCommand())
 Gui.addCommand("Mortise_Joint", JointCommand())
 Gui.addCommand("Mortise_MortiseTenon", MortiseTenonCommand())
 Gui.addCommand("Mortise_RepairLinks", RepairLinksCommand())
@@ -245,4 +261,5 @@ Gui.addCommand("Mortise_TyingJoint", TyingJointCommand())
 
 TOOLBAR = ["Mortise_NewTimber", "Mortise_Joint", "Mortise_MortiseTenon",
            "Mortise_TyingJoint"]
-MENU = TOOLBAR + ["Separator", "Mortise_Tradition", "Mortise_RepairLinks"]
+MENU = TOOLBAR + ["Separator", "Mortise_BoxFrame", "Separator", "Mortise_Tradition",
+                  "Mortise_RepairLinks"]

@@ -42,6 +42,8 @@ TRADA's *Green oak in construction* (2007). Tested on FreeCAD 1.1.4
 | ![Tie underside with the cog slot and the mortise, plate underside with the post tenon mortise](docs/images/joint_english_tying_below.png) | ![Brace let into the post face, end cut parallel to the post, shoulder square to it, one peg](docs/images/joint_notched_lap.png) |
 | **Compound brace, skewed in plan, housed** | **Wind brace into an upright purlin** |
 | ![Brace skewed in plan, housed 15 mm, its tenon cheeks square to the post face, two pegs; apart below](docs/images/joint_compound_brace.png) | ![Wind brace in a 40 deg roof plane tenoned into the vertical face of a purlin, one peg](docs/images/joint_compound_wind_brace.png) |
+| **Box frame generator, one bay** | **Two bays, curved braces** |
+| ![One bay box frame: four jowl posts on sills, wall plates, two tie beams, opposing wall braces and tie braces](docs/images/frame_box_1bay.png) | ![Two bay box frame with curved braces](docs/images/frame_box_2bay_curved.png) |
 | **Arched brace (Fig 5.19)** | **Arched soffit, three pegs at the tie (Fig 5.28)** |
 | ![Curved brace between a post and a tie beam, brace tenons at both ends](docs/images/brace_arched.png) | ![Straight brace with its soffit cut to an arc, two pegs at the post, three at the tie](docs/images/brace_arched_soffit.png) |
 
@@ -156,6 +158,19 @@ at each end; joints on an arched brace are laid out along that end's
 tangent, so every end joint type works on it. Draw the brace from face to
 face; a shoulder landing on the curve itself is refused with advice. A
 curved member takes joints at its ends only.
+
+Box frame (**Mortise > Box frame...**, or `features.make_box_frame(doc,
+bays, braces, sills, values)`): a UK green oak box frame in one undo step:
+jowl posts (jowl facing in), wall plates, a tie beam over each pair of
+posts joined by the English tying joint (post tenoned into the plate, tie
+cogged over it, jowl tenoned into the tie), opposing wall braces in each
+bay and a tie brace from each post, straight, curved or none, and posts
+tenoned into sills. Every Member coordinate and size and the brace tenon
+depth are expressions in a parameter spreadsheet (`FrameParams`: bay
+length, span, post height, sections, tie drop and overhang, jowl, brace
+drops, reaches, rise and straight ends, sills), so editing a cell moves
+the frame and every joint follows. Plates and sills are single timbers
+over all bays (no scarfs yet).
 
 Halved scarf: `ScarfPlane` Width = face-halved (each piece keeps its full
 depth), Height = edge-halved; `ScarfEnds` Bladed (a thin blade on each tip
@@ -305,6 +320,8 @@ App.ActiveDocument.recompute()
 - `freecad/mortise/joints/`: one small pure Python module per joint type
   (parameters, geometry in a connection frame, validity checks) and the
   registry; adding a type means adding a module there.
+- `freecad/mortise/frames.py`: the box frame layout as expressions in the
+  frame parameters (pure Python).
 - `freecad/mortise/shapes.py`: OCCT solids from the core descriptions.
 - `freecad/mortise/features.py`: Member, Joint, Timber and view providers.
 - `freecad/mortise/taskpanels.py`, `commands.py`, `init_gui.py`: GUI.
@@ -314,7 +331,7 @@ App.ActiveDocument.recompute()
 
 ```sh
 python3 -m pytest tests              # pure core, joint types, traditions; no FreeCAD needed
-tests/run_freecad_tests.sh           # headless, joint library, step 3, tying joints, step 4 and GUI tests in Flatpak FreeCAD
+tests/run_freecad_tests.sh           # headless, joint library, step 3, tying joints, step 4, frame and GUI tests in Flatpak FreeCAD
 ```
 
 The FreeCAD runner caps memory at 2 GB, runs the GUI test under `xvfb-run`

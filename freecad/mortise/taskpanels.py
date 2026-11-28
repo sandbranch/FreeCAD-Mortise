@@ -497,3 +497,81 @@ def show_joint_panel(joint=None, tenon=None, mortise=None, joint_type=None):
     p = JointPanel(joint=joint, tenon=tenon, mortise=mortise, joint_type=joint_type)
     p.show()
     return p
+
+
+# ------------------------------------------------------------- box frame
+class FramePanel:
+    """Box frame generator: a few numbers, OK builds the frame (one undo
+    step). Everything else lives in the frame's parameter Spreadsheet,
+    where it stays live."""
+
+    def __init__(self, doc):
+        global ACTIVE
+        from . import frames
+        self.doc = doc
+        self.form = QtGui.QWidget()
+        self.form.setWindowTitle("Box frame")
+        lay = QtGui.QFormLayout(self.form)
+        self.bays = QtGui.QSpinBox()
+        self.bays.setRange(1, 20)
+        self.bays.setValue(1)
+        lay.addRow("Bays", self.bays)
+        self.fields = {}
+        for name in ("BayLength", "Span", "PostHeight", "PostSize"):
+            s = _spin(frames.DEFAULTS[name], 1.0)
+            lay.addRow(name, s)
+            self.fields[name] = s
+        self.braces = QtGui.QComboBox()
+        self.braces.addItems(list(frames.BRACES))
+        lay.addRow("Braces", self.braces)
+        self.sills = QtGui.QCheckBox("Posts tenoned into sills")
+        self.sills.setChecked(True)
+        lay.addRow(self.sills)
+        note = QtGui.QLabel("Jowl posts, wall plates, tie beams with English tying "
+                            "joints, brace tenons (TRADA green oak). All sizes stay "
+                            "editable in the frame's parameter spreadsheet.")
+        note.setWordWrap(True)
+        lay.addRow(note)
+        self.result = None
+        ACTIVE = self
+
+    def getStandardButtons(self):
+        return QtGui.QDialogButtonBox.Ok | QtGui.QDialogButtonBox.Cancel
+
+    def build(self):
+        vals = {k: s.value() for k, s in self.fields.items()}
+        self.doc.openTransaction("Box frame")
+        try:
+            self.result = features.make_box_frame(
+                self.doc, self.bays.value(), self.braces.currentText(),
+                self.sills.isChecked(), vals)
+        except ValueError as e:
+            self.doc.abortTransaction()
+            App.Console.PrintWarning("Mortise: %s\n" % e)
+            return False
+        self.doc.commitTransaction()
+        self.doc.recompute()
+        return True
+
+    def accept(self):
+        global ACTIVE
+        ok = self.build()
+        if ok:
+            ACTIVE = None
+            Gui.Control.closeDialog()
+        return ok
+
+    def reject(self):
+        global ACTIVE
+        ACTIVE = None
+        Gui.Control.closeDialog()
+        return True
+
+
+def show_frame_panel(doc=None):
+    doc = doc or App.ActiveDocument or App.newDocument()
+    p = FramePanel(doc)
+    if Gui.Control.activeDialog():
+        Gui.Control.closeDialog()
+    Gui.Control.showDialog(p)
+    return p
