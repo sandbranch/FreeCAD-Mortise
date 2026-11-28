@@ -1,0 +1,166 @@
+"""Joint type framework: pure Python, no FreeCAD import.
+
+A joint type is a small module that knows three things and nothing about
+documents or OCCT:
+
+- its parameters (``USES``: names from the shared ``PROPS`` schema, which
+  the FreeCAD layer turns into Joint properties),
+- its geometry: ``layout(a, b, p, conn)`` returns a ``JointResult`` with one
+  ``core.MemberCut`` per member (adds, cutting tools, exact regions, end
+  trim) plus loose parts such as pegs and wedges, all described in a
+  connection frame (``core.Frame``) and mapped in, the compas_wood "Tile"
+  idea,
+- its validity checks: ``layout`` raises ``ValueError`` with a readable
+  message when the joint cannot be made, and puts softer problems in
+  ``JointResult.warnings``.
+
+Which pairs a type can join is declared by ``KINDS`` (connection kinds from
+``core.connect``, with member a first). The GUI offers a type only when the
+pair's kind is in ``KINDS``, or its mirror is (then the roles are swapped).
+"""
+
+from dataclasses import dataclass, field
+
+from .. import core
+
+
+@dataclass(frozen=True)
+class Prop:
+    """One joint parameter. kind: bool, length (>= 0), distance (signed),
+    int, enum. For lengths 0 means "auto" unless the doc says otherwise."""
+    name: str
+    kind: str
+    group: str
+    doc: str
+    default: object = None
+    enum: tuple = ()
+
+
+# The shared parameter schema. Several types may use the same property
+# (the tusk tenon reuses the mortise and tenon sizes, scarf and mortise and
+# tenon share the peg count and diameter). Names and groups of the step 1
+# properties are unchanged so step 1 files open as they were.
+PROPS = (
+    Prop("Through", "bool", "Joint", "Through tenon (else blind)", True),
+    Prop("Thickness", "length", "Joint",
+         "Tenon thickness across the tenon member's width; 0 = auto "
+         "(placeholder: width / 3)"),
+    Prop("TenonWidth", "length", "Joint",
+         "Tenon width across the tenon member's height; 0 = auto "
+         "(placeholder: height * 2/3)"),
+    Prop("TenonLength", "length", "Joint",
+         "Blind tenon length along the tenon axis; 0 = auto (placeholder: 2/3 "
+         "of the depth behind the shoulder). Ignored for a through tenon"),
+    Prop("ThicknessOffset", "distance", "Joint",
+         "Shift of the tenon centre along the tenon member's width"),
+    Prop("WidthOffset", "distance", "Joint",
+         "Shift of the tenon centre along the tenon member's height"),
+    Prop("ShoulderDepth", "length", "Joint",
+         "Housing: the whole tenon member section is let into the mortise "
+         "member this deep (normal to its face); 0 = plain shoulder"),
+    Prop("MortiseClearance", "length", "Joint",
+         "Blind mortise cut this much deeper than the tenon"),
+    # pegs (mortise and tenon: drawbored across the cheeks; scarf: through
+    # the splay)
+    Prop("Pegs", "int", "Pegs", "Number of pegs; 0 = none", 0),
+    Prop("PegDiameter", "length", "Pegs",
+         "Peg diameter; 0 = auto (placeholder, see core.PLACEHOLDER_PROPORTIONS)"),
+    Prop("PegDistance", "length", "Pegs",
+         "Mortise and tenon: peg centre distance from the mortise member's face, "
+         "along the tenon; 0 = auto (placeholder)"),
+    Prop("DrawboreOffset", "length", "Pegs",
+         "Mortise and tenon: the hole in the tenon is bored this much closer to "
+         "the shoulder than the holes in the mortise member, so the peg draws "
+         "the shoulder tight; 0 = plain pinned joint",
+         core.PLACEHOLDER_PROPORTIONS["drawbore_offset"]),
+    # tusk tenon
+    Prop("TuskProjection", "length", "Tusk tenon",
+         "How far the tenon stands out past the far face, along the tenon; "
+         "0 = auto (placeholder)"),
+    Prop("WedgeThrough", "enum", "Tusk tenon",
+         "The wedge passes through the tenon's thickness or its width",
+         "Thickness", ("Thickness", "Width")),
+    Prop("WedgeHoleWidth", "length", "Tusk tenon",
+         "Wedge hole size across the tenon; 0 = auto (placeholder)"),
+    Prop("WedgeHoleLength", "length", "Tusk tenon",
+         "Wedge hole length along the tenon at its narrow (exit) end; 0 = auto "
+         "(placeholder)"),
+    Prop("WedgeSlope", "length", "Tusk tenon",
+         "Wedge taper as 1 in n (n given here, unitless); 0 = auto (placeholder)"),
+    Prop("WedgeDraw", "length", "Tusk tenon",
+         "The wedge hole's inner side sits this far inside the far face, so "
+         "the wedge bears on the face and draws the joint; 0 = auto (placeholder)"),
+    # half lap
+    Prop("LapDepth", "length", "Half lap",
+         "Depth cut from the first member; 0 = auto (half the depth the two "
+         "members share)"),
+    Prop("LapFlip", "bool", "Half lap",
+         "Cut the first member from its top (+ side) instead of its bottom", False),
+    # scarf
+    Prop("ScarfLength", "length", "Scarf",
+         "Length of the splice along the axis; 0 = auto (placeholder)"),
+    Prop("ButtDepth", "length", "Scarf",
+         "Depth of the square butt at each end of the splay; 0 = auto (placeholder)"),
+    Prop("ScarfOffset", "distance", "Scarf",
+         "Shift of the splice centre along the axis, from midway between the "
+         "two member ends"),
+    Prop("ScarfPlane", "enum", "Scarf",
+         "The splay is seen on the member's side (Height) or its top (Width)",
+         "Height", ("Height", "Width")),
+    Prop("ScarfFlip", "bool", "Scarf",
+         "Give the first member the upper (+ side) half of the splay", False),
+)
+PROP = {p.name: p for p in PROPS}
+
+
+@dataclass
+class JointResult:
+    type_name: str
+    kind: str                       # connection kind (core.connect)
+    cuts: tuple                     # (MemberCut for member a, for member b)
+    loose: list = field(default_factory=list)     # pegs, wedges: own solids
+    display: list = field(default_factory=list)   # Joint shape if no loose parts
+    summary: str = ""
+    results: dict = field(default_factory=dict)   # result property -> value
+    warnings: list = field(default_factory=list)
+    expected: dict = field(default_factory=dict)  # named volumes, for tests
+    detail: object = None           # type-specific layout object
+
+
+class JointType:
+    NAME = None          # stored in Joint.JointType, never change it
+    LABEL = None         # shown in the GUI
+    KINDS = ()           # connection kinds with member a first
+    ROLES = ("first member", "second member")
+    USES = ()            # property names from PROPS
+    MENU_TEXT = None
+    TOOLTIP = ""
+
+    def layout(self, a, b, p, conn):
+        raise NotImplementedError
+
+    def accepts(self, kind):
+        """"ok", "swap" (valid with the members the other way round) or None."""
+        if kind in self.KINDS:
+            return "ok"
+        if core.MIRROR.get(kind) in self.KINDS:
+            return "swap"
+        return None
+
+
+def auto(value, fallback):
+    return value if value else fallback
+
+
+def through_peg(frame, centre, direction, radius, overshoot=1.0):
+    """Peg hole through a whole member box along a line. Returns (tool,
+    region, peg): the tool reaches past both faces, the region and the peg
+    are flush with them. None if the line misses the member."""
+    span = core.line_box_span(frame, centre, direction)
+    if span is None:
+        return None
+    s0, s1 = span
+    tool = core.Cyl(centre + direction * (s0 - overshoot),
+                    centre + direction * (s1 + overshoot), radius)
+    region = core.Cyl(centre + direction * s0, centre + direction * s1, radius)
+    return tool, region, region

@@ -44,6 +44,29 @@ def hexa_solid(h):
     return solid
 
 
+def cyl_solid(c):
+    """Part.Solid from a core.Cyl."""
+    d = vec(c.p1) - vec(c.p0)
+    return Part.makeCylinder(c.radius, d.Length, vec(c.p0), d)
+
+
+def solid(s):
+    """OCCT solid of any core solid."""
+    if isinstance(s, core.Cyl):
+        return cyl_solid(s)
+    if isinstance(s, core.Hexa):
+        return hexa_solid(s)
+    raise TypeError("no OCCT builder for %r" % type(s).__name__)
+
+
+def compound_of(solids):
+    """One solid as itself, several as a compound, baked."""
+    built = [solid(s) for s in solids]
+    if len(built) == 1:
+        return baked(built[0])
+    return baked(Part.makeCompound(built))
+
+
 def member_box(frame):
     """The member's nominal box (no joints), for checks and display."""
     return hexa_solid(core.member_body(frame))
@@ -53,9 +76,9 @@ def member_shape(plan):
     """Final machined solid of one member from a core.MemberPlan."""
     shape = hexa_solid(plan.body)
     if plan.tenons:
-        shape = shape.fuse([hexa_solid(h) for h in plan.tenons])
+        shape = shape.fuse([solid(h) for h in plan.tenons])
     if plan.cuts:
-        shape = shape.cut([hexa_solid(h) for h in plan.cuts])
+        shape = shape.cut([solid(h) for h in plan.cuts])
     if plan.tenons or plan.cuts:
         shape = shape.removeSplitter()
     if len(shape.Solids) == 1:

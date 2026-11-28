@@ -23,7 +23,7 @@ import os
 
 import FreeCAD as App
 
-from . import core, shapes
+from . import core, joints, shapes
 
 ICONS = os.path.join(os.path.dirname(__file__), "resources", "icons")
 WOOD = (0.82, 0.66, 0.44)
@@ -103,93 +103,145 @@ def frame_of(member):
 
 
 # ------------------------------------------------------------------- Joint
-JOINT_PARAMS = (
-    # property, JointParams field, kind, doc
-    ("Through", "through", "App::PropertyBool",
-     "Through tenon (else blind)"),
-    ("Thickness", "thickness", "App::PropertyLength",
-     "Tenon thickness across the tenon member's width; 0 = auto "
-     "(placeholder: width / 3)"),
-    ("TenonWidth", "tenon_width", "App::PropertyLength",
-     "Tenon width across the tenon member's height; 0 = auto "
-     "(placeholder: height * 2/3)"),
-    ("TenonLength", "tenon_length", "App::PropertyLength",
-     "Blind tenon length along the tenon axis; 0 = auto (placeholder: 2/3 "
-     "of the depth behind the shoulder). Ignored for a through tenon"),
-    ("ThicknessOffset", "thickness_offset", "App::PropertyDistance",
-     "Shift of the tenon centre along the tenon member's width"),
-    ("WidthOffset", "width_offset", "App::PropertyDistance",
-     "Shift of the tenon centre along the tenon member's height"),
-    ("ShoulderDepth", "shoulder_depth", "App::PropertyLength",
-     "Housing: the whole tenon member section is let into the mortise "
-     "member this deep (normal to its face); 0 = plain shoulder"),
-    ("MortiseClearance", "mortise_clearance", "App::PropertyLength",
-     "Blind mortise cut this much deeper than the tenon"),
+FC_KIND = {"bool": "App::PropertyBool", "length": "App::PropertyLength",
+           "distance": "App::PropertyDistance", "int": "App::PropertyInteger",
+           "enum": "App::PropertyEnumeration"}
+
+# step 1 table, kept for scripts: (property, JointParams field, kind, doc)
+JOINT_PARAMS = tuple((p.name, f, FC_KIND[p.kind], p.doc) for p, f in zip(
+    joints.PROPS[:8], ("through", "thickness", "tenon_width", "tenon_length",
+                       "thickness_offset", "width_offset", "shoulder_depth",
+                       "mortise_clearance")))
+
+RESULTS = (
+    ("ActualThickness", "App::PropertyLength", "Tenon thickness used"),
+    ("ActualTenonWidth", "App::PropertyLength", "Tenon width used"),
+    ("ActualTenonLength", "App::PropertyLength", "Tenon length used"),
+    ("EntryAngle", "App::PropertyAngle", "Angle off square entry"),
+    ("TenonEnd", "App::PropertyString", "Tenon member end (Start/End)"),
+    ("Face", "App::PropertyString", "Mortise member face (+y/-y/+z/-z)"),
+    ("Topology", "App::PropertyString",
+     "How the two members meet (end to side, crossing, corner, collinear)"),
+    ("Variant", "App::PropertyString", "Variant of the joint type (e.g. cross lap)"),
+    ("Summary", "App::PropertyString", "What was built, in words"),
+    ("LooseParts", "App::PropertyInteger", "Number of pegs and wedges"),
 )
+TENON_RESULTS = ("ActualThickness", "ActualTenonWidth", "ActualTenonLength",
+                 "EntryAngle", "TenonEnd", "Face")
 
 
 class Joint(_Proxy):
-    """Square-cut through or blind mortise and tenon."""
+    """A joint of any registered type between two Members. The links keep
+    their step 1 names: TenonMember is the first member (tenon, first lap
+    member, first scarf half), MortiseMember the second."""
     TYPE = "Mortise::Joint"
 
     def setup(self, obj):
         _add(obj, "App::PropertyLink", "TenonMember", "Joint",
-             "Member whose end carries the tenon")
+             "First member: carries the tenon (mortise and tenon, tusk tenon), "
+             "or the first lap / scarf member")
         _add(obj, "App::PropertyLink", "MortiseMember", "Joint",
-             "Member whose side receives the mortise")
-        for prop, _field, kind, doc in JOINT_PARAMS:
-            _add(obj, kind, prop, "Joint", doc,
-                 True if kind == "App::PropertyBool" else None)
-        for prop, kind, doc in (
-                ("ActualThickness", "App::PropertyLength", "Tenon thickness used"),
-                ("ActualTenonWidth", "App::PropertyLength", "Tenon width used"),
-                ("ActualTenonLength", "App::PropertyLength", "Tenon length used"),
-                ("EntryAngle", "App::PropertyAngle", "Angle off square entry"),
-                ("TenonEnd", "App::PropertyString", "Tenon member end (Start/End)"),
-                ("Face", "App::PropertyString", "Mortise member face (+y/-y/+z/-z)")):
+             "Second member: receives the mortise, or the second lap / scarf member")
+        if "JointType" not in obj.PropertiesList:
+            obj.addProperty("App::PropertyEnumeration", "JointType", "Joint",
+                            "Joint type (only types that fit how the members "
+                            "meet can be built)")
+            obj.JointType = joints.names()
+            obj.JointType = joints.DEFAULT
+        elif list(obj.getEnumerationsOfProperty("JointType")) != joints.names():
+            cur = obj.JointType
+            obj.JointType = joints.names()
+            obj.JointType = cur if cur in joints.names() else joints.DEFAULT
+        for p in joints.PROPS:
+            if p.name in obj.PropertiesList:
+                continue
+            obj.addProperty(FC_KIND[p.kind], p.name, p.group, p.doc)
+            if p.kind == "enum":
+                setattr(obj, p.name, list(p.enum))
+            if p.default is not None:
+                setattr(obj, p.name, p.default)
+        for prop, kind, doc in RESULTS:
             _add(obj, kind, prop, "Result", doc, mode=1)
         obj.setEditorMode("Placement", 2)
+        update_editor_modes(obj)
 
     def execute(self, obj):
-        lay = layout_of(obj)
-        vals = {"ActualThickness": lay.thickness,
-                "ActualTenonWidth": lay.tenon_width,
-                "ActualTenonLength": lay.tenon_length,
-                "EntryAngle": math.degrees(math.acos(min(1.0, lay.cos_entry)))}
+        update_editor_modes(obj)
+        res = result_of(obj)
+        vals = dict(res.results)
+        vals.update(Topology=core.KIND_LABELS.get(res.kind, res.kind),
+                    Summary=res.summary, LooseParts=len(res.loose))
+        vals.setdefault("Variant", "")
+        for prop in TENON_RESULTS:
+            vals.setdefault(prop, "" if prop in ("TenonEnd", "Face") else 0.0)
         for k, v in vals.items():
-            if abs(getattr(obj, k).Value - v) > 1e-9:
+            cur = getattr(obj, k)
+            cur = getattr(cur, "Value", cur)
+            if isinstance(v, float):
+                if abs(cur - v) > 1e-9:
+                    setattr(obj, k, v)
+            elif cur != v:
                 setattr(obj, k, v)
-        end = "End" if lay.tenon_at_end else "Start"
-        if obj.TenonEnd != end:
-            obj.TenonEnd = end
-        if obj.Face != lay.face_name:
-            obj.Face = lay.face_name
-        obj.Shape = shapes.baked(shapes.hexa_solid(lay.tenon))
+        solids = res.loose or res.display
+        obj.Shape = shapes.compound_of(solids)
 
     def onChanged(self, obj, prop):
         if prop in ("TenonMember", "MortiseMember"):
             if _busy(obj.Document) or getattr(obj, "Removing", False):
                 return
             sync_links(obj.Document)
+        elif prop == "JointType" and getattr(obj, "Proxy", None) is not None:
+            update_editor_modes(obj)
+
+
+def update_editor_modes(obj):
+    """Show only the parameters the joint's type uses."""
+    try:
+        used = set(joints.get(obj.JointType).USES)
+    except (ValueError, AttributeError):
+        return
+    for p in joints.PROPS:
+        if p.name in obj.PropertiesList:
+            want = 0 if p.name in used else 2
+            if obj.getEditorMode(p.name) != ([] if want == 0 else ["Hidden"]):
+                obj.setEditorMode(p.name, want)
 
 
 def params_of(joint):
-    kw = {}
-    for prop, field, kind, _ in JOINT_PARAMS:
-        v = getattr(joint, prop)
-        kw[field] = v if kind == "App::PropertyBool" else v.Value
-    return core.JointParams(**kw)
+    """Every joint parameter as a plain dict (lengths as floats)."""
+    out = {}
+    for p in joints.PROPS:
+        v = getattr(joint, p.name)
+        out[p.name] = getattr(v, "Value", v)
+    return out
 
 
-def layout_of(joint):
+def frames_of(joint):
     t, m = joint.TenonMember, joint.MortiseMember
     if t is None or m is None:
-        raise ValueError("%s: tenon and mortise members must both be set" % joint.Label)
+        raise ValueError("%s: both members must be set" % joint.Label)
     if not (is_type(t, Member) and is_type(m, Member)):
         raise ValueError("%s: links must point at Mortise Members" % joint.Label)
     if t == m:
         raise ValueError("%s: a member cannot be jointed to itself" % joint.Label)
-    return core.joint_layout(frame_of(t), frame_of(m), params_of(joint))
+    return frame_of(t), frame_of(m)
+
+
+def connection_of(joint):
+    return core.connect(*frames_of(joint))
+
+
+def result_of(joint):
+    """joints.JointResult of a Joint, from Member parameters only."""
+    a, b = frames_of(joint)
+    jt = joints.get(joint.JointType)
+    return jt.layout(a, b, params_of(joint), core.connect(a, b))
+
+
+def layout_of(joint):
+    """Type-specific layout (core.JointLayout for mortise and tenon and
+    tusk tenon; step 1 tests and scripts use this)."""
+    return result_of(joint).detail
 
 
 # ------------------------------------------------------------------ Timber
@@ -216,14 +268,14 @@ class Timber(_Proxy):
                 used.append(j)
                 notes.append("%s acts on this timber but is not in Joints "
                              "(run Mortise > Repair joint links)" % j.Label)
-        as_t, as_m = [], []
+        items = []
         for j in used:
             try:
-                lay = layout_of(j)
+                res = result_of(j)
             except ValueError as e:
                 raise ValueError("%s: joint %s: %s" % (obj.Label, j.Label, e)) from None
-            (as_t if j.TenonMember == member else as_m).append((j.Label, lay))
-        plan = core.plan_member(frame_of(member), as_t, as_m)
+            items.append((j.Label, res.cuts[0 if j.TenonMember == member else 1]))
+        plan = core.plan_cuts(frame_of(member), items)
         if plan.errors:
             raise ValueError("%s: %s" % (obj.Label, "; ".join(plan.errors)))
         notes += plan.warnings
@@ -318,8 +370,9 @@ def make_timber(start, end, width=150, height=150, roll=0.0, label="Timber", doc
 
 
 def make_joint(tenon, mortise, label="MortiseTenon", doc=None, **params):
-    """Mortise and tenon between two Timbers (or Members), tenon first.
-    params: JointParams field names or Joint property names."""
+    """Joint between two Timbers (or Members), first member first (the
+    tenon member for a mortise and tenon). params: Joint property names
+    (JointType="HalfLap" etc.) or step 1 JointParams field names."""
     tm, mm = member_of(tenon), member_of(mortise)
     if tm is None or mm is None:
         raise ValueError("select two Mortise timbers")
@@ -328,6 +381,9 @@ def make_joint(tenon, mortise, label="MortiseTenon", doc=None, **params):
     Joint(obj)
     obj.Label = label
     by_field = {f: p for p, f, _, _ in JOINT_PARAMS}
+    jtype = params.pop("JointType", None) or params.pop("joint_type", None)
+    if jtype is not None:
+        obj.JointType = jtype
     for k, v in params.items():
         setattr(obj, by_field.get(k, k), v)
     obj.TenonMember = tm
@@ -376,7 +432,29 @@ class ViewProviderMember(_ViewProvider):
 
 
 class ViewProviderJoint(_ViewProvider):
+    """A joint's shape is its loose parts (pegs, wedges) when it has any,
+    shown in a darker wood; otherwise the tenon or lap zone, hidden. The
+    view switches only when the count of loose parts goes from zero to
+    some or back, so a user's own show/hide choice stays."""
     ICON = "joint"
+    PEG = (0.55, 0.38, 0.2)
+
+    def attach(self, vobj):
+        self.Object = vobj.Object
+        self._loose = None
+
+    def updateData(self, obj, prop):
+        if prop != "LooseParts":
+            return
+        has = obj.LooseParts > 0
+        last = getattr(self, "_loose", None)
+        self._loose = has
+        if last is None or last == has:
+            return
+        vobj = obj.ViewObject
+        vobj.Visibility = has
+        if has and hasattr(vobj, "ShapeColor"):
+            vobj.ShapeColor = self.PEG
 
     def setEdit(self, vobj, mode=0):
         if mode != 0:

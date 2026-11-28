@@ -205,28 +205,134 @@ def rect_corners(cy, cz, w, h):
             (cy + w / 2, cz + h / 2), (cy - w / 2, cz + h / 2))
 
 
+# --------------------------------------------------- other convex solids
+@dataclass(frozen=True)
+class Poly:
+    """General convex polyhedron: vertices plus faces (cyclic vertex index
+    tuples, planar, convex). Hexa is the eight-point special case."""
+    vertices: tuple
+    faces: tuple
+
+    def volume(self):
+        return _convex_volume(self.vertices, self.faces)
+
+
+def _convex_volume(vertices, faces):
+    c = sum(vertices, Vec()) / float(len(vertices))
+    vol = 0.0
+    for f in faces:
+        p = [vertices[i] for i in f]
+        fc = sum(p, Vec()) / float(len(p))
+        for i in range(len(p)):
+            a, b = p[i], p[(i + 1) % len(p)]
+            vol += abs((a - c).dot((b - c).cross(fc - c))) / 6.0
+    return vol
+
+
+@dataclass(frozen=True)
+class Cyl:
+    """Round hole or peg: a cylinder from p0 to p1. The OCCT layer builds
+    the exact cylinder; pure-Python overlap tests use ``hull()``, the
+    circumscribed 16-sided prism (conservative by at most 2 % of the
+    radius)."""
+    p0: Vec
+    p1: Vec
+    radius: float
+
+    @property
+    def axis(self):
+        return (self.p1 - self.p0).normalized()
+
+    @property
+    def length(self):
+        return (self.p1 - self.p0).length
+
+    def volume(self):
+        return math.pi * self.radius ** 2 * self.length
+
+    def hull(self, n=16):
+        d = self.axis
+        ref = Vec(1, 0, 0) if abs(d.x) < 0.9 else Vec(0, 1, 0)
+        u = (ref - d * ref.dot(d)).normalized()
+        v = d.cross(u)
+        rc = self.radius / math.cos(math.pi / n)
+        ring = [u * (rc * math.cos(2 * math.pi * k / n))
+                + v * (rc * math.sin(2 * math.pi * k / n)) for k in range(n)]
+        verts = tuple(self.p0 + r for r in ring) + tuple(self.p1 + r for r in ring)
+        faces = (tuple(range(n)), tuple(range(n, 2 * n))) + tuple(
+            (k, (k + 1) % n, (k + 1) % n + n, k + n) for k in range(n))
+        return Poly(verts, faces)
+
+
+def _convex(s):
+    """Vertices and faces of any core solid (Cyl through its hull)."""
+    if isinstance(s, Cyl):
+        s = s.hull()
+    return s.vertices, s.faces
+
+
+def solid_volume(s):
+    return s.volume()
+
+
+# ------------------------------------------------------------ tile frame
+@dataclass(frozen=True)
+class Frame:
+    """Affine connection frame, the compas_wood "Tile" idea: a joint type
+    describes its solids once in local (a, b, c) coordinates and the frame
+    maps them onto the connection (shear and scale included, since the
+    axes need not be orthogonal or unit length). An affine map keeps
+    planar faces planar and convex solids convex."""
+    origin: Vec
+    e1: Vec
+    e2: Vec
+    e3: Vec
+
+    def pt(self, a, b, c):
+        return self.origin + self.e1 * a + self.e2 * b + self.e3 * c
+
+    def prism(self, quad, c0, c1):
+        """Hexa from a quadrilateral (four (a, b) corners in cyclic order)
+        swept along e3 from c0 to c1."""
+        return Hexa(tuple(self.pt(a, b, c0) for a, b in quad)
+                    + tuple(self.pt(a, b, c1) for a, b in quad))
+
+    def box(self, a0, a1, b0, b1, c0, c1):
+        return self.prism(((a0, b0), (a1, b0), (a1, b1), (a0, b1)), c0, c1)
+
+
 # ------------------------------------------------------------ SAT overlap
-def _axes(h):
-    vs = h.vertices
-    normals = []
-    for f in h.faces:
-        n = (vs[f[1]] - vs[f[0]]).cross(vs[f[3]] - vs[f[0]])
+def _axes(verts, faces):
+    normals, edges = [], []
+    for f in faces:
+        n = Vec()
+        for i in range(len(f)):  # Newell's method, any planar polygon
+            a, b = verts[f[i]], verts[f[(i + 1) % len(f)]]
+            n = n + Vec((a.y - b.y) * (a.z + b.z), (a.z - b.z) * (a.x + b.x),
+                        (a.x - b.x) * (a.y + b.y))
         if n.length > EPS:
-            normals.append(n.normalized())
-    edges = []
-    for f in h.faces:
-        for i in range(4):
-            e = vs[f[(i + 1) % 4]] - vs[f[i]]
+            _add_dir(normals, n.normalized())
+        for i in range(len(f)):
+            e = verts[f[(i + 1) % len(f)]] - verts[f[i]]
             if e.length > EPS:
-                edges.append(e.normalized())
+                _add_dir(edges, e.normalized())
     return normals, edges
 
 
-def hexa_overlap(a, b, tol=TOL):
-    """True if the two convex hexahedra share interior volume (touching
-    faces do not count). Separating axis theorem."""
-    na, ea = _axes(a)
-    nb, eb = _axes(b)
+def _add_dir(dirs, d):
+    for o in dirs:
+        if abs(abs(o.dot(d)) - 1.0) < 1e-9:
+            return
+    dirs.append(d)
+
+
+def convex_overlap(a, b, tol=TOL):
+    """True if two convex core solids (Hexa, Poly, Cyl) share interior
+    volume; touching faces do not count. Separating axis theorem."""
+    va, fa = _convex(a)
+    vb, fb = _convex(b)
+    na, ea = _axes(va, fa)
+    nb, eb = _axes(vb, fb)
     axes = na + nb
     for e1 in ea:
         for e2 in eb:
@@ -234,11 +340,111 @@ def hexa_overlap(a, b, tol=TOL):
             if c.length > 1e-6:
                 axes.append(c.normalized())
     for ax in axes:
-        pa = [ax.dot(p) for p in a.vertices]
-        pb = [ax.dot(p) for p in b.vertices]
+        pa = [ax.dot(p) for p in va]
+        pb = [ax.dot(p) for p in vb]
         if max(pa) <= min(pb) + tol or max(pb) <= min(pa) + tol:
             return False
     return True
+
+
+hexa_overlap = convex_overlap  # step 1 name
+
+
+def line_box_span(frame, p, d):
+    """Parameter range (s0, s1) of the line p + s d inside a member's box
+    (slab method), or None if the line misses it."""
+    lo, hi = -math.inf, math.inf
+    lp = frame.to_local(p)
+    ld = Vec(d.dot(frame.x), d.dot(frame.y), d.dot(frame.z))
+    bounds = ((0.0, frame.length), (-frame.width / 2, frame.width / 2),
+              (-frame.height / 2, frame.height / 2))
+    for k in range(3):
+        a, b = bounds[k]
+        if abs(ld[k]) < EPS:
+            if not (a - TOL <= lp[k] <= b + TOL):
+                return None
+            continue
+        s0, s1 = (a - lp[k]) / ld[k], (b - lp[k]) / ld[k]
+        lo, hi = max(lo, min(s0, s1)), min(hi, max(s0, s1))
+    if hi - lo < TOL:
+        return None
+    return lo, hi
+
+
+# ------------------------------------------------------------ connections
+# How two members meet, from their parameters only. The joint library is
+# organised by this (compas_wood categories): each joint type lists the
+# kinds it can make, and the GUI offers only those.
+END_SIDE = "end-side"      # the first member's end meets the second's side
+SIDE_END = "side-end"      # mirror of END_SIDE
+CROSSING = "side-side"     # members cross, both continue past the crossing
+CORNER = "end-end"         # both ends meet at an angle (L corner)
+COLLINEAR = "collinear"    # same axis, ends facing (splice)
+PARALLEL = "parallel"      # parallel axes that are not collinear: no joint
+KIND_LABELS = {
+    END_SIDE: "end to side", SIDE_END: "side to end", CROSSING: "crossing",
+    CORNER: "corner (end to end)", COLLINEAR: "collinear (end to end)",
+    PARALLEL: "parallel, not collinear",
+}
+MIRROR = {END_SIDE: SIDE_END, SIDE_END: END_SIDE}
+
+
+@dataclass(frozen=True)
+class Connection:
+    kind: str
+    a_end: object      # True: A's End, False: A's Start, None: A's side
+    b_end: object
+    ta: float          # parameter of the closest point on A's axis
+    tb: float
+    gap: float         # distance between the axes at those points
+
+
+def _half_extent(p, q):
+    """Half length of p's axis inside q's (infinite) section prism."""
+    lims = []
+    for ax, half in ((q.y, q.width / 2), (q.z, q.height / 2)):
+        c = abs(p.x.dot(ax))
+        if c > EPS:
+            lims.append(half / c)
+    return min(lims) if lims else math.inf
+
+
+def _end_or_side(p, t, e):
+    """None if q crosses p's side clear of both ends, else the nearer end
+    (True: End)."""
+    if e + TOL < t < p.length - e - TOL:
+        return None
+    return t > p.length / 2
+
+
+def connect(a, b):
+    """Classify how members a and b meet (see the kind constants)."""
+    cr = a.x.cross(b.x)
+    if cr.length < 1e-9:
+        off = (b.start - a.start)
+        dist = (off - a.x * off.dot(a.x)).length
+        if dist > 1e-3:
+            return Connection(PARALLEL, None, None, 0.0, 0.0, dist)
+        b0 = (b.start - a.start).dot(a.x)
+        b1 = (b.end - a.start).dot(a.x)
+        a_end = (b0 + b1) / 2 > a.length / 2
+        # B's end nearer to A's facing end
+        face = a.length if a_end else 0.0
+        b_end = abs(b1 - face) < abs(b0 - face)
+        return Connection(COLLINEAR, a_end, b_end, face, b1 if b_end else b0, dist)
+    ta, tb = _closest_params(a.start, a.x, b.start, b.x)
+    gap = ((a.start + a.x * ta) - (b.start + b.x * tb)).length
+    ea = _end_or_side(a, ta, _half_extent(a, b))
+    eb = _end_or_side(b, tb, _half_extent(b, a))
+    if ea is None and eb is None:
+        kind = CROSSING
+    elif ea is None:
+        kind = SIDE_END
+    elif eb is None:
+        kind = END_SIDE
+    else:
+        kind = CORNER
+    return Connection(kind, ea, eb, ta, tb, gap)
 
 
 # ------------------------------------------------------------- proportions
@@ -250,10 +456,46 @@ def hexa_overlap(a, b, tol=TOL):
 #   tenon thickness = 1/3 of the tenon member width
 #   tenon width     = 2/3 of the tenon member height
 #   blind length    = 2/3 of the depth available behind the shoulder
+#
+# Step 2 added the entries below. Each is a placeholder too, but anchored
+# in a cited source where one was found (sources and what was verified
+# versus chosen: CLAUDE.md, "Step 2 joint library").
+INCH = 25.4
 PLACEHOLDER_PROPORTIONS = {
     "thickness_of_width": 1.0 / 3.0,
     "tenon_width_of_height": 2.0 / 3.0,
     "blind_length_of_available": 2.0 / 3.0,
+    # pegs: 1 in. pegs in 2 in. tenons are the TFG test standard -> D = T/2
+    "peg_diameter_of_thickness": 0.5,
+    # edge distance from the mortise face: 2D (oak, SYP) to 2.5D (Douglas
+    # fir), TFEC research report 92 table 2-3; 2.5D chosen
+    "peg_distance_of_diameter": 2.5,
+    # relish behind the peg (end distance): 2D minimum (same table); less
+    # is warned about, not refused
+    "peg_relish_of_diameter": 2.0,
+    # peg spacing 2.5D (same table, oak and Douglas fir); closer is warned
+    "peg_spacing_of_diameter": 2.5,
+    # drawbore 1/8 in. towards the shoulder (Beemer, FHB 2012; TFG tests)
+    "drawbore_offset": INCH / 8,
+    # tusk (keyed through) tenon: projection chosen as 2.5 T (Rettie: "4 or
+    # 5 inches to spare" on 2 in. tenons); key through the thickness, hole
+    # length along the tenon 1.1 T (TFEC 2018-08A key depth >= 1.1 T); hole
+    # width a third of the tenon width (chosen); taper 1 in 12 (TFEC: 1:12
+    # or shallower); inner side of the hole 1/16 in. inside the far face
+    # (chosen: no source gives a figure)
+    "tusk_projection_of_thickness": 2.5,
+    "wedge_hole_length_of_thickness": 1.1,
+    "wedge_hole_width_of_tenon_width": 1.0 / 3.0,
+    "wedge_slope": 12.0,
+    "wedge_draw": INCH / 16,
+    "tusk_relish_min": INCH / 2,   # Woodsmith: 1/2 in. beyond the wedge hole
+    # scarf: 4 x depth (Sobon, halved and bladed scarf, the only stated
+    # ratio found); square butts 1 1/2 in. (Sobon, stop-splayed scarf),
+    # at most a quarter of the depth; 1 in. pins (Sobon)
+    "scarf_length_of_depth": 4.0,
+    "scarf_butt": 1.5 * INCH,
+    "scarf_butt_max_of_depth": 0.25,
+    "scarf_peg_diameter": INCH,
 }
 
 
@@ -296,6 +538,17 @@ class JointLayout:
     expected_void: float = 0.0  # mortise + housing volume inside the member
     clearance_volume: float = 0.0  # part of the void the tenon leaves empty
     warnings: list = field(default_factory=list)
+
+    def tenon_cut(self):
+        return MemberCut(end=self.tenon_at_end, end_plane=self.shoulder_plane,
+                         adds=[self.tenon], warnings=list(self.warnings))
+
+    def mortise_cut(self):
+        subs = [self.mortise] + ([self.housing] if self.housing is not None else [])
+        regs = [self.mortise_region] + (
+            [self.housing_region] if self.housing_region is not None else [])
+        return MemberCut(subs=subs, regions=regs, intrusions=[self.tenon],
+                         warnings=list(self.warnings))
 
 
 def _closest_params(p1, d1, p2, d2):
@@ -423,66 +676,108 @@ def member_body(t, start_plane=None, end_plane=None):
 
 
 @dataclass
+class MemberCut:
+    """What one joint does to one of its members (compas_wood's "Cut").
+    Every joint type reduces to one of these per member, so the Timber
+    needs no knowledge of joint types."""
+    end: object = None           # True: trims/extends the End, False: the Start
+    end_plane: Plane = None      # the body stops here instead of the nominal end
+    adds: list = field(default_factory=list)        # exact solids fused on
+    subs: list = field(default_factory=list)        # cutting tools (may overshoot faces)
+    regions: list = field(default_factory=list)     # exact removed regions (checks)
+    intrusions: list = field(default_factory=list)  # partner solids in this member's voids
+    add_noun: str = "tenon"      # words for conflict messages
+    cut_noun: str = "mortise"
+    warnings: list = field(default_factory=list)
+
+
+@dataclass
 class MemberPlan:
     """Pure description of one machined member: body plus additions and
     removals, and what is wrong with it."""
     body: Hexa
-    tenons: list
-    cuts: list
+    tenons: list   # every added solid (tenons, laps, scarf blades)
+    cuts: list     # every cutting tool
     errors: list
     warnings: list
 
 
-def plan_member(t, as_tenon, as_mortise):
-    """t: MemberFrame. as_tenon / as_mortise: lists of (name, JointLayout)
-    where this member carries the tenon / receives the mortise."""
+def plan_cuts(t, items):
+    """t: MemberFrame. items: list of (joint name, MemberCut) for the
+    joints on this member."""
     errors, warnings = [], []
     ends = {True: [], False: []}
-    for name, lay in as_tenon:
-        ends[lay.tenon_at_end].append(name)
+    for name, cut in items:
+        if cut.end is not None:
+            ends[bool(cut.end)].append(name)
     for at_end, ns in ends.items():
         if len(ns) > 1:
-            errors.append("joints %s all put a tenon on the %s end; one "
-                          "tenon per member end is supported in step 1"
-                          % (", ".join(ns), "End" if at_end else "Start"))
+            errors.append("joints %s all put a joint on the %s end; one tenon "
+                          "per member end is supported (one end joint of any "
+                          "type)" % (", ".join(ns), "End" if at_end else "Start"))
     sp = ep = None
-    for _name, lay in as_tenon:
-        if lay.tenon_at_end and ep is None:
-            ep = lay.shoulder_plane
-        elif not lay.tenon_at_end and sp is None:
-            sp = lay.shoulder_plane
+    for _name, cut in items:
+        if cut.end is True and ep is None:
+            ep = cut.end_plane
+        elif cut.end is False and sp is None:
+            sp = cut.end_plane
     body = member_body(t, sp, ep)
-    tenons = [lay.tenon for _, lay in as_tenon]
-    cuts = []
-    for _, lay in as_mortise:
-        cuts.append(lay.mortise)
-        if lay.housing is not None:
-            cuts.append(lay.housing)
-    warnings.extend(conflicts(as_tenon, as_mortise))
-    for name, lay in as_tenon + as_mortise:
-        warnings.extend("%s: %s" % (name, w) for w in lay.warnings)
-    return MemberPlan(body, tenons, cuts, errors, warnings)
+    adds = [s for _, c in items for s in c.adds]
+    subs = [s for _, c in items for s in c.subs]
+    warnings.extend(cut_conflicts(items))
+    for name, cut in items:
+        warnings.extend("%s: %s" % (name, w) for w in cut.warnings)
+    return MemberPlan(body, adds, subs, errors, warnings)
+
+
+def _plural(noun):
+    return noun + ("es" if noun.endswith("h") else "s")
+
+
+def _any_overlap(xs, ys):
+    return any(convex_overlap(x, y) for x in xs for y in ys)
+
+
+def cut_conflicts(items):
+    """Interference between the joints on one member, as readable strings.
+    - partner solids of two joints collide inside this member
+    - removed regions of two joints intersect
+    - a region removed by one joint cuts into a solid another joint adds"""
+    out = []
+    for i in range(len(items)):
+        for k in range(i + 1, len(items)):
+            (na, a), (nb, b) = items[i], items[k]
+            if _any_overlap(a.intrusions, b.intrusions):
+                if a.add_noun == b.add_noun:
+                    out.append("%s of %s and %s collide inside this member"
+                               % (_plural(a.add_noun), na, nb))
+                else:
+                    out.append("%s of %s and %s of %s collide inside this member"
+                               % (a.add_noun, na, b.add_noun, nb))
+                continue
+            if _any_overlap(a.regions, b.regions):
+                if a.cut_noun == b.cut_noun:
+                    out.append("%s of %s and %s intersect inside this member"
+                               % (_plural(a.cut_noun), na, nb))
+                else:
+                    out.append("%s of %s and %s of %s intersect inside this member"
+                               % (a.cut_noun, na, b.cut_noun, nb))
+    for nm, a in items:
+        for nt, b in items:
+            if a is b:
+                continue
+            if _any_overlap(a.regions, b.adds):
+                out.append("%s of %s cuts into the %s of %s"
+                           % (a.cut_noun, nm, b.add_noun, nt))
+    return out
+
+
+# Step 1 entry points, kept: lists of (name, JointLayout) by role.
+def plan_member(t, as_tenon, as_mortise):
+    return plan_cuts(t, [(n, lay.tenon_cut()) for n, lay in as_tenon]
+                     + [(n, lay.mortise_cut()) for n, lay in as_mortise])
 
 
 def conflicts(as_tenon, as_mortise):
-    """Interference between the joints on one member, as readable strings.
-    - tenons of two joints collide inside this (mortise) member
-    - two mortises (or housings) in this member intersect
-    - a mortise in this member cuts into one of its own tenons"""
-    out = []
-    ms = list(as_mortise)
-    for i in range(len(ms)):
-        for k in range(i + 1, len(ms)):
-            (na, a), (nb, b) = ms[i], ms[k]
-            if hexa_overlap(a.tenon, b.tenon):
-                out.append("tenons of %s and %s collide inside this member" % (na, nb))
-                continue
-            ra = [a.mortise_region] + ([a.housing_region] if a.housing_region else [])
-            rb = [b.mortise_region] + ([b.housing_region] if b.housing_region else [])
-            if any(hexa_overlap(x, y) for x in ra for y in rb):
-                out.append("mortises of %s and %s intersect inside this member" % (na, nb))
-    for nm, a in ms:
-        for nt, b in as_tenon:
-            if hexa_overlap(a.mortise_region, b.tenon):
-                out.append("mortise of %s cuts into the tenon of %s" % (nm, nt))
-    return out
+    return cut_conflicts([(n, lay.tenon_cut()) for n, lay in as_tenon]
+                         + [(n, lay.mortise_cut()) for n, lay in as_mortise])
