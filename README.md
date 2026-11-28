@@ -6,9 +6,19 @@ joint on it follows, with no broken dependency graph.
 
 ![A small frame: two posts, a girt tenoned into both, a blind-tenoned tie](docs/images/mortise_frame_iso.png)
 
-**Status: step 1 of 4** (see `CLAUDE.md` for the pathway): straight
-rectangular timbers and the square-cut through and blind mortise and tenon.
+**Status: step 2 of 4** (see `CLAUDE.md` for the pathway): straight
+rectangular timbers and a small joint library: mortise and tenon (through,
+blind, housed, with drawbored pegs), tusk tenon (wedged through tenon),
+half laps (cross, end and tee lap) and the splayed scarf with square butts.
 Tested on FreeCAD 1.1.4 (Flatpak) only.
+
+| Tusk tenon | Drawbored pegs |
+|---|---|
+| ![Tusk tenon, assembled and exploded](docs/images/joint_tusk_tenon.png) | ![Mortise and tenon with two drawbored pegs](docs/images/joint_drawbore_pegs.png) |
+| **Cross lap** | **End lap** |
+| ![Cross lap](docs/images/joint_cross_lap.png) | ![End lap](docs/images/joint_end_lap.png) |
+| **Splayed scarf, four pegs** | |
+| ![Splayed scarf](docs/images/joint_scarf.png) | |
 
 ## Install
 
@@ -23,10 +33,23 @@ lives) and restart FreeCAD. The workbench is called **Mortise**.
   nothing selected, use *Pick start* / *Pick end* in the task panel and
   click in the 3D view (snaps to vertices and edge ends). Set name, width,
   height and roll; the timber previews live. OK makes one undo step.
-- **Mortise and tenon**: select two timbers, **the tenon timber first**,
-  then the one that receives the mortise. The task panel edits the joint
-  with a live preview of both timbers; *Swap* flips the roles. Double-click
-  a joint in the tree to edit it again.
+- **Joint**: select two timbers (any order). The workbench works out how
+  they meet and offers only the joint types that fit:
+
+  | The timbers meet | Joint types offered |
+  |---|---|
+  | end of one against the side of the other | mortise and tenon, tusk tenon, tee lap |
+  | crossing, both run on past each other | cross lap |
+  | corner, both ends meet at an angle | end lap |
+  | collinear, end to end | splayed scarf |
+  | parallel, side by side | none |
+
+  The task panel shows the topology, a type list, the type's parameters
+  and a live preview; *Swap* exchanges the two timbers. Double-click a
+  joint in the tree to edit it again (the type can be changed there too).
+- **Mortise and tenon**: shortcut for a mortise and tenon with the
+  selection order deciding the roles: **the tenon timber first**, then the
+  one that receives the mortise.
 - **Repair joint links**: normally never needed (see below).
 
 Joint parameters (0 = auto):
@@ -41,9 +64,33 @@ Joint parameters (0 = auto):
 | ShoulderDepth | housing: the whole section is let in this deep | 0 |
 | MortiseClearance | blind mortise this much deeper than the tenon | 0 |
 
-The auto values are **placeholders**: simple ratios kept in one table
+Pegs on a mortise and tenon: `Pegs` (count, 0 = none), `PegDiameter`
+(auto: half the tenon thickness), `PegDistance` from the mortise face
+(auto: 2.5 x diameter) and `DrawboreOffset` (default 1/8 in., 3.175 mm:
+the hole in the tenon is bored that much nearer the shoulder so the peg
+pulls the joint tight; 0 = plain pinned). The peg is drawn straight, so it
+overlaps the tenon by the drawbore: that is the bend a real peg takes.
+
+Tusk tenon: the tenon goes through and stands out by `TuskProjection`
+(auto 2.5 x thickness); a wedge hole through the projecting part
+(`WedgeThrough` thickness or width, `WedgeHoleWidth`, `WedgeHoleLength`,
+`WedgeSlope` 1 in 12, `WedgeDraw` 1/16 in. inside the far face) holds a
+tapered wedge, which is drawn as the joint's own shape.
+
+Half lap: `LapDepth` (auto: half the depth the two timbers share) and
+`LapFlip`. Each timber must have a face square to the plane of both axes;
+different depths and any crossing angle work.
+
+Splayed scarf: `ScarfLength` (auto 4 x depth), `ButtDepth` (auto 1 1/2 in.,
+at most a quarter of the depth), `ScarfOffset`, `ScarfPlane` (splay seen
+on the side or the top), `ScarfFlip`, and `Pegs` / `PegDiameter` through
+the splay. Both timbers need the same section.
+
+The auto values are **placeholders**, kept in one table
 (`core.PLACEHOLDER_PROPORTIONS`) until step 3 adds swappable joint layout
-traditions, which will own these proportions.
+traditions, which will own these proportions. Where a source gave a figure
+(Timber Framers Guild research reports, Sobon, TFEC bulletins) the table
+cites it; `CLAUDE.md` lists what was verified and what was chosen.
 
 What it checks for you: a tenon that would break out of the mortise
 timber (axis misses it, too close to an end, too big) makes the joint
@@ -62,7 +109,9 @@ in `CLAUDE.md`):
   axis `Start`/`End`, `Width`, `Height`, `Roll`. Edit these to move or
   resize a timber.
 - **Joint** (`Part::FeaturePython`): links two Members and reads only their
-  parameters, never a shape or a face. Its own shape is the tenon (hidden).
+  parameters, never a shape or a face. `JointType` picks the joint type.
+  Its own shape is its loose parts (pegs, wedge) when it has any, else the
+  tenon or lap zone (hidden).
 - **Timber** (`Part::FeaturePython`): links its Member and its Joints; its
   shape is the final machined timber. In the tree it holds its Member and
   the joints whose tenon it carries.
@@ -79,14 +128,21 @@ Scripting:
 from freecad.mortise import features
 post = features.make_timber((0, 0, 0), (0, 0, 3000), 200, 200, label="Post")
 beam = features.make_timber((2000, 0, 2500), (0, 0, 2500), 150, 200, label="Beam")
-joint = features.make_joint(beam, post, Through=False, TenonLength=120)
+joint = features.make_joint(beam, post, Through=False, TenonLength=120, Pegs=1)
+plate = features.make_timber((-500, 0, 3100), (2500, 0, 3100), 150, 200, label="Plate")
+other = features.make_timber((2500, 0, 3100), (5000, 0, 3100), 150, 200, label="Plate2")
+features.make_joint(plate, other, JointType="Scarf", Pegs=4)
 App.ActiveDocument.recompute()
 ```
 
 ## Code layout
 
 - `freecad/mortise/core.py`: pure Python geometry (no FreeCAD import):
-  member frames, joint layout, member plans, conflict detection.
+  member frames, convex solids and the tile frame, connection
+  classification, the mortise and tenon layout, member plans, conflicts.
+- `freecad/mortise/joints/`: one small pure Python module per joint type
+  (parameters, geometry in a connection frame, validity checks) and the
+  registry; adding a type means adding a module there.
 - `freecad/mortise/shapes.py`: OCCT solids from the core descriptions.
 - `freecad/mortise/features.py`: Member, Joint, Timber and view providers.
 - `freecad/mortise/taskpanels.py`, `commands.py`, `init_gui.py`: GUI.
@@ -95,8 +151,8 @@ App.ActiveDocument.recompute()
 ## Tests
 
 ```sh
-python3 -m pytest tests              # pure core, no FreeCAD needed
-tests/run_freecad_tests.sh           # headless + GUI tests in Flatpak FreeCAD
+python3 -m pytest tests              # pure core and joint types, no FreeCAD needed
+tests/run_freecad_tests.sh           # headless, joint library and GUI tests in Flatpak FreeCAD
 ```
 
 The FreeCAD runner caps memory at 2 GB, runs the GUI test under `xvfb-run`

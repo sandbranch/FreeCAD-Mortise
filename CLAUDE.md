@@ -291,3 +291,164 @@ replace with the tradition layer.
 - Pegs/drawbore, haunches, relish, reduced shoulders and wedges: step 2/3.
 - C2 (Arch Structure as Member, for IFC) not implemented; still an option.
 - Licence: TODO in `package.xml` and README (David decides).
+
+### Step 2 built (2026-11-28): joint library on a joint type system
+
+**Architecture.** `freecad/mortise/joints/` holds one small pure-Python
+module per joint type plus a registry (`joints/__init__.py`: `TYPES`,
+`get`, `for_kind`, `layout`). A type declares:
+- `USES`: its parameters, names from one shared schema `joints.PROPS`
+  (kind, group, doc, default). Every Joint carries every property; the
+  ones the current type does not use are hidden (editor mode), so type
+  switching, undo/redo and old files need no dynamic property juggling.
+  Step 1 names and groups are unchanged; a step 1 file opens as a
+  `MortiseTenon` joint.
+- `KINDS`: the connection kinds it can join, member a first.
+  `core.connect(a, b)` classifies a pair from parameters only:
+  `end-side` / `side-end` (a member counts as "side" when the partner's
+  section lies inside its length, clear of both ends), `side-side`
+  (crossing), `end-end` (corner), `collinear`, `parallel`. `accepts()`
+  answers ok / swap / no, and the GUI offers only fitting types.
+- `layout(a, b, p, conn)`: returns a `JointResult` with one
+  `core.MemberCut` per member (end trim plane, exact added solids, cutting
+  tools that overshoot faces by 1 mm, exact removed regions, the partner's
+  solids sitting in this member's voids) plus loose parts (pegs, wedges),
+  a summary, result values and named expected volumes for tests. It raises
+  `ValueError` with a readable message when the joint cannot be made and
+  puts softer problems in `warnings`.
+The Timber only sees MemberCuts (`core.plan_cuts`), so it knows nothing
+about joint types; `core.cut_conflicts` checks interference between all
+joints on a member generically. Geometry is written once per type in a
+connection frame, `core.Frame` (affine: origin and three axes that need
+not be orthogonal), and mapped in: the compas_wood Tile idea. Example: the
+lap zone is a plain box in the frame (a.x, b.x, n), which shears it onto
+any crossing angle. Solids are convex hexahedra (`Hexa`, unions of them
+where needed), general convex polyhedra (`Poly`) and cylinders (`Cyl`,
+exact in OCCT, a circumscribed 16-sided prism for the pure-Python SAT
+test, conservative by about 2 % of the radius). No OCCT fallback was
+needed for conflicts.
+
+Commands: `Mortise_Joint` (new: any two timbers in any order, picks the
+first fitting type and orders the members for it; parallel pairs get a
+Report view message and no panel) and `Mortise_MortiseTenon` (step 1
+shortcut, selection order decides the roles). The joint panel shows the
+topology, a type combo with only the fitting types (a non-fitting current
+type is listed as such), rows rebuilt from `USES`, Swap, live preview.
+
+**Joint types and sources.** Research by a subagent; quotes were read in
+the sources, figures marked chosen were not found anywhere.
+Main open source: Jack Sobon, *Historic American Timber Joinery: A
+Graphic Guide* (NCPTT 2004, originally TFG journal articles),
+web.archive.org/web/2008id_/http://www.ncptt.nps.gov/pdf/2004-08.pdf.
+- *Mortise and tenon* (`MortiseTenon`): step 1 geometry unchanged. Housed
+  (shouldered) M&T was already covered by `ShoulderDepth` (Sobon p.2:
+  housing "commonly 1 in."; girders "half-inch or less"); no separate type.
+- *Drawbored pegs* (on `MortiseTenon`): holes square to the tenon cheeks
+  (Wikipedia "Mortise and tenon": peg "through ... the mortise side wall
+  and tenon"), through the whole mortised member; tenon hole moved toward
+  the shoulder by `DrawboreOffset`, default 1/8 in. (Beemer, Fine
+  Homebuilding 2012, "offset the peg hole on the tenon about 1/8 inch";
+  TFG tests used 1/8 in.; Timber Frame HQ: 1/16 hardwood, 1/8 softwood).
+  Diameter auto T/2 (TFG tests: 1 in. pegs, 1.5 to 2 in. tenons). Edge
+  distance auto 2.5 D (TFEC research report 92 table 2-3: 2 D oak/SYP,
+  2.5 D Douglas fir; chosen 2.5). Relish under 2 D and spacing under 2.5 D
+  (same table) are warned, not refused. Pegs are spread evenly across the
+  tenon width (chosen; Sobon notes pegs are often staggered, not modelled).
+  The loose peg is straight, so it overlaps the tenon by the drawbore.
+- *Tusk tenon* (`TuskTenon`): the keyed through tenon meaning (TFEC
+  Bulletin 2018-08A "Keyed Through Tenon Joints"; Woodsmith; Woodcraft;
+  Kirby). Key through the tenon thickness (TFEC notation) or its width
+  (`WedgeThrough`). Taper 1 in 12 (TFEC "1:12 or shallower"). Hole length
+  along the tenon 1.1 T (TFEC key depth >= 1.1 T). Hole width a third of
+  the tenon width, projection 2.5 T (Rettie: "4 or 5 inches to spare" on
+  2 in. tenons) and the hole's inner side 1/16 in. inside the far face are
+  chosen (every source says "slightly inside", none gives a figure). Less
+  than 1/2 in. beyond the hole is warned (Woodsmith). The British floor
+  framing tusk tenon (tenon 1/6 of the joist depth with a bearing tusk
+  below and a horn above; Fidler, *Notes on Building Construction*;
+  Newlands 1880) is a different joint and not modelled.
+- *Half lap* (`HalfLap`): cross lap, end (corner) lap and tee lap by
+  topology. Wikipedia "Lap joint": half of each removed when the members
+  are equal, the joint "the thickness of the thickest member". With
+  unequal or offset depths the lap plane defaults to the middle of the
+  shared depth (chosen; no source gives a split rule) and the deeper member
+  keeps a bridge below or above (a dado). Angles other than 90 deg work
+  (no source found on angled laps). Members must have a face square to
+  the plane of both axes, else a clear error.
+- *Splayed scarf* (`Scarf`): splayed scarf with square butts (Sobon
+  pp.46-50: square abutments "typically 1 1/2 in. or 2 in.", pins for
+  tension; his Fig. 7 has four pins). Length auto 4 x depth (Sobon's
+  halved and bladed scarf, the only length ratio found; okkake daisen
+  tsugi test specimens were 2 to 2.67 x depth); butt auto 1 1/2 in. capped
+  at a quarter of the depth. Pins run through the depth so they cross the
+  splay. Stop-splayed, undersquinted, tabled, wedged and bladed variants
+  are not modelled.
+All figures sit in `core.PLACEHOLDER_PROPORTIONS` with their source.
+
+**Verification (2026-11-28, Flatpak FreeCAD 1.1.4):**
+- `python3 -m pytest tests`: 38 passed (21 step 1 core unchanged, 17 in
+  `tests/test_joints.py`: topology kinds and offers, cylinders and the
+  affine frame, pegs incl. oblique, tusk geometry and errors, laps at 60
+  deg and unequal depths, end/tee trims, scarf halves and errors).
+- `tests/run_freecad_tests.sh`: step 1 headless 399 checks unchanged, 0
+  failed. New `tests/fc_joints_test.py` 435 checks, 0 failed
+  (`MORTISE_JOINTS_OK`): per type a scenario of moves, rotations (90 deg
+  into another face, 30 deg oblique, 60 and 70 deg laps, a 3D diagonal
+  scarf), section changes and option changes, each step with a clean
+  recompute, valid single solids, zero interference between the timbers
+  and the type's volume bookkeeping: pegged M&T (drawbore measured on the
+  final shapes' cylinder axes: 3.1750 mm toward the shoulder; post void =
+  mortise + peg holes; beam = body + tenon - holes), tusk (post void =
+  tenon inside + the wedge hole sliver inside the far face; beam = body +
+  tenon + projection - wedge hole; wedge touches neither timber and its
+  inner face lies on the far face), laps (both timbers together == union
+  of the trimmed bodies, so the zone is filled exactly once; removed ==
+  zone area x cut depth; one connected solid), scarf (both together ==
+  section x end-to-end length - peg holes; each half w L h / 2). Negative
+  cases: peg into the shoulder, peg leaving through the entry face,
+  projection too short, rolled lap member, unequal scarf sections, scarf
+  between post and beam. Type switching with only the type's parameters
+  visible; one document with every type saved, closed, reopened, edited
+  (GirtR grew by exactly the 300 mm post 2 moved), undo/redo of an edit
+  and of a type switch (tusk to M&T and back).
+  GUI 80 checks (54 step 1 unchanged + 26), no traceback: `Mortise_Joint`
+  orders a side-first selection itself, offers M&T / tusk / half lap for
+  end to side, only half lap for crossing and corner, only scarf for
+  collinear, nothing (no panel, no object) for parallel; type switch
+  rebuilds the rows; wedge shown; combo and checkbox rows drive the joint;
+  one undo step "New joint"; edit by setEdit and Cancel restores.
+  Screenshots `docs/images/joint_{tusk_tenon,drawbore_pegs,cross_lap,
+  end_lap,scarf}.png` (assembled plus an exploded copy, cropped to the
+  joint), looked at: wedge through the projecting tenon and the tapered
+  hole; two peg holes in post and tenon; lap notches; splay, butts and
+  four pin holes.
+
+**Found while building:**
+- A peg square to the cheeks on an oblique entry can leave the post
+  through the entry face, under the beam's shoulder (the first test run
+  caught it as a 60 mm^3 overlap of a plain pin with the beam). Now an
+  error with advice (deeper `PegDistance`). And a flat cylinder end meeting
+  a face obliquely pokes out by r tan(angle): hole tools now overshoot by
+  that plus 1 mm, and the loose peg stops that much short.
+- `core.connect` treats a member running past the partner's far face as
+  a crossing, so a beam end that overshoots a post is offered only a cross
+  lap; the M&T layout itself stays as permissive as in step 1.
+
+**Open questions:**
+- Stop-splayed, undersquinted, tabled, wedged and bladed scarfs; the
+  British tusk tenon with a bearing tusk; staggered pegs (Sobon); folding
+  wedge pairs; dovetail laps and wedged laps from the pathway list.
+- The tusk tenon's wedge hole draw (1/16 in.), hole width and projection
+  are chosen, not sourced; a TFG member's practice would settle them.
+- Unequal lap depths: the lap plane at the middle of the shared depth is a
+  choice; trade practice may prefer cutting the shallower member less.
+- Scarf length 4 x depth is long for a splayed scarf (Sobon's figure is
+  for the halved and bladed scarf); the Japanese okkake tests used 2 to
+  2.67 x depth. Step 3's tradition layer should own this.
+- The scarf and lap need the members' faces aligned (equal sections,
+  faces square to the lap plane); rolled or tapered members are refused.
+- Link names stay `TenonMember` / `MortiseMember` for every type (file
+  compatibility); the panel shows type-specific role names. A rename with
+  migration could come with step 3.
+- The tusk wedge and the pegs are drawn as the Joint's shape, not as
+  separate objects (no BOM entry per peg yet).

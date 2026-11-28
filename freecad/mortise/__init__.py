@@ -5,4 +5,4 @@ core can be tested with plain pytest. ``shapes`` (OCCT solids), ``features``
 (document objects) and the GUI modules import FreeCAD.
 """
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
