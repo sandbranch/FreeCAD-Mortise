@@ -151,6 +151,13 @@ def tying_shots(doc):
         out.append(shoot_parts(name, [(t, V(0, 0, 0), W1), (p, V(0, 0, 0), W2),
                                       (p, V(0, 900, 0), W2), (tf, V(0, 1700, 0), W1)],
                                V(-0.9, 0.55, -1)))
+    crop = box(V(2000, -4000, 0), 480, 200, 200)
+    sl, sr = get("BridleL").common(crop), get("BridleR").common(crop)
+    pg = get("BridleJoint")
+    out.append(shoot_parts("bridle_scarf", [
+        (sl, V(0, 0, 0), W1), (sr, V(0, 0, 0), W2), (pg, V(0, 0, 0), PEG),
+        (sl, V(-350, 0, -650), W1), (sr, V(350, 0, -650), W2)],
+        V(-0.45, 1, -0.6)))
     crop = box(V(60, 0, 2850), 480, 420, 500)
     post, plate, tie = (get(n).common(crop) for n in ("Post", "Plate", "Tie"))
     pegs = get("TyingPostTie")

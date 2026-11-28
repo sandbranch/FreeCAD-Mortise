@@ -145,8 +145,14 @@ PROPS = (
          "Halved scarf: length of each blade or tongue along the axis; 0 = auto "
          "(from the tradition)"),
     Prop("BladeThickness", "length", "Scarf",
-         "Halved scarf: thickness of each blade or tongue; 0 = auto (from the "
-         "tradition)"),
+         "Halved scarf: thickness of each blade or tongue. Bridle scarf: "
+         "thickness of the tongue. 0 = auto (from the tradition)"),
+    # bridle scarf (step 3, TRADA Fig 5.29a)
+    Prop("AbutmentSlope", "length", "Scarf",
+         "Bridle scarf: the abutments lean 1 in n off square (n given here, "
+         "unitless); 0 = auto (from the tradition)"),
+    Prop("SquareAbutments", "bool", "Scarf",
+         "Bridle scarf: square abutments instead of splayed ones", False),
     # tie beam to wall plate (step 3, TRADA Fig 5.27)
     Prop("CogWidth", "length", "Tie lap",
          "Cog: width of the cog left standing in the plate, square to the plate "

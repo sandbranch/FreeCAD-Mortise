@@ -196,3 +196,47 @@ def test_tying_conflicts_are_caught():
     short = member_frame((0, 0, 0), (0, 0, 2700), 200, 200)
     with pytest.raises(ValueError, match="stops short"):
         joints.layout("MortiseTenon", short, pl, Through=False, NotchAround=True)
+
+
+# ----------------------------------------------------------- bridle scarf
+def plates(gap=0.0):
+    return (member_frame((0, 0, 0), (2000, 0, 0), 150, 200),
+            member_frame((2000 + gap, 0, 0), (4500, 0, 0), 150, 200))
+
+
+def test_bridle_scarf_fills_once_and_leans():
+    a, b = plates()
+    r = joints.layout("BridleScarf", a, b, Tradition=TRADA, Pegs=2)
+    e = r.expected
+    assert approx(e["length"], 500) and approx(e["thickness"], 50) and approx(e["lean"], 0.5)
+    assert approx(e["tongue"] + e["cheeks"], 150 * 200 * 500)
+    tongue = r.cuts[0].adds[0]
+    assert approx(tongue.volume(), e["tongue"])            # shear keeps volume
+    # the abutment planes lean: x of the tongue end differs top and bottom by
+    # depth / 2 = 100 mm
+    xs_top = [v.x for v in tongue.vertices if v.z > 99]
+    xs_bot = [v.x for v in tongue.vertices if v.z < -99]
+    assert approx(max(xs_top) - max(xs_bot), 100)
+    assert r.cuts[0].end_plane.normal.z != 0
+    # bodies end on the leaning planes; body + tongue / cheeks + other body
+    # covers the end-to-end length once
+    ba = core.member_body(a, None, r.cuts[0].end_plane)
+    bb = core.member_body(b, r.cuts[1].end_plane, None)
+    assert approx(ba.volume() + bb.volume() + e["tongue"] + e["cheeks"], 150 * 200 * 4500)
+    assert len(r.loose) == 2 and r.warnings == []
+
+
+def test_bridle_scarf_options_and_errors():
+    a, b = plates(300)
+    sq = joints.layout("BridleScarf", a, b, Tradition=TRADA, SquareAbutments=True,
+                       ScarfFlip=True, ScarfPlane="Width", ScarfLength=600,
+                       BladeThickness=70)
+    assert sq.expected["lean"] == 0 and not sq.expected["first_has_tongue"]
+    assert approx(sq.expected["tongue"], 70 * 150 * 600)
+    assert "square" in sq.summary
+    with pytest.raises(ValueError, match="no cheeks"):
+        joints.layout("BridleScarf", a, b, BladeThickness=150)
+    with pytest.raises(ValueError, match="cross inside"):
+        joints.layout("BridleScarf", a, b, ScarfLength=90, AbutmentSlope=2)
+    with pytest.raises(ValueError, match="same section"):
+        joints.layout("BridleScarf", a, member_frame((2000, 0, 0), (4500, 0, 0), 150, 180))

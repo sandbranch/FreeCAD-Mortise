@@ -404,7 +404,8 @@ def run_joints(chk):
     select(sa, sb)
     Gui.runCommand("Mortise_Joint")
     p = taskpanels.ACTIVE
-    chk(p.type_names() == ["Scarf", "HalvedScarf"] and p.joint.JointType == "Scarf",
+    chk(p.type_names() == ["Scarf", "HalvedScarf", "BridleScarf"]
+        and p.joint.JointType == "Scarf",
         "collinear offers %s, the placeholder tradition picks the splayed scarf"
         % p.type_names())
     p.fields["Pegs"].setValue(4)
@@ -611,6 +612,8 @@ def run_tying(chk):
     ctie = mk((-400, 3500, 3075), (2000, 3500, 3075), 200, 250, label="CogTie", doc=doc)
     dplate = mk((0, 5500, 2900), (0, 7500, 2900), 200, 200, label="DovePlate", doc=doc)
     dtie = mk((-400, 6500, 3075), (2000, 6500, 3075), 200, 250, label="DoveTie", doc=doc)
+    bl = mk((0, -4000, 0), (2000, -4000, 0), 150, 200, label="BridleL", doc=doc)
+    br = mk((2000, -4000, 0), (4500, -4000, 0), 150, 200, label="BridleR", doc=doc)
     doc.recompute()
 
     def select(*ts):
@@ -637,6 +640,20 @@ def run_tying(chk):
     chk("DovetailSides" in p.combos and "DovetailSlope" in p.fields,
         "dovetail rows %s" % sorted(list(p.fields) + list(p.combos)))
     p.joint.Label = "DoveJoint"
+    p.accept()
+
+    select(bl, br)
+    Gui.runCommand("Mortise_Joint")
+    p = taskpanels.ACTIVE
+    chk("BridleScarf" in p.type_names(), "collinear offers the bridle scarf")
+    p.set_type("BridleScarf")
+    Gui.updateGui()
+    chk("AbutmentSlope" in p.fields and "SquareAbutments" in p.checks,
+        "bridle rows %s" % sorted(list(p.fields) + list(p.checks)))
+    p.fields["Pegs"].setValue(2)
+    Gui.updateGui()
+    chk(p.joint.LooseParts == 2 and p.joint.Variant == "bridle scarf", "two pegs built")
+    p.joint.Label = "BridleJoint"
     p.accept()
 
     select(tie, post, plate)

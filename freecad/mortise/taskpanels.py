@@ -276,6 +276,7 @@ LABELS = {
     "CogWidth": "Cog width", "CogOffset": "Cog offset",
     "DovetailWidth": "Dovetail width (wide end)", "DovetailSlope": "Dovetail splay (1 in n)",
     "DovetailSides": "Dovetail sides splayed",
+    "AbutmentSlope": "Abutment splay (1 in n)", "SquareAbutments": "Square abutments",
 }
 
 
@@ -410,7 +411,7 @@ class JointPanel(_Panel):
                 self.fields[name] = w
             else:
                 is_auto = "0 = auto" in prop.doc
-                suffix = "" if name in ("WedgeSlope", "DovetailSlope") else " mm"
+                suffix = "" if name in ("WedgeSlope", "DovetailSlope", "AbutmentSlope") else " mm"
                 w = _spin(v, 0.0, LEN_MAX, suffix=suffix, auto=is_auto,
                           decimals=2 if name == "DrawboreOffset" else 1)
                 w.valueChanged.connect(self.changed)

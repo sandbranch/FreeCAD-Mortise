@@ -9,6 +9,7 @@ Sections
   V  lapped dovetail and half dovetail
   J  jowl post on its own: volume from parameters, edits, both ends
   E  English tying joint: jowl post, plate, tie, three pairwise joints
+  S  bridle scarf (Fig 5.29a)
   R  save, reopen, undo, redo
 """
 import math
@@ -360,6 +361,80 @@ def main():
     jpt.TenonFace = "Jowl"
     tying("10 jowl tenon again")
 
+    # ------------------------------------------------------------ S
+    log("\n== S: bridle scarf (TRADA Fig 5.29a)")
+    sdoc = App.newDocument("TyingS")
+    sa = features.make_timber((0, 0, 0), (2000, 0, 0), 150, 200, label="ScarfL", doc=sdoc)
+    sb = features.make_timber((2000, 0, 0), (4500, 0, 0), 150, 200, label="ScarfR", doc=sdoc)
+    sj = features.make_joint(sa, sb, label="Bridle", JointType="BridleScarf", Pegs=2)
+
+    def bridle(label):
+        log("\n-- S " + label)
+        ok = clean(label, sdoc, [sa, sb])
+        res = features.result_of(sj)
+        e = res.expected
+        log("   summary:", sj.Summary)
+        fa, fb = features.frame_of(sa.Member), features.frame_of(sb.Member)
+        c = core.connect(fa, fb)
+        far_a = fa.start if c.a_end else fa.end
+        far_b = fb.start if c.b_end else fb.end
+        span = (far_b - far_a).length
+        area = sa.Member.Width.Value * sa.Member.Height.Value
+        holes = e["pegs"] * e["peg"]
+        tot = sa.Shape.Volume + sb.Shape.Volume
+        ok &= chk(abs(tot - (area * span - holes)) < TOL,
+                  "both together %.3f == section x end-to-end length - peg holes %.3f"
+                  % (tot, area * span - holes))
+        fused = sa.Shape.fuse(sb.Shape).removeSplitter()
+        ok &= chk(len(fused.Solids) == 1, "the two form one continuous timber")
+        if not e["pegs"]:
+            for t, cut, k in ((sa, res.cuts[0], 0), (sb, res.cuts[1], 1)):
+                f = features.frame_of(t.Member)
+                planes = (None, cut.end_plane) if cut.end else (cut.end_plane, None)
+                body = shapes.hexa_solid(core.member_body(f, *planes)).Volume
+                mine = e["tongue"] if (k == 0) == e["first_has_tongue"] else e["cheeks"]
+                ok &= chk(abs(t.Shape.Volume - body - mine) < TOL,
+                          "%s == body to its leaning abutment + %s (%.3f)"
+                          % (t.Label, "tongue" if mine == e["tongue"] else "cheeks",
+                             t.Shape.Volume - body - mine))
+        else:
+            ok &= chk(all(pg.common(t.Shape).Volume < TOL for pg in sj.Shape.Solids
+                          for t in (sa, sb)), "pegs fill their holes")
+        return ok
+
+    bridle("1 TRADA auto: 500 long, tongue 50, abutments 1 in 2, two pegs")
+    bb = sa.Shape.BoundBox
+    chk(abs(bb.XMax - (2000 + 250 + 50)) < 1e-6,
+        "the tongue reaches the leaning abutment: top corner at %.1f" % bb.XMax)
+    set_member(sb, Start=V(2300, 0, 0), End=V(4500, 0, 0))
+    bridle("2 gap 300")
+    sj.ScarfFlip = True
+    sj.Pegs = 0
+    bridle("3 tongue on the second member, no pegs")
+    sj.ScarfPlane = "Width"
+    bridle("4 splay seen on top")
+    sj.SquareAbutments = True
+    sj.ScarfLength = 450
+    sj.BladeThickness = 60
+    bridle("5 square abutments, 450 long, tongue 60")
+    sj.SquareAbutments = False
+    sj.AbutmentSlope = 3
+    sj.ScarfPlane = "Height"
+    dd = V(1, 1, 0.5).normalize()
+    set_member(sa, Start=V(0, 0, 0), End=dd * 2000)
+    set_member(sb, Start=dd * 4500, End=dd * 1900)
+    bridle("6 3D diagonal, overlapping, reversed, 1 in 3")
+    for t in (sa, sb):
+        set_member(t, Width=180, Height=240)
+    sj.Pegs = 3
+    sj.ScarfOffset = -80
+    bridle("7 180 x 240, three pegs, offset -80")
+    sj.BladeThickness = 180
+    sdoc.recompute()
+    chk("Invalid" in sj.State, "a tongue as wide as the member is refused")
+    sj.BladeThickness = 0
+    bridle("8 auto tongue again")
+
     # ------------------------------------------------------------ R
     log("\n== R: save, reopen, undo, redo")
     path = os.path.join(fc.OUT, "tying_english.FCStd")
@@ -399,7 +474,16 @@ def main():
     chk(fc.bad_objects(cdoc) == [] and all(
         abs(cdoc.getObject(n).Shape.Volume - v) < 1e-6 for n, v in cv.items()),
         "cog document reopens unchanged")
-    for d in (cdoc, vdoc, jdoc, edoc):
+    spath = os.path.join(fc.OUT, "tying_bridle.FCStd")
+    sv = {t.Label: t.Shape.Volume for t in (sa, sb)}
+    sdoc.saveAs(spath)
+    App.closeDocument(sdoc.Name)
+    sdoc = App.openDocument(spath)
+    chk(fc.bad_objects(sdoc) == [] and all(
+        abs(sdoc.getObject(n).Shape.Volume - v) < 1e-6 for n, v in sv.items())
+        and sdoc.getObject("Bridle").JointType == "BridleScarf",
+        "bridle scarf document reopens unchanged")
+    for d in (cdoc, vdoc, jdoc, edoc, sdoc):
         App.closeDocument(d.Name)
     del V
     return log.failures

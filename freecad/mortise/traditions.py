@@ -160,6 +160,15 @@ PLACEHOLDER = Tradition(
                                 "the step 2 splayed scarf stays the default splice"),
         "blade_length": Rule(lambda depth, **_: depth / 4, CHOSEN, "a quarter of the depth"),
         # tie beam to wall plate (TRADA Fig 5.27 names them, gives no sizes)
+        # bridle scarf (TRADA Fig 5.29a draws it, gives no sizes)
+        "bridle_scarf_length": Rule(lambda depth, **_: 2.5 * depth, CHOSEN,
+                                    "2.5 x the depth"),
+        "bridle_tongue_thickness": Rule(lambda width, **_: width / 3, CHOSEN,
+                                        "a third of the width (about as drawn in "
+                                        "TRADA Fig 5.29a)"),
+        "bridle_abutment_slope": Rule(const(2.0), CHOSEN,
+                                      "abutments leaning 1 in 2 (TRADA Fig 5.29a draws "
+                                      "them splayed, no angle)"),
         "preferred_tie_lap": Rule(const("Cog"), CHOSEN,
                                   "the cog, for a tie beam crossing over a plate"),
         "cog_width": Rule(lambda plate_width, **_: plate_width / 3, CHOSEN,

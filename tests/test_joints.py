@@ -63,7 +63,8 @@ def test_types_offered_per_kind():
                                     ("HalfLap", "ok"), ("BraceTenon", "swap")] + tie
     assert names[core.CROSSING] == [("HalfLap", "ok")] + tie
     assert names[core.CORNER] == [("HalfLap", "ok")]
-    assert names[core.COLLINEAR] == [("Scarf", "ok"), ("HalvedScarf", "ok")]
+    assert names[core.COLLINEAR] == [("Scarf", "ok"), ("HalvedScarf", "ok"),
+                                     ("BridleScarf", "ok")]
     assert names[core.PARALLEL] == []
 
 
