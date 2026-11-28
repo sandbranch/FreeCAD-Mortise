@@ -161,4 +161,4 @@ screenshots go to `tests/out/`.
 
 ## Licence
 
-TODO: not chosen yet.
+LGPL-2.1-or-later, matching FreeCAD. See `LICENSE`.

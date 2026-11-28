@@ -5,8 +5,7 @@
   <version>0.2.0</version>
   <date>2026-11-28</date>
   <maintainer email="david@katalystnord.com">David</maintainer>
-  <!-- TODO: licence not chosen yet; David decides. No LICENSE file until then. -->
-  <license>TODO</license>
+  <license file="LICENSE">LGPL-2.1-or-later</license>
   <url type="repository" branch="main">https://github.com/sandbranch/FreeCAD-Mortise.git</url>
   <icon>freecad/mortise/resources/icons/mortise.svg</icon>
   <freecad-min>1.1</freecad-min>

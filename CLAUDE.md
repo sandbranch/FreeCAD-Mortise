@@ -290,7 +290,7 @@ replace with the tradition layer.
   two members (post foot into a sill corner) is refused, not modelled.
 - Pegs/drawbore, haunches, relish, reduced shoulders and wedges: step 2/3.
 - C2 (Arch Structure as Member, for IFC) not implemented; still an option.
-- Licence: TODO in `package.xml` and README (David decides).
+- Licence: LGPL-2.1-or-later (David, 2026-11-28), `LICENSE` added.
 
 ### Step 2 built (2026-11-28): joint library on a joint type system
 
