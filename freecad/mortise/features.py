@@ -18,7 +18,6 @@ from its Member's InList when it recomputes, so a joint that somehow is
 not listed is used anyway and reported in ``Warnings``.
 """
 
-import math
 import os
 
 import FreeCAD as App
