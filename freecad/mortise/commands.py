@@ -1,6 +1,8 @@
 """GUI commands. Each one ends in a single undo step (the task panels open
 and commit or abort a document transaction)."""
 
+import math
+
 import FreeCAD as App
 import FreeCADGui as Gui
 
@@ -55,16 +57,32 @@ class MortiseTenonCommand:
         taskpanels.show_joint_panel(tenon=tenon, mortise=mortise)
 
 
+OBLIQUE_DEG = 10.0   # an end entering this far off square is offered as a brace
+
+
 def pick_joint(first, second):
-    """(first, second, type) for the new-joint command: the first type that
-    fits how the members meet, members ordered as that type wants them.
-    type is None when nothing fits; then first is the connection kind."""
+    """(first, second, type) for the new-joint command: the type that fits
+    how the members meet, members ordered as that type wants them. A
+    clearly oblique end-to-side pair gets the brace tenon; a collinear pair
+    the document tradition's preferred scarf; otherwise the first fitting
+    type. type is None when nothing fits; then first is the connection kind."""
     a, b = features.frame_of(first.Member), features.frame_of(second.Member)
     kind = core.connect(a, b).kind
     offered = joints.for_kind(kind)
     if not offered:
         return kind, None, None
     jt, how = offered[0]
+    names = [t.NAME for t, _ in offered]
+    want = None
+    if kind in (core.END_SIDE, core.SIDE_END) and "BraceTenon" in names:
+        t, m = (a, b) if kind == core.END_SIDE else (b, a)
+        if math.degrees(math.acos(min(1.0, abs(t.x.dot(m.x))))) < 90 - OBLIQUE_DEG:
+            want = "BraceTenon"
+    elif kind == core.COLLINEAR:
+        trad = traditions.get(features.default_tradition(first.Document))
+        want = trad.get("preferred_scarf")
+    if want in names:
+        jt, how = offered[names.index(want)]
     if how == "swap":
         first, second = second, first
     return first, second, jt.NAME

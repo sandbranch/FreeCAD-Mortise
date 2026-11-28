@@ -2,12 +2,15 @@
 the first type that fits a connection is the default the command picks."""
 
 from .base import PROP, PROPS, JointResult, JointType  # noqa: F401
+from .brace_tenon import BraceTenon
 from .half_lap import HalfLap
+from .halved_scarf import HalvedScarf
 from .mortise_tenon import MortiseTenon
 from .scarf import Scarf
 from .tusk_tenon import TuskTenon
 
-TYPES = (MortiseTenon(), TuskTenon(), HalfLap(), Scarf())
+# step 3 types are appended, so the step 2 order (and defaults) stay
+TYPES = (MortiseTenon(), TuskTenon(), HalfLap(), Scarf(), BraceTenon(), HalvedScarf())
 BY_NAME = {t.NAME: t for t in TYPES}
 DEFAULT = TYPES[0].NAME
 

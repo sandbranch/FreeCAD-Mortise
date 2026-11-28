@@ -57,12 +57,12 @@ def test_types_offered_per_kind():
     names = {k: [(t.NAME, how) for t, how in joints.for_kind(k)]
              for k in core.KIND_LABELS}
     assert names[core.END_SIDE] == [("MortiseTenon", "ok"), ("TuskTenon", "ok"),
-                                    ("HalfLap", "ok")]
+                                    ("HalfLap", "ok"), ("BraceTenon", "ok")]
     assert names[core.SIDE_END] == [("MortiseTenon", "swap"), ("TuskTenon", "swap"),
-                                    ("HalfLap", "ok")]
+                                    ("HalfLap", "ok"), ("BraceTenon", "swap")]
     assert names[core.CROSSING] == [("HalfLap", "ok")]
     assert names[core.CORNER] == [("HalfLap", "ok")]
-    assert names[core.COLLINEAR] == [("Scarf", "ok")]
+    assert names[core.COLLINEAR] == [("Scarf", "ok"), ("HalvedScarf", "ok")]
     assert names[core.PARALLEL] == []
 
 

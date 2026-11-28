@@ -156,6 +156,8 @@ PLACEHOLDER = Tradition(
         "halved_scarf_ends": Rule(lambda plane, **_: "Bladed" if plane == "Width" else "Bridled",
                                   SOURCED, "face-halved and bladed, edge-halved with bridled "
                                   "abutments: the two common pairings (TRADA p50)"),
+        "preferred_scarf": Rule(const("Scarf"), CHOSEN,
+                                "the step 2 splayed scarf stays the default splice"),
         "blade_length": Rule(lambda depth, **_: depth / 4, CHOSEN, "a quarter of the depth"),
         "blade_thickness": Rule(lambda half, **_: half / 2, CHOSEN,
                                 "half the thickness it is cut from"),
@@ -219,6 +221,9 @@ TRADA = Tradition(
         # edge-halved and face-halved scarfs, p50); only the peg follows it
         "scarf_peg_diameter": Rule(lambda width, **_: min(19.0, width / 4), SOURCED,
                                    "19 mm pegs, p52 (book has no splayed scarf)"),
+        "preferred_scarf": Rule(const("HalvedScarf"), SOURCED,
+                                "the book's bending scarfs are halved ones (p50 Fig "
+                                "5.30); it has no splayed scarf"),
         "halved_scarf_ends": Rule(lambda plane, **_: "Bladed" if plane == "Width" else "Bridled",
                                   SOURCED, "edge-halved scarf with bridled abutments and "
                                   "face-halved and bladed scarf, the two in common modern "
