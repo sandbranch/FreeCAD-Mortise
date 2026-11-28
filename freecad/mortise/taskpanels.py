@@ -11,7 +11,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 from PySide import QtGui
 
-from . import features
+from . import core, features, joints
 
 # The panel currently shown, for tests and macros that drive it.
 ACTIVE = None
@@ -255,72 +255,183 @@ def show_timber_panel(timber=None, **kw):
 
 
 # ------------------------------------------------------------------- joint
-JOINT_FIELDS = (
-    # property, label, kind: 'len', 'auto', 'dist'
-    ("Thickness", "Tenon thickness", "auto"),
-    ("TenonWidth", "Tenon width", "auto"),
-    ("TenonLength", "Tenon length (blind)", "auto"),
-    ("ThicknessOffset", "Thickness offset", "dist"),
-    ("WidthOffset", "Width offset", "dist"),
-    ("ShoulderDepth", "Shoulder (housing) depth", "len"),
-    ("MortiseClearance", "Mortise clearance (blind)", "len"),
-)
+LABELS = {
+    "Thickness": "Tenon thickness", "TenonWidth": "Tenon width",
+    "TenonLength": "Tenon length (blind)", "ThicknessOffset": "Thickness offset",
+    "WidthOffset": "Width offset", "ShoulderDepth": "Shoulder (housing) depth",
+    "MortiseClearance": "Mortise clearance (blind)", "Pegs": "Pegs",
+    "PegDiameter": "Peg diameter", "PegDistance": "Peg distance from face",
+    "DrawboreOffset": "Drawbore offset", "TuskProjection": "Projection past far face",
+    "WedgeThrough": "Wedge passes through", "WedgeHoleWidth": "Wedge hole width",
+    "WedgeHoleLength": "Wedge hole length", "WedgeSlope": "Wedge slope (1 in n)",
+    "WedgeDraw": "Wedge draw", "LapDepth": "Lap depth (first member)",
+    "LapFlip": "Cut the first member from the top", "ScarfLength": "Scarf length",
+    "ButtDepth": "Butt depth", "ScarfOffset": "Scarf offset",
+    "ScarfPlane": "Splay seen on", "ScarfFlip": "First member takes the upper half",
+    "Through": "Through tenon",
+}
 
 
 class JointPanel(_Panel):
+    """Create or edit a joint of any type. The type list holds only the
+    types that fit how the two members meet (core.connect); the parameter
+    rows are rebuilt from the chosen type's USES."""
     TRANSACTION = "Mortise and tenon"
 
-    def __init__(self, joint=None, tenon=None, mortise=None):
+    def __init__(self, joint=None, tenon=None, mortise=None, joint_type=None):
         doc = joint.Document if joint else features.member_of(tenon).Document
         if joint is not None:
             self.TRANSACTION = "Edit joint"
+        elif joint_type:
+            self.TRANSACTION = "New joint"
         super().__init__(doc, editing=joint is not None)
         if joint is None:
-            joint = features.make_joint(tenon, mortise, doc=doc)
+            kw = {"JointType": joint_type} if joint_type else {}
+            label = joints.get(joint_type).NAME if joint_type else "MortiseTenon"
+            joint = features.make_joint(tenon, mortise, doc=doc, label=label, **kw)
         self.joint = joint
 
         self.form = QtGui.QWidget()
-        self.form.setWindowTitle("Mortise and tenon")
+        self.form.setWindowTitle("Joint")
         form = QtGui.QFormLayout(self.form)
+        self.kind = QtGui.QLabel()
         self.roles = QtGui.QLabel()
-        self.swap = QtGui.QPushButton("Swap tenon and mortise")
-        self.through = QtGui.QCheckBox("Through tenon")
-        self.through.setChecked(joint.Through)
+        self.swap = QtGui.QPushButton("Swap the two members")
+        self.type_box = QtGui.QComboBox()
+        form.addRow(self.kind)
+        form.addRow("Joint type", self.type_box)
         form.addRow(self.roles)
         form.addRow(self.swap)
-        form.addRow(self.through)
-        self.fields = {}
-        for prop, label, kind in JOINT_FIELDS:
-            v = getattr(joint, prop).Value
-            if kind == "dist":
-                s = _spin(v, -LEN_MAX, LEN_MAX)
-            else:
-                s = _spin(v, 0.0, LEN_MAX, auto=(kind == "auto"))
-            self.fields[prop] = s
-            form.addRow(label, s)
-            s.valueChanged.connect(self.changed)
-        note = QtGui.QLabel("<i>auto</i> sizes are placeholder ratios of the "
-                            "section until joint traditions arrive.")
+        self.param_host = QtGui.QWidget()
+        form.addRow(self.param_host)
+        note = QtGui.QLabel("<i>auto</i> sizes are placeholder proportions until "
+                            "joint traditions arrive.")
         note.setWordWrap(True)
         form.addRow(note)
         self.status = QtGui.QLabel()
         self.status.setWordWrap(True)
         form.addRow(self.status)
-        self.through.toggled.connect(self.changed)
+        self.fields, self.checks, self.combos = {}, {}, {}
+        self.through = None
+        self.fill_types()
+        self.build_params()
+        self.type_box.currentIndexChanged.connect(self.type_changed)
         self.swap.clicked.connect(self.do_swap)
         doc.recompute()
 
+    # -- type list
+    def connection(self):
+        try:
+            return features.connection_of(self.joint)
+        except ValueError:
+            return None
+
+    def fill_types(self):
+        conn = self.connection()
+        kind = conn.kind if conn else None
+        offered = [t for t, _how in joints.for_kind(kind)] if kind else []
+        cur = joints.get(self.joint.JointType)
+        if cur not in offered:
+            offered.append(cur)
+        self._types = offered
+        self.type_box.blockSignals(True)
+        self.type_box.clear()
+        for t in offered:
+            how = t.accepts(kind) if kind else None
+            text = t.LABEL
+            if how == "swap":
+                text += " (swap the members)"
+            elif how is None:
+                text += " (does not fit these members)"
+            self.type_box.addItem(text, t.NAME)
+        self.type_box.setCurrentIndex(offered.index(cur))
+        self.type_box.blockSignals(False)
+
+    def type_names(self):
+        return [self.type_box.itemData(i) for i in range(self.type_box.count())]
+
+    def set_type(self, name):
+        """Choose a joint type as the combo box does (tests and macros)."""
+        self.type_box.setCurrentIndex(self.type_names().index(name))
+
+    def type_changed(self, _index=None):
+        if self._loading:
+            return
+        self.joint.JointType = self.type_box.currentData()
+        self.build_params()
+        self.doc.recompute()
+        self.refresh()
+
+    # -- parameter rows
+    def build_params(self):
+        old = self.param_host.layout()
+        if old is not None:
+            QtGui.QWidget().setLayout(old)  # reparent the old rows away
+        lay = QtGui.QFormLayout(self.param_host)
+        lay.setContentsMargins(0, 0, 0, 0)
+        self.fields, self.checks, self.combos = {}, {}, {}
+        j = self.joint
+        for name in joints.get(j.JointType).USES:
+            prop = joints.PROP[name]
+            v = getattr(j, name)
+            v = getattr(v, "Value", v)
+            label = LABELS.get(name, name)
+            if prop.kind == "bool":
+                w = QtGui.QCheckBox(label)
+                w.setChecked(bool(v))
+                w.toggled.connect(self.changed)
+                self.checks[name] = w
+                lay.addRow(w)
+                continue
+            if prop.kind == "enum":
+                w = QtGui.QComboBox()
+                w.addItems(list(prop.enum))
+                w.setCurrentIndex(list(prop.enum).index(v))
+                w.currentIndexChanged.connect(self.changed)
+                self.combos[name] = w
+            elif prop.kind == "int":
+                w = QtGui.QSpinBox()
+                w.setRange(0, 50)
+                w.setValue(int(v))
+                w.setSpecialValueText("none")
+                w.setKeyboardTracking(False)
+                w.valueChanged.connect(self.changed)
+                self.fields[name] = w
+            elif prop.kind == "distance":
+                w = _spin(v, -LEN_MAX, LEN_MAX)
+                w.valueChanged.connect(self.changed)
+                self.fields[name] = w
+            else:
+                is_auto = "0 = auto" in prop.doc
+                suffix = "" if name == "WedgeSlope" else " mm"
+                w = _spin(v, 0.0, LEN_MAX, suffix=suffix, auto=is_auto,
+                          decimals=2 if name == "DrawboreOffset" else 1)
+                w.valueChanged.connect(self.changed)
+                self.fields[name] = w
+            w.setToolTip(prop.doc)
+            lay.addRow(label, w)
+        self.through = self.checks.get("Through")
+
     def apply(self):
         j = self.joint
-        j.Through = self.through.isChecked()
-        for prop, s in self.fields.items():
-            setattr(j, prop, s.value())
+        name = self.type_box.currentData()
+        if name and j.JointType != name:
+            j.JointType = name
+        for prop, w in self.checks.items():
+            setattr(j, prop, w.isChecked())
+        for prop, w in self.combos.items():
+            setattr(j, prop, w.currentText())
+        for prop, w in self.fields.items():
+            setattr(j, prop, w.value())
         self.doc.recompute()
 
     def do_swap(self):
         j = self.joint
         j.TenonMember, j.MortiseMember = j.MortiseMember, j.TenonMember
         self.doc.recompute()
+        self._loading = True
+        self.fill_types()
+        self._loading = False
         self.refresh()
 
     def timbers(self):
@@ -329,22 +440,29 @@ class JointPanel(_Panel):
 
     def refresh(self):
         j = self.joint
+        jt = joints.get(j.JointType)
         tt, mt = self.timbers()
-        self.roles.setText("Tenon: <b>%s</b> &rarr; mortise: <b>%s</b>"
-                           % (tt.Label if tt else "?", mt.Label if mt else "?"))
-        blind = not self.through.isChecked()
-        self.fields["TenonLength"].setEnabled(blind)
-        self.fields["MortiseClearance"].setEnabled(blind)
+        conn = self.connection()
+        self.kind.setText("Members meet: <b>%s</b>"
+                          % (core.KIND_LABELS[conn.kind] if conn else "?"))
+        self.roles.setText("%s: <b>%s</b> &rarr; %s: <b>%s</b>"
+                           % (jt.ROLES[0].capitalize(), tt.Label if tt else "?",
+                              jt.ROLES[1], mt.Label if mt else "?"))
+        if self.through is not None:
+            blind = not self.through.isChecked()
+            for name in ("TenonLength", "MortiseClearance"):
+                if name in self.fields:
+                    self.fields[name].setEnabled(blind)
         if "Invalid" in j.State:
             try:
-                features.layout_of(j)
+                features.result_of(j)
                 msg = "<b>Cannot make this joint</b> (see Report view)"
             except ValueError as e:
                 msg = "<b>Cannot make this joint:</b> %s" % e
+            if conn is not None and jt.accepts(conn.kind) == "swap":
+                msg += "<br>The members are the wrong way round: press Swap."
         else:
-            msg = ("Tenon %.1f x %.1f x %.1f mm, %s end, face %s, %.1f deg off square"
-                   % (j.ActualThickness.Value, j.ActualTenonWidth.Value,
-                      j.ActualTenonLength.Value, j.TenonEnd, j.Face, j.EntryAngle.Value))
+            msg = j.Summary
         warns = []
         for t in (tt, mt):
             if t is not None:
@@ -354,7 +472,7 @@ class JointPanel(_Panel):
         self.status.setText(msg)
 
 
-def show_joint_panel(joint=None, tenon=None, mortise=None):
-    p = JointPanel(joint=joint, tenon=tenon, mortise=mortise)
+def show_joint_panel(joint=None, tenon=None, mortise=None, joint_type=None):
+    p = JointPanel(joint=joint, tenon=tenon, mortise=mortise, joint_type=joint_type)
     p.show()
     return p

@@ -4,7 +4,7 @@ and commit or abort a document transaction)."""
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import features, taskpanels
+from . import core, features, joints, taskpanels
 
 
 def _selected_timbers():
@@ -55,6 +55,45 @@ class MortiseTenonCommand:
         taskpanels.show_joint_panel(tenon=tenon, mortise=mortise)
 
 
+def pick_joint(first, second):
+    """(first, second, type) for the new-joint command: the first type that
+    fits how the members meet, members ordered as that type wants them.
+    type is None when nothing fits; then first is the connection kind."""
+    a, b = features.frame_of(first.Member), features.frame_of(second.Member)
+    kind = core.connect(a, b).kind
+    offered = joints.for_kind(kind)
+    if not offered:
+        return kind, None, None
+    jt, how = offered[0]
+    if how == "swap":
+        first, second = second, first
+    return first, second, jt.NAME
+
+
+class JointCommand:
+    def GetResources(self):
+        return {"Pixmap": features.icon("joint"),
+                "MenuText": "Joint",
+                "ToolTip": "Joint between two selected timbers. Finds how they meet "
+                           "(end to side, crossing, corner, collinear) and offers only "
+                           "the joint types that fit: mortise and tenon, tusk tenon, "
+                           "half lap (cross, end or tee lap), splayed scarf"}
+
+    def IsActive(self):
+        return len(_selected_timbers()) == 2 and not Gui.Control.activeDialog()
+
+    def Activated(self):
+        t1, t2 = _selected_timbers()[:2]
+        first, second, jtype = pick_joint(t1, t2)
+        if jtype is None:
+            App.Console.PrintWarning(
+                "Mortise: no joint type fits %s and %s (%s)\n"
+                % (t1.Label, t2.Label, core.KIND_LABELS[first]))
+            return
+        Gui.Selection.clearSelection()
+        taskpanels.show_joint_panel(tenon=first, mortise=second, joint_type=jtype)
+
+
 class RepairLinksCommand:
     def GetResources(self):
         return {"MenuText": "Repair joint links",
@@ -74,8 +113,9 @@ class RepairLinksCommand:
 
 
 Gui.addCommand("Mortise_NewTimber", NewTimberCommand())
+Gui.addCommand("Mortise_Joint", JointCommand())
 Gui.addCommand("Mortise_MortiseTenon", MortiseTenonCommand())
 Gui.addCommand("Mortise_RepairLinks", RepairLinksCommand())
 
-TOOLBAR = ["Mortise_NewTimber", "Mortise_MortiseTenon"]
+TOOLBAR = ["Mortise_NewTimber", "Mortise_Joint", "Mortise_MortiseTenon"]
 MENU = TOOLBAR + ["Separator", "Mortise_RepairLinks"]

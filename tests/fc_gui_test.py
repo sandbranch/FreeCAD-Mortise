@@ -299,7 +299,184 @@ def run():
     chk(fc.recompute(log, doc, "after delete"), "clean")
     path = os.path.join(fc.OUT, "mortise_gui.FCStd")
     doc.saveAs(path)
+    run_joints(chk)
     guard.stop()
+
+
+def run_joints(chk):
+    """Step 2: the Joint command detects how two timbers meet and offers
+    only the joint types that fit; the panel switches type and rebuilds its
+    rows; one screenshot per joint type (assembled and exploded)."""
+    import FreeCAD as App
+    import FreeCADGui as Gui
+    import Part
+
+    from freecad.mortise import core, features, taskpanels
+
+    V = App.Vector
+    log("\n== Joint command: type offered per topology")
+    doc = App.newDocument("MortiseGuiJoints")
+    doc.UndoMode = 1
+    mk = features.make_timber
+    post = mk((0, 0, 0), (0, 0, 2400), 200, 200, label="Post", doc=doc)
+    beam = mk((1500, 0, 1800), (0, 0, 1800), 150, 200, label="Beam", doc=doc)
+    ppost = mk((0, 2500, 0), (0, 2500, 2400), 200, 200, label="PegPost", doc=doc)
+    pbeam = mk((1500, 2500, 1800), (0, 2500, 1800), 150, 200, label="PegBeam", doc=doc)
+    xa = mk((3000, -800, 0), (4600, -800, 0), 150, 200, label="CrossA", doc=doc)
+    xb = mk((3800, -1600, 0), (3800, 0, 0), 150, 200, label="CrossB", doc=doc)
+    la = mk((3000, 1500, 0), (4400, 1500, 0), 150, 200, label="CornerA", doc=doc)
+    lb = mk((3000, 2900, 0), (3000, 1500, 0), 150, 200, label="CornerB", doc=doc)
+    sa = mk((6000, 0, 0), (7300, 0, 0), 150, 200, label="ScarfL", doc=doc)
+    sb = mk((7300, 0, 0), (8600, 0, 0), 150, 200, label="ScarfR", doc=doc)
+    par = mk((6000, 600, 0), (8600, 600, 0), 150, 200, label="Parallel", doc=doc)
+    doc.recompute()
+
+    def select(*ts):
+        Gui.Selection.clearSelection()
+        for t in ts:
+            Gui.Selection.addSelection(t)
+        Gui.updateGui()
+
+    select(post, beam)   # side member first: the command orders them itself
+    chk(Gui.Command.get("Mortise_Joint").isActive(), "Joint command active")
+    Gui.runCommand("Mortise_Joint")
+    Gui.updateGui()
+    p = taskpanels.ACTIVE
+    j = p.joint
+    chk(p.type_names() == ["MortiseTenon", "TuskTenon", "HalfLap"],
+        "end to side offers %s" % p.type_names())
+    chk(j.TenonMember == beam.Member, "the beam (end) was made the tenon member")
+    chk("end to side" in p.kind.text(), "panel names the topology: %s" % p.kind.text())
+    p.set_type("TuskTenon")
+    Gui.updateGui()
+    chk(j.JointType == "TuskTenon" and "TuskProjection" in p.fields
+        and "TenonLength" not in p.fields, "type switch rebuilt the rows (%s)"
+        % sorted(p.fields))
+    chk(j.LooseParts == 1 and j.ViewObject.Visibility, "the wedge is shown")
+    p.fields["TuskProjection"].setValue(150)
+    p.combos["WedgeThrough"].setCurrentIndex(1)
+    Gui.updateGui()
+    chk(j.WedgeThrough == "Width", "wedge direction combo drives the joint")
+    log("   status:", p.status.text())
+    j.Label = "Tusk"
+    p.accept()
+    chk(doc.UndoNames[0] == "New joint", "one undo step 'New joint': %s" % doc.UndoNames[:2])
+    chk(fc.recompute(log, doc, "tusk"), "clean")
+
+    select(pbeam, ppost)
+    Gui.runCommand("Mortise_MortiseTenon")
+    p = taskpanels.ACTIVE
+    chk(p.joint.JointType == "MortiseTenon" and "Pegs" in p.fields, "pegs offered on the M&T")
+    p.fields["TenonWidth"].setValue(170)
+    p.fields["Pegs"].setValue(2)
+    p.fields["PegDiameter"].setValue(22)
+    Gui.updateGui()
+    chk(p.joint.LooseParts == 2, "two pegs built")
+    p.joint.Label = "Pegged"
+    p.accept()
+    pegged = p.joint
+
+    select(xa, xb)
+    Gui.runCommand("Mortise_Joint")
+    p = taskpanels.ACTIVE
+    chk(p.type_names() == ["HalfLap"], "crossing offers only %s" % p.type_names())
+    chk("cross lap" in p.status.text().lower(), "status: %s" % p.status.text())
+    p.joint.Label = "CrossLap"
+    p.accept()
+
+    select(la, lb)
+    Gui.runCommand("Mortise_Joint")
+    p = taskpanels.ACTIVE
+    chk(p.type_names() == ["HalfLap"], "corner offers only %s" % p.type_names())
+    p.checks["LapFlip"].setChecked(True)
+    Gui.updateGui()
+    chk(p.joint.LapFlip and p.joint.Variant == "end lap", "end lap, flipped")
+    p.joint.Label = "EndLap"
+    p.accept()
+
+    select(sa, sb)
+    Gui.runCommand("Mortise_Joint")
+    p = taskpanels.ACTIVE
+    chk(p.type_names() == ["Scarf"], "collinear offers only %s" % p.type_names())
+    p.fields["Pegs"].setValue(4)
+    p.joint.Label = "Scarf"
+    p.accept()
+    scarf = p.joint
+
+    n_before = len(doc.Objects)
+    select(sa, par)
+    Gui.runCommand("Mortise_Joint")
+    Gui.updateGui()
+    chk(taskpanels.ACTIVE is None and len(doc.Objects) == n_before,
+        "parallel timbers: no panel, no joint")
+
+    log("\n== edit the scarf, switch its splay plane, cancel restores")
+    Gui.ActiveDocument.setEdit(scarf.Name)
+    p = taskpanels.ACTIVE
+    v0 = sa.Shape.Volume
+    p.combos["ScarfPlane"].setCurrentIndex(1)
+    Gui.updateGui()
+    chk(scarf.ScarfPlane == "Width", "combo drove the scarf")
+    p.reject()
+    chk(scarf.ScarfPlane == "Height" and abs(sa.Shape.Volume - v0) < 1e-6, "cancel restored it")
+    chk(fc.recompute(log, doc, "all joints"), "clean")
+    timbers = [o for o in doc.Objects if features.is_type(o, features.Timber)]
+    for i in range(len(timbers)):
+        for k in range(i + 1, len(timbers)):
+            v = timbers[i].Shape.common(timbers[k].Shape).Volume
+            if v > 1e-3:
+                chk(False, "interference %s/%s %.3f" % (timbers[i].Label, timbers[k].Label, v))
+    chk(all(not t.Warnings for t in timbers), "no warnings")
+    doc.saveAs(os.path.join(fc.OUT, "mortise_gui_joints.FCStd"))
+
+    log("\n== screenshots per joint type (assembled, and exploded beside it)")
+    tusk = doc.getObject("Tusk") or [o for o in doc.Objects if o.Label == "Tusk"][0]
+    cross = [o for o in doc.Objects if o.Label == "CrossLap"][0]
+    endlap = [o for o in doc.Objects if o.Label == "EndLap"][0]
+    # (name, joint, a, b, explode vector, camera direction, crop half size)
+    shots = [("tusk_tenon", tusk, beam, post, V(1, 0, 0) * 260, V(1, 0.7, -0.45), 420),
+             ("drawbore_pegs", pegged, pbeam, ppost, V(1, 0, 0) * 260, V(-0.6, 1, -0.5), 380),
+             ("cross_lap", cross, xa, xb, V(0, 0, 1) * -200, V(-1, 0.8, -0.9), 420),
+             ("end_lap", endlap, la, lb, V(0, 0, 1) * -200, V(-1, 0.8, -0.9), 420),
+             ("scarf", scarf, sa, sb, V(0, 0, 1) * -170, V(0.35, 1, -0.35), 650)]
+    vdoc = App.newDocument("Shots")
+    for name, joint, a, b, explode, vdir, half in shots:
+        for o in list(vdoc.Objects):
+            vdoc.removeObject(o.Name)
+        c = joint.Shape.BoundBox.Center   # loose parts, else the tenon / lap zone
+        crop = Part.makeBox(2 * half, 2 * half, 2 * half, c - V(half, half, half))
+        up = V(0, 0, 1)
+        side = vdir.cross(up)
+        side = side.normalize() * (2.6 * half) if side.Length > 1e-9 else V(2.6 * half, 0, 0)
+        loose = joint.Shape if joint.LooseParts else None
+        parts = [("A", a.Shape, V()), ("B", b.Shape, V())]
+        if loose is not None:
+            parts.append(("Loose", loose, V()))
+        parts += [("Ax", a.Shape, side - explode), ("Bx", b.Shape, side)]
+        if loose is not None:
+            parts.append(("Lx", loose, side + explode * 0.6))
+        for nm, shp, off in parts:
+            s = shp if nm.startswith("L") else shp.common(crop)
+            s = s.copy()
+            s.translate(off)
+            o = vdoc.addObject("Part::Feature", nm)
+            o.Shape = s
+            vo = o.ViewObject
+            vo.DisplayMode = "Flat Lines"
+            vo.ShapeColor = (0.45, 0.28, 0.14) if nm.startswith("L") else (
+                (0.82, 0.66, 0.44) if nm.startswith("A") else (0.93, 0.83, 0.64))
+        vdoc.recompute()
+        view = Gui.getDocument(vdoc.Name).ActiveView
+        view.setCameraType("Orthographic")
+        view.setViewDirection((vdir.x, vdir.y, vdir.z))
+        for _ in range(3):
+            Gui.updateGui()
+            view.fitAll()
+        out = os.path.join(fc.OUT, "joint_%s.png" % name)
+        view.saveImage(out, 1400, 900, "White")
+        log("saved", out)
+        chk(os.path.getsize(out) > 10000, "screenshot %s written" % name)
+    del Part, core
 
 
 def finish():

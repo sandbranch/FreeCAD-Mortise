@@ -9,7 +9,7 @@ ICON = os.path.join(os.path.dirname(__file__), "resources", "icons", "mortise.sv
 
 class MortiseWorkbench(Gui.Workbench):
     MenuText = "Mortise"
-    ToolTip = "Timber framing: members and mortise-and-tenon joints"
+    ToolTip = "Timber framing: members and parametric joints"
     Icon = ICON
 
     def Initialize(self):
