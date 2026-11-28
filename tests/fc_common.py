@@ -23,6 +23,13 @@ def use_package():
         sys.path.insert(0, ROOT)
 
 
+def pin_legacy():
+    """Step 1 and 2 suites check step 2 behaviour: new joints get the
+    "Placeholder (step 2)" tradition instead of the step 3 default."""
+    from freecad.mortise import features, traditions
+    features.FALLBACK_TRADITION = traditions.LEGACY
+
+
 class Log:
     def __init__(self, name):
         self.f = open(os.path.join(OUT, name), "w")

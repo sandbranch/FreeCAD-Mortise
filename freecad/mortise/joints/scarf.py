@@ -18,10 +18,9 @@ at the near end of the splice. Both halves have volume w L h / 2.
 Pins go through the depth (along k), so they cross the splay.
 """
 
-from .. import core
+from .. import core, traditions
 from .base import JointResult, JointType, auto
 
-P = core.PLACEHOLDER_PROPORTIONS
 TOOL = 1.0
 
 
@@ -43,7 +42,7 @@ class Scarf(JointType):
     LABEL = "Splayed scarf"
     KINDS = (core.COLLINEAR,)
     ROLES = ("first", "second")
-    USES = ("ScarfLength", "ButtDepth", "ScarfOffset", "ScarfPlane", "ScarfFlip",
+    USES = ("Tradition", "ScarfLength", "ButtDepth", "ScarfOffset", "ScarfPlane", "ScarfFlip",
             "Pegs", "PegDiameter")
 
     def layout(self, a, b, p, conn):
@@ -51,6 +50,7 @@ class Scarf(JointType):
             raise ValueError("a scarf joins two collinear members end to end "
                              "(these are %s)" % core.KIND_LABELS[conn.kind])
         _match(a, b)
+        trad = traditions.of(p)
         d = a.x if conn.a_end else -a.x
         face_a = a.start + a.x * (a.length if conn.a_end else 0.0)
         face_b = b.end if conn.b_end else b.start
@@ -59,8 +59,8 @@ class Scarf(JointType):
             k, h, w, wv = a.y, a.width, a.height, a.z
         else:
             k, h, w, wv = a.z, a.height, a.width, a.y
-        L = auto(p["ScarfLength"], h * P["scarf_length_of_depth"])
-        butt = auto(p["ButtDepth"], min(P["scarf_butt"], h * P["scarf_butt_max_of_depth"]))
+        L = auto(p["ScarfLength"], trad.get("scarf_length", depth=h))
+        butt = auto(p["ButtDepth"], trad.get("scarf_butt", depth=h))
         if butt * 2 >= h - core.TOL:
             raise ValueError("butts of %.1f mm leave no splay in a %.1f mm deep "
                              "member" % (butt, h))
@@ -90,7 +90,7 @@ class Scarf(JointType):
                             intrusions=[pa], add_noun="scarf", cut_noun="scarf")
         pegs = []
         n_pegs = int(p["Pegs"])
-        dia = auto(p["PegDiameter"], min(P["scarf_peg_diameter"], w / 4))
+        dia = auto(p["PegDiameter"], trad.get("scarf_peg_diameter", width=w))
         r = dia / 2
         for i in range(n_pegs):
             x = L * ((i + 1.0) / (n_pegs + 1.0) - 0.5)

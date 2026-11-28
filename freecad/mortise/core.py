@@ -518,8 +518,9 @@ PLACEHOLDER_PROPORTIONS = {
 
 @dataclass
 class JointParams:
-    """Square-cut mortise and tenon. Lengths in mm; 0 means 'auto' (see
-    PLACEHOLDER_PROPORTIONS)."""
+    """Square-cut mortise and tenon. Lengths in mm; 0 means 'auto': the
+    joint's tradition (traditions.py) supplies the value; without one, the
+    step 2 placeholder (PLACEHOLDER_PROPORTIONS)."""
     through: bool = True
     thickness: float = 0.0        # tenon size along the tenon member's y
     tenon_width: float = 0.0      # tenon size along the tenon member's z
@@ -527,7 +528,9 @@ class JointParams:
     thickness_offset: float = 0.0  # tenon centre shift along member y
     width_offset: float = 0.0     # tenon centre shift along member z
     shoulder_depth: float = 0.0   # housing: whole section let in (normal depth)
-    mortise_clearance: float = 0.0  # blind mortise deeper than the tenon
+    mortise_clearance: float = 0.0  # blind mortise deeper than the tenon (0 = auto)
+    tenon_face: str = "Centred"   # or "+y face" / "-y face": set the tenon
+                                  # the tradition's face distance from that face
 
 
 @dataclass
@@ -555,6 +558,8 @@ class JointLayout:
     expected_void: float = 0.0  # mortise + housing volume inside the member
     clearance_volume: float = 0.0  # part of the void the tenon leaves empty
     warnings: list = field(default_factory=list)
+    clearance: float = 0.0      # blind mortise clearance used
+    thickness_offset: float = 0.0  # tenon centre shift along the member y used
 
     def tenon_cut(self):
         return MemberCut(end=self.tenon_at_end, end_plane=self.shoulder_plane,
@@ -582,10 +587,14 @@ MIN_COS = 0.2
 HOUSING_BREAKOUT = "housing breaks out of a side of the mortise member"  # about 78 deg off square: steeper is refused
 
 
-def joint_layout(t, m, jp):
+def joint_layout(t, m, jp, trad=None):
     """t, m: MemberFrame of the tenon and the mortise member. jp:
-    JointParams. Raises ValueError with a readable message when the joint
-    cannot be made."""
+    JointParams. trad: the traditions.Tradition that supplies auto values
+    (default: the step 2 placeholder). Raises ValueError with a readable
+    message when the joint cannot be made."""
+    if trad is None:
+        from . import traditions
+        trad = traditions.PLACEHOLDER
     t1, t2 = _closest_params(t.start, t.x, m.start, m.x)
     tenon_at_end = t1 > t.length / 2
     tdir = t.x if tenon_at_end else -t.x
@@ -614,21 +623,30 @@ def joint_layout(t, m, jp):
     s_pt = t.start + tdir * s_par
     available = (depth_total - sd) / cos_entry
 
-    P = PLACEHOLDER_PROPORTIONS
-    thickness = jp.thickness or t.width * P["thickness_of_width"]
-    twidth = jp.tenon_width or t.height * P["tenon_width_of_height"]
+    thickness = jp.thickness or trad.get("tenon_thickness", width=t.width)
+    twidth = jp.tenon_width or trad.get("tenon_width", height=t.height)
     oy, oz = float(jp.thickness_offset), float(jp.width_offset)
+    if not oy and jp.tenon_face in ("+y face", "-y face"):
+        fd = trad.get("tenon_face_distance", width=t.width, thickness=thickness)
+        oy = t.width / 2 - fd - thickness / 2
+        if jp.tenon_face == "-y face":
+            oy = -oy
     if abs(oy) + thickness / 2 > t.width / 2 + TOL:
         raise ValueError("tenon thickness %.1f with offset %.1f leaves the "
                          "%.1f wide member" % (thickness, oy, t.width))
     if abs(oz) + twidth / 2 > t.height / 2 + TOL:
         raise ValueError("tenon width %.1f with offset %.1f leaves the "
                          "%.1f high member" % (twidth, oz, t.height))
+    clearance = 0.0
     if jp.through:
         length = available
     else:
-        length = jp.tenon_length or available * P["blind_length_of_available"]
-        if length * cos_entry + jp.mortise_clearance >= depth_total - sd - TOL:
+        clearance = float(jp.mortise_clearance or trad.get("mortise_clearance"))
+        length = jp.tenon_length or trad.get("blind_length", available=available,
+                                             clearance=clearance)
+        if length <= TOL:
+            raise ValueError("no room for a blind tenon (%.1f available)" % available)
+        if length * cos_entry + clearance >= depth_total - sd - TOL:
             raise ValueError("blind tenon (%.1f) plus clearance reaches the far face "
                              "(%.1f available)" % (length, available))
     ln = length * cos_entry  # normal depth of the tenon
@@ -638,7 +656,7 @@ def joint_layout(t, m, jp):
     t_corners = rect_corners(oy, oz, thickness, twidth)
     tenon = clipped_prism(s_pt, tdir, t.y, t.z, t_corners,
                           plane_at(sd), plane_at(sd + ln))
-    far_cut = depth_total + 1.0 if jp.through else sd + ln + jp.mortise_clearance
+    far_cut = depth_total + 1.0 if jp.through else sd + ln + clearance
     far_region = depth_total if jp.through else far_cut
     # mortise starts 1 mm outside the face so the cut never leaves a skin
     mortise = clipped_prism(s_pt, tdir, t.y, t.z, t_corners,
@@ -668,16 +686,16 @@ def joint_layout(t, m, jp):
 
     tenon_vol = thickness * twidth * length
     void = tenon_vol + t.width * t.height * sd / cos_entry
-    clearance = 0.0
+    clear_vol = 0.0
     if not jp.through:
-        clearance = thickness * twidth * jp.mortise_clearance / cos_entry
-        void += clearance
+        clear_vol = thickness * twidth * clearance / cos_entry
+        void += clear_vol
     axis_pt = s_pt + t.y * oy + t.z * oz
     return JointLayout(tenon_at_end, n, fname, tdir, cos_entry, sh_plane, s_pt,
                        axis_pt, available, thickness, twidth, length,
                        bool(jp.through), tenon, mortise, mortise_region,
-                       housing, housing_region, tenon_vol, void, clearance,
-                       warnings)
+                       housing, housing_region, tenon_vol, void, clear_vol,
+                       warnings, clearance, oy)
 
 
 # ----------------------------------------------------------- member body

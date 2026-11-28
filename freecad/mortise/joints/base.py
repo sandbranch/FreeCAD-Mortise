@@ -21,7 +21,7 @@ pair's kind is in ``KINDS``, or its mirror is (then the roles are swapped).
 
 from dataclasses import dataclass, field
 
-from .. import core
+from .. import core, traditions
 
 
 @dataclass(frozen=True)
@@ -43,14 +43,14 @@ class Prop:
 PROPS = (
     Prop("Through", "bool", "Joint", "Through tenon (else blind)", True),
     Prop("Thickness", "length", "Joint",
-         "Tenon thickness across the tenon member's width; 0 = auto "
-         "(placeholder: width / 3)"),
+         "Tenon thickness across the tenon member's width; 0 = auto (from the "
+         "tradition)"),
     Prop("TenonWidth", "length", "Joint",
-         "Tenon width across the tenon member's height; 0 = auto "
-         "(placeholder: height * 2/3)"),
+         "Tenon width across the tenon member's height; 0 = auto (from the "
+         "tradition)"),
     Prop("TenonLength", "length", "Joint",
-         "Blind tenon length along the tenon axis; 0 = auto (placeholder: 2/3 "
-         "of the depth behind the shoulder). Ignored for a through tenon"),
+         "Blind tenon length along the tenon axis; 0 = auto (from the "
+         "tradition). Ignored for a through tenon"),
     Prop("ThicknessOffset", "distance", "Joint",
          "Shift of the tenon centre along the tenon member's width"),
     Prop("WidthOffset", "distance", "Joint",
@@ -59,37 +59,49 @@ PROPS = (
          "Housing: the whole tenon member section is let into the mortise "
          "member this deep (normal to its face); 0 = plain shoulder"),
     Prop("MortiseClearance", "length", "Joint",
-         "Blind mortise cut this much deeper than the tenon"),
+         "Blind mortise cut this much deeper than the tenon; 0 = auto (from the "
+         "tradition: none for the step 2 placeholder)"),
+    # step 3: the tradition supplying every auto value and convention
+    Prop("Tradition", "enum", "Joint",
+         "Joint layout tradition that supplies the auto proportions and detail "
+         "conventions; explicit parameters still win",
+         traditions.DEFAULT, traditions.NAMES),
+    Prop("TenonFace", "enum", "Joint",
+         "Centre the tenon, or set it the tradition's face distance from the "
+         "tenon member's +y or -y face (ignored when ThicknessOffset is set)",
+         "Centred", ("Centred", "+y face", "-y face")),
     # pegs (mortise and tenon: drawbored across the cheeks; scarf: through
     # the splay)
     Prop("Pegs", "int", "Pegs", "Number of pegs; 0 = none", 0),
     Prop("PegDiameter", "length", "Pegs",
-         "Peg diameter; 0 = auto (placeholder, see core.PLACEHOLDER_PROPORTIONS)"),
+         "Peg diameter; 0 = auto (from the tradition)"),
     Prop("PegDistance", "length", "Pegs",
          "Mortise and tenon: peg centre distance from the mortise member's face, "
-         "along the tenon; 0 = auto (placeholder)"),
+         "along the tenon (brace: normal to the face); 0 = auto (from the "
+         "tradition)"),
     Prop("DrawboreOffset", "length", "Pegs",
          "Mortise and tenon: the hole in the tenon is bored this much closer to "
          "the shoulder than the holes in the mortise member, so the peg draws "
-         "the shoulder tight; 0 = plain pinned joint",
-         core.PLACEHOLDER_PROPORTIONS["drawbore_offset"]),
+         "the shoulder tight; 0 = auto (from the tradition)"),
+    Prop("PlainPinned", "bool", "Pegs",
+         "No drawbore: the holes line up (a plain pinned joint)", False),
     # tusk tenon
     Prop("TuskProjection", "length", "Tusk tenon",
          "How far the tenon stands out past the far face, along the tenon; "
-         "0 = auto (placeholder)"),
+         "0 = auto (from the tradition)"),
     Prop("WedgeThrough", "enum", "Tusk tenon",
          "The wedge passes through the tenon's thickness or its width",
          "Thickness", ("Thickness", "Width")),
     Prop("WedgeHoleWidth", "length", "Tusk tenon",
-         "Wedge hole size across the tenon; 0 = auto (placeholder)"),
+         "Wedge hole size across the tenon; 0 = auto (from the tradition)"),
     Prop("WedgeHoleLength", "length", "Tusk tenon",
          "Wedge hole length along the tenon at its narrow (exit) end; 0 = auto "
-         "(placeholder)"),
+         "(from the tradition)"),
     Prop("WedgeSlope", "length", "Tusk tenon",
-         "Wedge taper as 1 in n (n given here, unitless); 0 = auto (placeholder)"),
+         "Wedge taper as 1 in n (n given here, unitless); 0 = auto (from the tradition)"),
     Prop("WedgeDraw", "length", "Tusk tenon",
          "The wedge hole's inner side sits this far inside the far face, so "
-         "the wedge bears on the face and draws the joint; 0 = auto (placeholder)"),
+         "the wedge bears on the face and draws the joint; 0 = auto (from the tradition)"),
     # half lap
     Prop("LapDepth", "length", "Half lap",
          "Depth cut from the first member; 0 = auto (half the depth the two "
@@ -98,9 +110,9 @@ PROPS = (
          "Cut the first member from its top (+ side) instead of its bottom", False),
     # scarf
     Prop("ScarfLength", "length", "Scarf",
-         "Length of the splice along the axis; 0 = auto (placeholder)"),
+         "Length of the splice along the axis; 0 = auto (from the tradition)"),
     Prop("ButtDepth", "length", "Scarf",
-         "Depth of the square butt at each end of the splay; 0 = auto (placeholder)"),
+         "Depth of the square butt at each end of the splay; 0 = auto (from the tradition)"),
     Prop("ScarfOffset", "distance", "Scarf",
          "Shift of the splice centre along the axis, from midway between the "
          "two member ends"),
@@ -109,6 +121,23 @@ PROPS = (
          "Height", ("Height", "Width")),
     Prop("ScarfFlip", "bool", "Scarf",
          "Give the first member the upper (+ side) half of the splay", False),
+    # halved scarf (step 3)
+    Prop("ScarfEnds", "enum", "Scarf",
+         "Halved scarf ends: Bladed (a thin blade on each tip is housed in a "
+         "slot in the other member's abutment), Bridled (each tip is slotted "
+         "over a tongue on the abutment), Plain, or Auto (the tradition's "
+         "pairing: face-halved and bladed, edge-halved and bridled)",
+         "Auto", ("Auto", "Bladed", "Bridled", "Plain")),
+    Prop("BladeLength", "length", "Scarf",
+         "Halved scarf: length of each blade or tongue along the axis; 0 = auto "
+         "(from the tradition)"),
+    Prop("BladeThickness", "length", "Scarf",
+         "Halved scarf: thickness of each blade or tongue; 0 = auto (from the "
+         "tradition)"),
+    # brace (step 3)
+    Prop("TenonDepth", "length", "Brace",
+         "Brace tenon depth into the mortise member, normal to its face; 0 = auto "
+         "(from the tradition)"),
 )
 PROP = {p.name: p for p in PROPS}
 

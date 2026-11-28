@@ -10,10 +10,16 @@ import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from freecad.mortise import core, joints  # noqa: E402
+from freecad.mortise import core, joints, traditions  # noqa: E402
 from freecad.mortise.core import Vec, member_frame  # noqa: E402
 
 P = core.PLACEHOLDER_PROPORTIONS
+
+
+def layout(name, a, b, **kw):
+    """The step 2 tests check the step 2 placeholder values."""
+    kw.setdefault("Tradition", traditions.LEGACY)
+    return joints.layout(name, a, b, **kw)
 
 
 def approx(a, b, tol=1e-6):
@@ -81,7 +87,7 @@ def test_frame_is_affine():
 # --------------------------------------------------------- M&T with pegs
 def test_mortise_tenon_type_matches_step1():
     t, p = beam((2000, 0, 2500), (0, 0, 2500)), post()
-    r = joints.layout("MortiseTenon", t, p)
+    r = layout("MortiseTenon", t, p)
     lay = core.joint_layout(t, p, core.JointParams())
     assert r.detail == lay and r.loose == []
     assert r.cuts[0].adds == [lay.tenon] and r.cuts[1].subs == [lay.mortise]
@@ -89,7 +95,7 @@ def test_mortise_tenon_type_matches_step1():
 
 def test_drawbore_pegs():
     t, p = beam((2000, 0, 2500), (0, 0, 2500)), post()
-    r = joints.layout("MortiseTenon", t, p, Pegs=1, Thickness=50, PegDiameter=25)
+    r = layout("MortiseTenon", t, p, Pegs=1, Thickness=50, PegDiameter=25)
     info = r.expected["pegs"]
     assert approx(info["distance"], 25 * P["peg_distance_of_diameter"])
     assert approx(info["offset"], 25.4 / 8)
@@ -105,16 +111,16 @@ def test_drawbore_pegs():
 def test_peg_errors_and_warnings():
     t, p = beam((2000, 0, 2500), (0, 0, 2500)), post()
     with pytest.raises(ValueError, match="shoulder"):
-        joints.layout("MortiseTenon", t, p, Pegs=1, PegDiameter=25, PegDistance=14)
+        layout("MortiseTenon", t, p, Pegs=1, PegDiameter=25, PegDistance=14)
     with pytest.raises(ValueError, match="do not fit"):
-        joints.layout("MortiseTenon", t, p, Pegs=6, PegDiameter=25)
+        layout("MortiseTenon", t, p, Pegs=6, PegDiameter=25)
     with pytest.raises(ValueError, match="end of the"):
-        joints.layout("MortiseTenon", t, p, Pegs=1, Through=False, TenonLength=60,
+        layout("MortiseTenon", t, p, Pegs=1, Through=False, TenonLength=60,
                       PegDiameter=25, PegDistance=55)
-    r = joints.layout("MortiseTenon", t, p, Pegs=1, Through=False, TenonLength=80,
+    r = layout("MortiseTenon", t, p, Pegs=1, Through=False, TenonLength=80,
                       PegDiameter=25, PegDistance=50)
     assert any("relish" in w for w in r.warnings)
-    r = joints.layout("MortiseTenon", t, p, Pegs=2, PegDiameter=25)
+    r = layout("MortiseTenon", t, p, Pegs=2, PegDiameter=25)
     assert any("apart" in w for w in r.warnings)
 
 
@@ -124,8 +130,8 @@ def test_pegs_on_oblique_entry():
     # square to the cheeks, a shallow peg would leave the post through the
     # face the beam covers
     with pytest.raises(ValueError, match="entry face"):
-        joints.layout("MortiseTenon", t, post(), Pegs=1)
-    r = joints.layout("MortiseTenon", t, post(), Pegs=1, PegDistance=120)
+        layout("MortiseTenon", t, post(), Pegs=1)
+    r = layout("MortiseTenon", t, post(), Pegs=1, PegDistance=120)
     assert len(r.loose) == 1
     # the tool clears the oblique side face by r tan(angle) + 1 mm, the peg
     # stops r tan(angle) short of it
@@ -138,7 +144,7 @@ def test_pegs_on_oblique_entry():
 # --------------------------------------------------------------- tusk
 def test_tusk_tenon_geometry():
     t, p = beam((2000, 0, 2500), (0, 0, 2500)), post()
-    r = joints.layout("TuskTenon", t, p)
+    r = layout("TuskTenon", t, p)
     T, W = 50.0, 200 * 2 / 3
     proj = T * P["tusk_projection_of_thickness"]
     tenon = r.cuts[0].adds[0]
@@ -160,12 +166,12 @@ def test_tusk_tenon_geometry():
 def test_tusk_errors():
     t, p = beam((2000, 0, 2500), (0, 0, 2500)), post()
     with pytest.raises(ValueError, match="breaks out of the end"):
-        joints.layout("TuskTenon", t, p, TuskProjection=40)
+        layout("TuskTenon", t, p, TuskProjection=40)
     with pytest.raises(ValueError, match="no wood beside"):
-        joints.layout("TuskTenon", t, p, WedgeHoleWidth=140)
-    r = joints.layout("TuskTenon", t, p, TuskProjection=68)
+        layout("TuskTenon", t, p, WedgeHoleWidth=140)
+    r = layout("TuskTenon", t, p, TuskProjection=68)
     assert any("beyond the wedge hole" in w for w in r.warnings)
-    r = joints.layout("TuskTenon", t, p, WedgeThrough="Width")
+    r = layout("TuskTenon", t, p, WedgeThrough="Width")
     assert r.loose and not core.convex_overlap(r.loose[0], core.member_body(p))
 
 
@@ -177,7 +183,7 @@ def _total_removed(r):
 def test_cross_lap_halves():
     a = beam((-1000, 0, 0), (1000, 0, 0), 150, 200)
     b = beam((0, -1000, 0), (0, 1000, 0), 150, 200)
-    r = joints.layout("HalfLap", a, b)
+    r = layout("HalfLap", a, b)
     assert r.results["Variant"] == "cross lap"
     assert approx(r.expected["removed_a"], 150 * 150 * 100)
     assert approx(_total_removed(r), 150 * 150 * 200)
@@ -186,7 +192,7 @@ def test_cross_lap_halves():
     assert min(v.z for v in rb.vertices) == pytest.approx(0)
     assert not core.convex_overlap(ra, rb)
     assert r.cuts[0].end is None and r.cuts[1].end is None
-    r = joints.layout("HalfLap", a, b, LapFlip=True, LapDepth=60)
+    r = layout("HalfLap", a, b, LapFlip=True, LapDepth=60)
     ra = r.cuts[0].regions[0]
     assert min(v.z for v in ra.vertices) == pytest.approx(40)
 
@@ -195,7 +201,7 @@ def test_cross_lap_oblique_and_unequal_depths():
     a = beam((-1000, 0, 0), (1000, 0, 0), 150, 200)
     d = Vec(math.cos(math.radians(60)), math.sin(math.radians(60)), 0)
     b = beam(d * -1000 + Vec(0, 0, 25), d * 1000 + Vec(0, 0, 25), 120, 150)  # flush top
-    r = joints.layout("HalfLap", a, b)
+    r = layout("HalfLap", a, b)
     area = 150 * 120 / math.sin(math.radians(60))
     assert approx(r.expected["zone_area"], area)
     assert approx(r.expected["shared"], 150)
@@ -205,17 +211,17 @@ def test_cross_lap_oblique_and_unequal_depths():
 def test_lap_needs_aligned_faces_and_overlap():
     a = beam((-1000, 0, 0), (1000, 0, 0))
     with pytest.raises(ValueError, match="rolled"):
-        joints.layout("HalfLap", a, beam((0, -1000, 0), (0, 1000, 0), roll=20))
+        layout("HalfLap", a, beam((0, -1000, 0), (0, 1000, 0), roll=20))
     with pytest.raises(ValueError, match="do not overlap"):
-        joints.layout("HalfLap", a, beam((0, -1000, 300), (0, 1000, 300)))
+        layout("HalfLap", a, beam((0, -1000, 300), (0, 1000, 300)))
     with pytest.raises(ValueError, match="half lap needs"):
-        joints.layout("HalfLap", a, beam((1000, 0, 0), (2000, 0, 0)))
+        layout("HalfLap", a, beam((1000, 0, 0), (2000, 0, 0)))
 
 
 def test_end_lap_trims_both():
     a = beam((0, 0, 0), (1000, 0, 0), 150, 200)
     b = beam((0, 1000, 0), (0, 0, 0), 150, 200)
-    r = joints.layout("HalfLap", a, b)
+    r = layout("HalfLap", a, b)
     assert r.results["Variant"] == "end lap"
     ca, cb = r.cuts
     assert ca.end is False and approx(ca.end_plane.point.x, -75)
@@ -227,7 +233,7 @@ def test_end_lap_trims_both():
 def test_tee_lap():
     a = beam((0, 1000, 0), (0, 0, 0), 150, 200)       # end
     b = beam((-1000, 0, 0), (1000, 0, 0), 150, 200)   # side
-    r = joints.layout("HalfLap", a, b)
+    r = layout("HalfLap", a, b)
     assert r.results["Variant"] == "tee lap"
     assert r.cuts[0].end is True and r.cuts[1].end is None
 
@@ -236,7 +242,7 @@ def test_tee_lap():
 def test_scarf_halves():
     a = beam((0, 0, 0), (1000, 0, 0), 150, 200)
     b = beam((1100, 0, 0), (3000, 0, 0), 150, 200)   # 100 mm gap
-    r = joints.layout("Scarf", a, b)
+    r = layout("Scarf", a, b)
     L = 200 * P["scarf_length_of_depth"]
     pa, pb = r.cuts[0].adds[0], r.cuts[1].adds[0]
     assert approx(pa.volume(), 150 * L * 200 / 2) and approx(pb.volume(), pa.volume())
@@ -250,13 +256,13 @@ def test_scarf_halves():
 def test_scarf_options_and_errors():
     a = beam((0, 0, 0), (1000, 0, 0), 150, 200)
     b = beam((3000, 0, 0), (1000, 0, 0), 150, 200)   # reversed direction
-    r = joints.layout("Scarf", a, b, ScarfPlane="Width", Pegs=3, ScarfOffset=50)
+    r = layout("Scarf", a, b, ScarfPlane="Width", Pegs=3, ScarfOffset=50)
     assert approx(r.cuts[0].end_plane.point.x, 1050 - 150 * 4 / 2)
     assert len(r.loose) == 3 and approx(r.loose[0].length, 150)
     assert r.cuts[1].end is True
     with pytest.raises(ValueError, match="same section"):
-        joints.layout("Scarf", a, beam((1000, 0, 0), (3000, 0, 0), 150, 220))
+        layout("Scarf", a, beam((1000, 0, 0), (3000, 0, 0), 150, 220))
     with pytest.raises(ValueError, match="swallows"):
-        joints.layout("Scarf", a, b, ScarfLength=2100)
+        layout("Scarf", a, b, ScarfLength=2100)
     with pytest.raises(ValueError, match="collinear"):
-        joints.layout("Scarf", a, beam((500, -1000, 0), (500, 1000, 0)))
+        layout("Scarf", a, beam((500, -1000, 0), (500, 1000, 0)))

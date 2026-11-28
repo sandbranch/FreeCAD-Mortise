@@ -22,7 +22,7 @@ import os
 
 import FreeCAD as App
 
-from . import core, joints, shapes
+from . import core, joints, shapes, traditions
 
 ICONS = os.path.join(os.path.dirname(__file__), "resources", "icons")
 WOOD = (0.82, 0.66, 0.44)
@@ -58,12 +58,12 @@ class _Proxy:
         obj.Proxy = self
         self.setup(obj)
 
-    def setup(self, obj):
+    def setup(self, obj, restored=False):
         pass
 
     def onDocumentRestored(self, obj):
         obj.Proxy = self
-        self.setup(obj)
+        self.setup(obj, restored=True)
 
     def dumps(self):
         return None
@@ -76,7 +76,7 @@ class _Proxy:
 class Member(_Proxy):
     TYPE = "Mortise::Member"
 
-    def setup(self, obj):
+    def setup(self, obj, restored=False):
         _add(obj, "App::PropertyVector", "Start", "Member", "Axis start (global)")
         _add(obj, "App::PropertyVector", "End", "Member", "Axis end (global)",
              App.Vector(0, 0, 3000))
@@ -101,16 +101,54 @@ def frame_of(member):
                              member.Height.Value, member.Roll.Value)
 
 
+# -------------------------------------------------------------- traditions
+# Tradition of new joints when the document names none. Step 1 and 2 test
+# suites pin this to traditions.LEGACY to keep checking step 2 behaviour.
+FALLBACK_TRADITION = traditions.DEFAULT
+META_KEY = "MortiseTradition"
+
+
+def default_tradition(doc):
+    """Tradition a new joint in this document starts with: the document's
+    own setting (Meta, saved in the file), else FALLBACK_TRADITION."""
+    try:
+        name = doc.Meta.get(META_KEY)
+    except Exception:
+        name = None
+    return name if name in traditions.NAMES else FALLBACK_TRADITION
+
+
+def set_default_tradition(doc, name, joints_too=False):
+    """Set the document's tradition for new joints. joints_too: also switch
+    every existing joint (one explicit action, never implicit). Returns the
+    joints changed."""
+    traditions.get(name)
+    meta = dict(doc.Meta)
+    meta[META_KEY] = name
+    doc.Meta = meta
+    changed = []
+    if joints_too:
+        for o in doc.Objects:
+            if is_type(o, Joint) and o.Tradition != name:
+                o.Tradition = name
+                changed.append(o)
+    return changed
+
+
 # ------------------------------------------------------------------- Joint
 FC_KIND = {"bool": "App::PropertyBool", "length": "App::PropertyLength",
            "distance": "App::PropertyDistance", "int": "App::PropertyInteger",
            "enum": "App::PropertyEnumeration"}
 
 # step 1 table, kept for scripts: (property, JointParams field, kind, doc)
-JOINT_PARAMS = tuple((p.name, f, FC_KIND[p.kind], p.doc) for p, f in zip(
-    joints.PROPS[:8], ("through", "thickness", "tenon_width", "tenon_length",
-                       "thickness_offset", "width_offset", "shoulder_depth",
-                       "mortise_clearance")))
+JOINT_PARAMS = tuple((n, f, FC_KIND[joints.PROP[n].kind], joints.PROP[n].doc)
+                     for n, f in (("Through", "through"), ("Thickness", "thickness"),
+                                  ("TenonWidth", "tenon_width"),
+                                  ("TenonLength", "tenon_length"),
+                                  ("ThicknessOffset", "thickness_offset"),
+                                  ("WidthOffset", "width_offset"),
+                                  ("ShoulderDepth", "shoulder_depth"),
+                                  ("MortiseClearance", "mortise_clearance")))
 
 RESULTS = (
     ("ActualThickness", "App::PropertyLength", "Tenon thickness used"),
@@ -124,6 +162,8 @@ RESULTS = (
     ("Variant", "App::PropertyString", "Variant of the joint type (e.g. cross lap)"),
     ("Summary", "App::PropertyString", "What was built, in words"),
     ("LooseParts", "App::PropertyInteger", "Number of pegs and wedges"),
+    ("Drying", "App::PropertyString",
+     "Green oak drying notes from the tradition (shrinkage across the grain)"),
 )
 TENON_RESULTS = ("ActualThickness", "ActualTenonWidth", "ActualTenonLength",
                  "EntryAngle", "TenonEnd", "Face")
@@ -135,7 +175,8 @@ class Joint(_Proxy):
     member, first scarf half), MortiseMember the second."""
     TYPE = "Mortise::Joint"
 
-    def setup(self, obj):
+    def setup(self, obj, restored=False):
+        new_tradition = "Tradition" not in obj.PropertiesList
         _add(obj, "App::PropertyLink", "TenonMember", "Joint",
              "First member: carries the tenon (mortise and tenon, tusk tenon), "
              "or the first lap / scarf member")
@@ -153,6 +194,11 @@ class Joint(_Proxy):
             obj.JointType = cur if cur in joints.names() else joints.DEFAULT
         for p in joints.PROPS:
             if p.name in obj.PropertiesList:
+                if p.kind == "enum" and \
+                        list(obj.getEnumerationsOfProperty(p.name)) != list(p.enum):
+                    cur = getattr(obj, p.name)
+                    setattr(obj, p.name, list(p.enum))
+                    setattr(obj, p.name, cur if cur in p.enum else (p.default or p.enum[0]))
                 continue
             obj.addProperty(FC_KIND[p.kind], p.name, p.group, p.doc)
             if p.kind == "enum":
@@ -161,6 +207,16 @@ class Joint(_Proxy):
                 setattr(obj, p.name, p.default)
         for prop, kind, doc in RESULTS:
             _add(obj, kind, prop, "Result", doc, mode=1)
+        if new_tradition:
+            if restored:
+                # a file from before step 3: keep it exactly as it was built.
+                # Step 2 auto values are the placeholder tradition's, and a
+                # DrawboreOffset of 0 meant "no drawbore" then (now: auto).
+                obj.Tradition = traditions.LEGACY
+                if obj.DrawboreOffset.Value == 0:
+                    obj.PlainPinned = True
+            else:
+                obj.Tradition = default_tradition(obj.Document)
         obj.setEditorMode("Placement", 2)
         update_editor_modes(obj)
 
@@ -171,6 +227,7 @@ class Joint(_Proxy):
         vals.update(Topology=core.KIND_LABELS.get(res.kind, res.kind),
                     Summary=res.summary, LooseParts=len(res.loose))
         vals.setdefault("Variant", "")
+        vals.setdefault("Drying", "")
         for prop in TENON_RESULTS:
             vals.setdefault(prop, "" if prop in ("TenonEnd", "Face") else 0.0)
         for k, v in vals.items():
@@ -247,7 +304,7 @@ def layout_of(joint):
 class Timber(_Proxy):
     TYPE = "Mortise::Timber"
 
-    def setup(self, obj):
+    def setup(self, obj, restored=False):
         _add(obj, "App::PropertyLink", "Member", "Timber", "Definition (axis, section)")
         _add(obj, "App::PropertyLinkList", "Joints", "Timber",
              "Joints machining this timber (kept in sync automatically)", mode=1)

@@ -34,7 +34,7 @@ class HalfLap(JointType):
     LABEL = "Half lap"
     KINDS = (core.CROSSING, core.CORNER, core.END_SIDE, core.SIDE_END)
     ROLES = ("first", "second")
-    USES = ("LapDepth", "LapFlip")
+    USES = ("Tradition", "LapDepth", "LapFlip")
     VARIANTS = {core.CROSSING: "cross lap", core.CORNER: "end lap",
                 core.END_SIDE: "tee lap", core.SIDE_END: "tee lap"}
 

@@ -18,11 +18,9 @@ wedge is the same trapezoid from the face outwards, longer than the hole
 so it stands out on both sides of the tenon.
 """
 
-from .. import core
+from .. import core, traditions
 from .base import JointResult, JointType, auto
-from .mortise_tenon import params, tenon_results
-
-P = core.PLACEHOLDER_PROPORTIONS
+from .mortise_tenon import drying_note, params, tenon_results
 TOOL = 1.0
 
 
@@ -31,20 +29,22 @@ class TuskTenon(JointType):
     LABEL = "Tusk tenon (wedged through)"
     KINDS = (core.END_SIDE,)
     ROLES = ("tenon", "mortise")
-    USES = ("Thickness", "TenonWidth", "ThicknessOffset", "WidthOffset",
+    USES = ("Tradition", "Thickness", "TenonWidth", "ThicknessOffset", "WidthOffset",
             "ShoulderDepth", "TuskProjection", "WedgeThrough", "WedgeHoleWidth",
             "WedgeHoleLength", "WedgeSlope", "WedgeDraw")
 
     def layout(self, a, b, p, conn):
+        trad = traditions.of(p)
         jp = params(p)
         jp.through, jp.tenon_length, jp.mortise_clearance = True, 0.0, 0.0
-        lay = core.joint_layout(a, b, jp)   # validates the part inside b
+        jp.tenon_face = "Centred"
+        lay = core.joint_layout(a, b, jp, trad)   # validates the part inside b
         n, tdir, cos = lay.face_normal, lay.tenon_dir, lay.cos_entry
         sd = float(p["ShoulderDepth"])
         depth_total = lay.available_length * cos + sd
         near = lay.shoulder_plane.point + n * sd
         T, W = lay.thickness, lay.tenon_width
-        proj = auto(p["TuskProjection"], T * P["tusk_projection_of_thickness"])
+        proj = auto(p["TuskProjection"], trad.get("tusk_projection", thickness=T))
         proj_n = proj * cos
 
         def plane_at(depth):
@@ -67,11 +67,11 @@ class TuskTenon(JointType):
         eb = [(v - q).dot(bv) for v in outside]
         ea0, ea1, eb0, eb1 = min(ea), max(ea), min(eb), max(eb)
         span_b = eb1 - eb0
-        hw = auto(p["WedgeHoleWidth"], (W if a0 == a.y else T)
-                  * P["wedge_hole_width_of_tenon_width"])
-        L0 = auto(p["WedgeHoleLength"], T * P["wedge_hole_length_of_thickness"])
-        slope = auto(p["WedgeSlope"], P["wedge_slope"])
-        draw = auto(p["WedgeDraw"], P["wedge_draw"])
+        hw = auto(p["WedgeHoleWidth"], trad.get("wedge_hole_width",
+                                                tenon_width=W if a0 == a.y else T))
+        L0 = auto(p["WedgeHoleLength"], trad.get("wedge_hole_length", thickness=T))
+        slope = auto(p["WedgeSlope"], trad.get("wedge_slope"))
+        draw = auto(p["WedgeDraw"], trad.get("wedge_draw"))
         if hw >= span_b - core.TOL:
             raise ValueError("wedge hole %.1f mm wide leaves no wood beside it in "
                              "the %.1f mm tenon" % (hw, span_b))
@@ -89,9 +89,10 @@ class TuskTenon(JointType):
             raise ValueError("wedge hole breaks out of the end of the tenon "
                              "(projection %.1f mm too short)" % proj)
         warnings = list(lay.warnings)
-        if relish < P["tusk_relish_min"]:
+        relish_min = trad.get("tusk_relish_min")
+        if relish < relish_min:
             warnings.append("only %.1f mm of tenon beyond the wedge hole (keep at "
-                            "least %.1f)" % (relish, P["tusk_relish_min"]))
+                            "least %.1f)" % (relish, relish_min))
         bc = (eb0 + eb1) / 2
         hole = f.prism(((-draw, amin), (dout(amin), amin), (dout(amax), amax),
                         (-draw, amax)), bc - hw / 2, bc + hw / 2)
@@ -111,6 +112,9 @@ class TuskTenon(JointType):
                         + ((ea1 - amin) ** 2 - (ea0 - amin) ** 2) / (2 * slope))
         res = tenon_results(lay)
         res["ActualTenonLength"] = lay.tenon_length + proj
+        note = drying_note(trad, None, 0.0, a.height, "tenon member")[0]
+        res["Drying"] = (note + "; the wedge can be re-driven to take up shrinkage "
+                         "(TRADA p49)") if note else ""
         summary = ("Tusk tenon %.1f x %.1f, projects %.1f mm; wedge hole %.1f x %.1f "
                    "mm, 1 in %.0f, %.1f mm inside the far face; %s end, face %s"
                    % (T, W, proj, hw, L0, slope, draw, res["TenonEnd"], lay.face_name))

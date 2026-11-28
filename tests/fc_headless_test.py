@@ -35,6 +35,7 @@ log = fc.Log("fc_headless_test.txt")
 
 def main():
     fc.use_package()
+    fc.pin_legacy()
     import FreeCAD as App
     from freecad.mortise import core, features, shapes
 

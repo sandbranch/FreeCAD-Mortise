@@ -1,0 +1,258 @@
+"""Joint layout traditions (pathway step 3): pure Python, no FreeCAD import.
+
+A tradition supplies every "auto" proportion and detail convention a joint
+type needs, through one interface: ``Tradition.get(key, **context)``. Joint
+types never read a proportion table directly; they ask the joint's
+tradition. Explicit joint parameters still win: a tradition is only asked
+when a parameter is 0 (auto) or set to "Auto".
+
+Each value is a ``Rule``: a function of the context (member sizes, tenon
+thickness, peg diameter ...), a status and a source, so the documentation
+and the tests can say for every number whether it is
+
+- ``SOURCED``: a design rule the source states ("edge distance generally
+  set at the peg diameter"),
+- ``EXAMPLE``: read off a worked example or a dimensioned figure in the
+  source and applied as the default (the source gives no general rule),
+- ``CHOSEN``: our choice, no source (said so in ``source``),
+- or inherited from the base tradition when this one is silent.
+
+Profiles
+    PLACEHOLDER  "Placeholder (step 2)": exactly the step 2 values
+                 (``core.PLACEHOLDER_PROPORTIONS``), so files made before
+                 step 3 rebuild identically.
+    TRADA        "TRADA green oak (UK)": Ross, Mettem, Holloway, *Green oak
+                 in construction*, TRADA Technology 2007, ISBN
+                 978-1900510-45-5. Page numbers are the book's printed
+                 page numbers. Where the book is silent the profile falls
+                 back to the placeholder value and says so.
+
+Context keys used by the rules (all lengths in mm)
+    width, height   the tenon (or first) member's section
+    thickness       tenon thickness actually used
+    available       length available for a blind tenon (along its axis,
+                    or normal to the face for a brace)
+    clearance       mortise clearance actually used
+    diameter        peg diameter actually used
+    depth           member depth across the scarf / halving
+    length          scarf length actually used
+    half            thickness of one half of a halved scarf
+"""
+
+from dataclasses import dataclass
+
+from . import core
+
+SOURCED = "sourced"
+EXAMPLE = "example"
+CHOSEN = "chosen"
+
+INCH = core.INCH
+P = core.PLACEHOLDER_PROPORTIONS
+
+
+@dataclass(frozen=True)
+class Rule:
+    fn: object          # callable(**context) -> value (None: no such check)
+    status: str
+    source: str
+
+    def __call__(self, **ctx):
+        return self.fn(**ctx)
+
+
+def const(v):
+    return lambda **_: v
+
+
+class Tradition:
+    def __init__(self, name, citation, rules, base=None, notes=()):
+        self.name = name
+        self.citation = citation
+        self.rules = dict(rules)
+        self.base = base
+        self.notes = tuple(notes)
+
+    def rule(self, key):
+        """(Rule, owning Tradition) for a key, walking the base chain."""
+        t = self
+        while t is not None:
+            if key in t.rules:
+                return t.rules[key], t
+            t = t.base
+        raise KeyError("no tradition defines %r" % key)
+
+    def get(self, key, **ctx):
+        return self.rule(key)[0](**ctx)
+
+    def status(self, key):
+        """Status of the value this tradition gives for a key; "inherited"
+        when it comes from the base tradition."""
+        r, owner = self.rule(key)
+        return r.status if owner is self else "inherited (%s)" % owner.name
+
+    def keys(self):
+        out, t = [], self
+        while t is not None:
+            out += [k for k in t.rules if k not in out]
+            t = t.base
+        return out
+
+    def __repr__(self):
+        return "Tradition(%r)" % self.name
+
+
+# ------------------------------------------------------------ placeholder
+_PH = "step 2 placeholder (core.PLACEHOLDER_PROPORTIONS; sources in CLAUDE.md)"
+PLACEHOLDER = Tradition(
+    "Placeholder (step 2)",
+    "Step 2 defaults: simple ratios plus figures from Sobon, TFG and TFEC "
+    "research (CLAUDE.md, step 2)",
+    {
+        # mortise and tenon
+        "tenon_thickness": Rule(lambda width, **_: width * P["thickness_of_width"],
+                                CHOSEN, "width / 3 (" + _PH + ")"),
+        "tenon_width": Rule(lambda height, **_: height * P["tenon_width_of_height"],
+                            CHOSEN, "height x 2/3 (" + _PH + ")"),
+        "tenon_face_distance": Rule(lambda width, thickness, **_: (width - thickness) / 2,
+                                    CHOSEN, "centred: no face convention"),
+        "blind_length": Rule(lambda available, **_: available * P["blind_length_of_available"],
+                             CHOSEN, "2/3 of the depth behind the shoulder (" + _PH + ")"),
+        "mortise_clearance": Rule(const(0.0), CHOSEN, "none (step 2 had no auto clearance)"),
+        # pegs
+        "peg_diameter": Rule(lambda thickness, **_: thickness * P["peg_diameter_of_thickness"],
+                             SOURCED, "T / 2 (TFG tests: 1 in. pegs in 2 in. tenons)"),
+        "peg_distance": Rule(lambda diameter, **_: diameter * P["peg_distance_of_diameter"],
+                             SOURCED, "2.5 D centre to face (TFEC report 92 table 2-3)"),
+        "peg_edge_min": Rule(const(None), CHOSEN, "no edge distance check in step 2"),
+        "peg_relish_min": Rule(lambda diameter, **_: diameter * P["peg_relish_of_diameter"],
+                               SOURCED, "2 D centre to tenon end (TFEC report 92)"),
+        "peg_spacing_min": Rule(lambda diameter, **_: diameter * P["peg_spacing_of_diameter"],
+                                SOURCED, "2.5 D between centres (TFEC report 92)"),
+        "drawbore_offset": Rule(const(P["drawbore_offset"]), SOURCED,
+                                "1/8 in. (Beemer, Fine Homebuilding 2012; TFG tests)"),
+        "cross_grain_shrinkage": Rule(const(None), CHOSEN, "no drying checks in step 2"),
+        # tusk tenon
+        "tusk_projection": Rule(lambda thickness, **_: thickness * P["tusk_projection_of_thickness"],
+                                CHOSEN, "2.5 T (Rettie: 4 or 5 in. to spare on 2 in. tenons)"),
+        "wedge_hole_length": Rule(lambda thickness, **_: thickness * P["wedge_hole_length_of_thickness"],
+                                  SOURCED, "1.1 T (TFEC Bulletin 2018-08A)"),
+        "wedge_hole_width": Rule(lambda tenon_width, **_: tenon_width * P["wedge_hole_width_of_tenon_width"],
+                                 CHOSEN, "a third of the tenon width"),
+        "wedge_slope": Rule(const(P["wedge_slope"]), SOURCED, "1 in 12 (TFEC 2018-08A)"),
+        "wedge_draw": Rule(const(P["wedge_draw"]), CHOSEN, "1/16 in. inside the far face"),
+        "tusk_relish_min": Rule(const(P["tusk_relish_min"]), SOURCED,
+                                "1/2 in. beyond the wedge hole (Woodsmith)"),
+        # splayed scarf
+        "scarf_length": Rule(lambda depth, **_: depth * P["scarf_length_of_depth"],
+                             SOURCED, "4 x depth (Sobon pp.46-50, halved and bladed scarf)"),
+        "scarf_butt": Rule(lambda depth, **_: min(P["scarf_butt"], depth * P["scarf_butt_max_of_depth"]),
+                           SOURCED, "1 1/2 in. (Sobon), at most a quarter of the depth"),
+        "scarf_peg_diameter": Rule(lambda width, **_: min(P["scarf_peg_diameter"], width / 4),
+                                   SOURCED, "1 in. pins (Sobon), at most a quarter of the width"),
+        # halved scarf (step 3 type, so no step 2 value to keep)
+        "halved_scarf_length": Rule(lambda depth, **_: depth * P["scarf_length_of_depth"],
+                                    SOURCED, "4 x depth (Sobon pp.46-50, halved and bladed scarf)"),
+        "halved_scarf_ends": Rule(lambda plane, **_: "Bladed" if plane == "Width" else "Bridled",
+                                  SOURCED, "face-halved and bladed, edge-halved with bridled "
+                                  "abutments: the two common pairings (TRADA p50)"),
+        "blade_length": Rule(lambda depth, **_: depth / 4, CHOSEN, "a quarter of the depth"),
+        "blade_thickness": Rule(lambda half, **_: half / 2, CHOSEN,
+                                "half the thickness it is cut from"),
+    })
+
+
+# ------------------------------------------------------------------ TRADA
+_BOOK = "Green oak in construction (TRADA 2007)"
+TRADA = Tradition(
+    "TRADA green oak (UK)",
+    "Ross, Mettem, Holloway, Green oak in construction, TRADA Technology "
+    "2007, ISBN 978-1900510-45-5",
+    {
+        # mortise and tenon. The book states no general tenon proportion;
+        # its one dimensioned joint is the pull-out test joint of Fig AIII.1
+        # (p163, after Shanks and Walker): 200 x 200 post, 150 x 100 beam,
+        # 38 mm tenon set 38 mm from the face, 89 mm long, full beam depth,
+        # 10-15 mm clearance at the tenon end, one 19 mm peg, 3 mm draw.
+        "tenon_thickness": Rule(lambda width, **_: min(38.0, width / 2), EXAMPLE,
+                                "38 mm (1 1/2 in.) tenon, Fig AIII.1 p163; at most half "
+                                "the member width (chosen cap)"),
+        "tenon_width": Rule(lambda height, **_: height, EXAMPLE,
+                            "full depth of the tenon member, Fig AIII.1 p163 and "
+                            "Fig 5.22b p48"),
+        "tenon_face_distance": Rule(const(38.0), EXAMPLE,
+                                    "tenon 38 mm from the reference face, Fig AIII.1 p163 "
+                                    "(used only when TenonFace is set)"),
+        "blind_length": Rule(lambda available, clearance=0.0, **_:
+                             min(89.0, (available - clearance) * 2.0 / 3.0), EXAMPLE,
+                             "89 mm (3 1/2 in.), Fig AIII.1 p163; at most 2/3 of the depth "
+                             "behind the shoulder less clearance (chosen cap)"),
+        "mortise_clearance": Rule(const(12.5), EXAMPLE,
+                                  "10-15 mm clearance on the tenon end, Fig AIII.1 p163 "
+                                  "(midpoint chosen)"),
+        # pegs and draw boring
+        "peg_diameter": Rule(const(19.0), SOURCED,
+                             "19 mm (3/4 in.) pegs are common, p52; dowel diameter "
+                             "19 mm, Fig 5.22b p48; 25 mm (1 in.) for large pegs, p52"),
+        "peg_distance": Rule(lambda diameter, **_: 1.5 * diameter, SOURCED,
+                             "edge distance (solid timber between hole and face) "
+                             "generally the peg diameter, p52 and Fig 5.22b p48: hole "
+                             "centre 1.5 D from the face"),
+        "peg_edge_min": Rule(lambda diameter, **_: diameter, SOURCED,
+                             "edge distance generally set at the peg diameter, p52; "
+                             "applied to every face of the tenon and the mortise "
+                             "member (our reading)"),
+        "peg_relish_min": Rule(lambda diameter, **_: 1.5 * diameter, SOURCED,
+                               "edge distance D from the hole to the tenon end, p52 "
+                               "(centre 1.5 D)"),
+        "peg_spacing_min": Rule(lambda diameter, **_: 2.0 * diameter, CHOSEN,
+                                "edge distance rule applied between two holes: one "
+                                "diameter of timber between them (centres 2 D)"),
+        "drawbore_offset": Rule(const(3.0), SOURCED,
+                                "hole in the tenon about 1/8 in. (3 mm) towards the "
+                                "shoulder, p52; offset typically 3 mm, Fig 5.22b p48"),
+        "cross_grain_shrinkage": Rule(const(0.04), SOURCED,
+                                      "average net cross-grain shrinkage about 4 % of the "
+                                      "face dimension, p54 (radial 4.5 %, tangential 7 %, "
+                                      "p24); along the grain negligible, p24 and p54"),
+        # splayed scarf: not in the book (it shows bridle, side-halved,
+        # edge-halved and face-halved scarfs, p50); only the peg follows it
+        "scarf_peg_diameter": Rule(lambda width, **_: min(19.0, width / 4), SOURCED,
+                                   "19 mm pegs, p52 (book has no splayed scarf)"),
+        "halved_scarf_ends": Rule(lambda plane, **_: "Bladed" if plane == "Width" else "Bridled",
+                                  SOURCED, "edge-halved scarf with bridled abutments and "
+                                  "face-halved and bladed scarf, the two in common use "
+                                  "today, p50 Fig 5.30"),
+    },
+    base=PLACEHOLDER,
+    notes=(
+        "Scarfs go where bending is low, e.g. close to a brace support, p50; a "
+        "top plate splice close to, but not within, the post head tying "
+        "assembly, p115 Fig 9.4.6.",
+        "Pegged scarfs give only some 15-25 % of the strength of an unjointed "
+        "section, p50.",
+        "Pegs are of seasoned (dried) oak, p48 and p52; a cleft peg tapers from "
+        "25 mm to 20-22 mm over 300 mm, p52.",
+        "The bite of a draw-bored peg overcomes the small shrinkage at a "
+        "square-cut joint; at splayed brace and rafter ends shrinkage opens a "
+        "wedge-shaped gap; dovetails relax, p55 Fig 5.42.",
+    ))
+
+
+TRADITIONS = (TRADA, PLACEHOLDER)
+BY_NAME = {t.name: t for t in TRADITIONS}
+NAMES = tuple(t.name for t in TRADITIONS)
+DEFAULT = TRADA.name          # new joints (David, 2026-11-28: TRADA for now)
+LEGACY = PLACEHOLDER.name     # files made before step 3
+
+
+def get(name):
+    try:
+        return BY_NAME[name]
+    except KeyError:
+        raise ValueError("unknown tradition %r (known: %s)" % (name, ", ".join(NAMES))) from None
+
+
+def of(p):
+    """Tradition of a joint parameter dict (missing key: the default)."""
+    return get(p.get("Tradition") or DEFAULT)

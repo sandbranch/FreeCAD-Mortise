@@ -32,6 +32,7 @@ TOL = 1e-3
 
 def main():
     fc.use_package()
+    fc.pin_legacy()
     import FreeCAD as App
     import Part
     from freecad.mortise import core, features, joints, shapes
@@ -143,10 +144,10 @@ def main():
         chk("entry face" in str(e), "message names the entry face")
     j.PegDistance = 120
     pegged("6 beam enters 30 deg oblique, pegs 120 from the face", square=False)
-    j.DrawboreOffset = 0
+    j.PlainPinned = True
     pegged("7 plain pinned (no drawbore)", square=False)
     log("\n-- P negative: peg too close to the shoulder")
-    j.DrawboreOffset = 3.175
+    j.PlainPinned = False
     j.PegDistance = 10
     doc.recompute()
     chk("Invalid" in j.State, "joint invalid with a clear message")

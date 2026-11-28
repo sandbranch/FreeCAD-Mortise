@@ -18,6 +18,7 @@ log = fc.Log("fc_gui_test.txt")
 
 def setup():
     fc.use_package()
+    fc.pin_legacy()
     import FreeCAD as App
     import FreeCADGui as Gui
     import freecad.mortise.init_gui  # noqa: F401  registers the workbench

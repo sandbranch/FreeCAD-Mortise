@@ -267,8 +267,11 @@ LABELS = {
     "WedgeDraw": "Wedge draw", "LapDepth": "Lap depth (first member)",
     "LapFlip": "Cut the first member from the top", "ScarfLength": "Scarf length",
     "ButtDepth": "Butt depth", "ScarfOffset": "Scarf offset",
-    "ScarfPlane": "Splay seen on", "ScarfFlip": "First member takes the upper half",
-    "Through": "Through tenon",
+    "ScarfPlane": "Splay / halving seen on", "ScarfFlip": "First member takes the upper half",
+    "Through": "Through tenon", "Tradition": "Tradition", "TenonFace": "Tenon set from",
+    "PlainPinned": "Plain pinned (no drawbore)", "ScarfEnds": "Scarf ends",
+    "BladeLength": "Blade / tongue length", "BladeThickness": "Blade / tongue thickness",
+    "TenonDepth": "Tenon depth (normal to face)",
 }
 
 
@@ -304,8 +307,8 @@ class JointPanel(_Panel):
         form.addRow(self.swap)
         self.param_host = QtGui.QWidget()
         form.addRow(self.param_host)
-        note = QtGui.QLabel("<i>auto</i> sizes are placeholder proportions until "
-                            "joint traditions arrive.")
+        note = QtGui.QLabel("<i>auto</i> sizes and conventions come from the "
+                            "joint's tradition; a value you enter wins.")
         note.setWordWrap(True)
         form.addRow(note)
         self.status = QtGui.QLabel()
@@ -463,6 +466,8 @@ class JointPanel(_Panel):
                 msg += "<br>The members are the wrong way round: press Swap."
         else:
             msg = j.Summary
+            if getattr(j, "Drying", ""):
+                msg += "<br><i>Drying:</i> " + j.Drying
         warns = []
         for t in (tt, mt):
             if t is not None:

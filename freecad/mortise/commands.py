@@ -4,7 +4,7 @@ and commit or abort a document transaction)."""
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import core, features, joints, taskpanels
+from . import core, features, joints, taskpanels, traditions
 
 
 def _selected_timbers():
@@ -94,6 +94,52 @@ class JointCommand:
         taskpanels.show_joint_panel(tenon=first, mortise=second, joint_type=jtype)
 
 
+def apply_tradition(doc, name, joints_too=False):
+    """What the Tradition command does once the user has chosen: set the
+    document's tradition for new joints and, if asked, switch every joint.
+    One undo step."""
+    doc.openTransaction("Set tradition")
+    changed = features.set_default_tradition(doc, name, joints_too)
+    doc.commitTransaction()
+    doc.recompute()
+    App.Console.PrintMessage("Mortise: new joints use %s%s\n"
+                             % (name, "; %d joint(s) switched" % len(changed)
+                                if joints_too else ""))
+    return changed
+
+
+class TraditionCommand:
+    def GetResources(self):
+        return {"MenuText": "Joint tradition...",
+                "ToolTip": "Choose the joint layout tradition new joints in this "
+                           "document start with (each joint keeps its own Tradition "
+                           "property); optionally switch every existing joint too"}
+
+    def IsActive(self):
+        return App.ActiveDocument is not None and not Gui.Control.activeDialog()
+
+    def Activated(self):
+        from PySide import QtGui
+        doc = App.ActiveDocument
+        cur = features.default_tradition(doc)
+        names = list(traditions.NAMES)
+        name, ok = QtGui.QInputDialog.getItem(
+            Gui.getMainWindow(), "Joint tradition",
+            "Tradition for new joints in %s:" % doc.Label, names, names.index(cur), False)
+        if not ok:
+            return
+        n = sum(1 for o in doc.Objects if features.is_type(o, features.Joint)
+                and o.Tradition != name)
+        too = False
+        if n:
+            too = QtGui.QMessageBox.question(
+                Gui.getMainWindow(), "Joint tradition",
+                "Also switch the %d existing joint(s) to %s? Their auto sizes "
+                "will change; explicit values stay." % (n, name),
+                QtGui.QMessageBox.Yes | QtGui.QMessageBox.No) == QtGui.QMessageBox.Yes
+        apply_tradition(doc, name, too)
+
+
 class RepairLinksCommand:
     def GetResources(self):
         return {"MenuText": "Repair joint links",
@@ -116,6 +162,7 @@ Gui.addCommand("Mortise_NewTimber", NewTimberCommand())
 Gui.addCommand("Mortise_Joint", JointCommand())
 Gui.addCommand("Mortise_MortiseTenon", MortiseTenonCommand())
 Gui.addCommand("Mortise_RepairLinks", RepairLinksCommand())
+Gui.addCommand("Mortise_Tradition", TraditionCommand())
 
 TOOLBAR = ["Mortise_NewTimber", "Mortise_Joint", "Mortise_MortiseTenon"]
-MENU = TOOLBAR + ["Separator", "Mortise_RepairLinks"]
+MENU = TOOLBAR + ["Separator", "Mortise_Tradition", "Mortise_RepairLinks"]
