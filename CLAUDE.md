@@ -668,3 +668,178 @@ depth shrinkage, face-to-peg shrinkage vs draw, the brace shoulder gap
 - The Actions workflow has not run on GitHub (David pushes); apt package
   names for the Xvfb step were not tried on a runner.
 
+
+### Step 3 continued (2026-11-28): tie laps, jowl post, English tying joint, bridle scarf, notched lap
+
+**CI.** The first GitHub Actions run of `.github/workflows/test.yml` (push
+of 882320b) passed with no workflow changes: pytest 56 passed; headless
+399, joints 435, step 3 284 and GUI 100 checks on the extracted 1.1.4
+AppImage under Xvfb, all with their success markers
+(https://github.com/sandbranch/FreeCAD-Mortise/actions/runs/46195639133).
+The apt list for Xvfb/GL was enough on ubuntu-latest. The workflow now
+also runs `fc_tying_test.py` (committed locally, not pushed: it needs the
+new code).
+
+Book re-checked for this round (pp48-52, p105, p116, glossary pp173-177,
+figures rendered at 400 dpi): Fig 5.27 (tie beams: a dovetail, b cog),
+Fig 5.31 (tie beam lap dovetail assembly: jowl post with a low tenon into
+the plate and a taller one from the jowl into the tie, the tie's dovetail
+over the plate), Fig 5.29a (bridle scarf), Fig 5.24 (notched lap), Fig
+5.28 (collar brace). Glossary p174: a cogged joint is one where a member
+is supported on another it crosses and part of the width of one is housed
+across the grain in the other; p173: bridle joint = a slot in one end
+fitting over part of the other member. p116: the English tying joint has
+a *half* dovetail lap between tie and plate; Fig 9.4.7 (photo) is not in
+the PDF edition. Still no dimensions for any of these joints, and none
+for housing depths, scarf lengths or blades (item 5): those stay chosen,
+now including cog width (plate / 3), dovetail width (tie x 3/4) and
+splay (1 in 6), bridle scarf length (2.5 x depth), tongue (width / 3) and
+abutment splay (1 in 2), notched lap reach (post / 2) and notch (a third
+of the brace's footprint on the post edge), jowl full length 300 and
+taper 600 (Member defaults). Sourced and new in the TRADA profile:
+`preferred_tie_lap` = Cog (p50) and `peg_line_note` (p49).
+
+**New joint types and options** (registry order: step 2, step 3 brace and
+halved scarf, then Cog, LappedDovetail, BridleScarf, NotchedLap):
+- `Cog`, `LappedDovetail` (`joints/tie_lap.py`): topology side-side
+  crossing (or the tie's end lying over the plate) at different heights;
+  the upper member is the tie whatever the selection order. The overlap
+  in height over the crossing footprint is shared out once (affine frame
+  as the half lap). `LapDepth` = plate housing depth (auto the whole
+  overlap, less leaves a tie seat). Cog: a band of the plate (`CogWidth`,
+  `CogOffset`) stands into a slot across the tie. Dovetail: trapezoid
+  widening towards the tie's nearer end (so the tie cannot slide inwards
+  off the plate), `DovetailWidth`, `DovetailSlope`, `DovetailSides` One =
+  half dovetail. Drying note: the dovetail narrows 4 % of its width and
+  loosens (p50, p55). The Joint command picks the cog for a raised
+  crossing (tradition `preferred_tie_lap`), the half lap for a level one.
+- Jowl post: `core.Jowl` on `MemberFrame` (Member properties `JowlSize`,
+  `JowlLength`, `JowlTaper`, `JowlFace`, `JowlEnd`; size 0 = none, so old
+  files are unchanged). `core.jowl_solid` is a trapezoid prism running on
+  past the head and clipped by the body's own end planes
+  (`core.clip_convex`, a convex polyhedron clip), so the jowl follows end
+  cuts and extensions. `MemberFrame.contains` counts the jowl; OCCT builds
+  `core.Poly` solids now (`shapes.poly_solid`); `shapes.member_solid` =
+  body + jowl. Geometry from parameters only (A3 intact).
+- Mortise and tenon: `TenonFace` Jowl (centred in the jowl, as wide as it
+  along the jowl axis), `TenonAlign` "Mortise member axis" (the layout runs
+  in `MemberFrame.turned()`, y and z swapped, so the tenon's long side runs
+  along the member it enters; default Member keeps step 1 geometry),
+  `NotchAround` (the tenon member keeps its own end and loses the mortise
+  member's box over its reach: `MemberCut.pre_subs`, cut before the tenons
+  are fused, so the tenon itself survives).
+- English tying joint: **three pairwise joints, not a three-member
+  joint.** `features.make_tying_joint(post, plate, tie)` (any order,
+  `tying_roles` finds them; command Mortise_TyingJoint, one undo step):
+  post to plate M&T blind, turned, NotchAround; post to tie M&T blind,
+  TenonFace Jowl, turned, one drawbored peg; tie over plate Cog (or the
+  half lapped dovetail). Why: every joint still links exactly two Members
+  and reads only their parameters, so the DAG is unchanged (no new link
+  kind, no Timber logic for three-way cuts, no migration); each piece is
+  an ordinary joint the user can retype or edit (cog to dovetail is one
+  property). The coupling at the post head (two shoulder levels: the plate
+  underside for the outer section, the tie underside for the jowl) comes
+  out of the composition: NotchAround cuts the plate's volume out of the
+  post, the tie tenon's shoulder trims the post end. Inconsistency is
+  caught by the existing per-member conflict checks, verified: the tie
+  tenon moved back onto the post axis is reported on the post as "notch of
+  TyingPostPlate cuts into the tenon of TyingPostTie"; a cog housing moved
+  over the plate's teazle mortise is reported on the plate. What a
+  three-member joint would add: coordinated auto proportions (e.g. tenon
+  offsets from the plate's inner face rather than the jowl); not needed so
+  far because the jowl tenon is placed from the post's own jowl.
+- `BridleScarf` (`joints/bridle_scarf.py`): tongue (full depth, middle of
+  the width) on one end, fork on the other; abutments splayed through a
+  sheared affine tile (third axis v + d / n), so the bodies end on leaning
+  planes and no cutting tools are needed except peg holes; staggered pegs.
+- `NotchedLap` (`joints/notched_lap.py`): brace on a post face, the lap a
+  convex polygon (brace strip, end line parallel to the post, shoulder
+  square to it) swept over the sunk depth (`core.Poly`); the brace is
+  trimmed at the end line and loses the band above the shoulder; one peg.
+- Collar brace (Fig 5.28): no new type; it is a brace tenon at a shallow
+  angle. With 3 or more pegs the TRADA summary adds the p49 caution
+  (thin tenon splits along the peg line, modern framers add a bolt). Three
+  19 mm pegs fit a 25 deg brace without warnings; four or five trip the
+  one-diameter edge rule with evenly spread pegs. The bolt is not modelled.
+- Not built: the wedged dovetail tenon (Fig 5.25): the figure shows a
+  dovetail tenon dropped in from above and locked by a wedge beside it,
+  but too little to fix the geometry with confidence; left for a later
+  round.
+
+**Fixes found on the way:** `through_peg` took the square root of a
+negative number when a cosine rounded to 1 + 1e-16 (clamped). The Joint
+command could pick a type that cannot build for the selection (a brace
+lapped onto a post face is oblique, so it offered the brace tenon first,
+which broke out): it now takes the first offered type that builds. The
+joint panel built an invalid joint when a "swap the members" type was
+chosen; it now swaps them.
+
+**Verification (2026-11-28, Flatpak FreeCAD 1.1.4):**
+- `python3 -m pytest tests`: 70 passed (14 new in `tests/test_tying.py`:
+  zone filled once either order, cog and seat, dovetail widening towards
+  the tie end either way the tie is drawn, half dovetail, skewed
+  crossing, errors; jowl solid volume, containment, clipping by lower,
+  higher and oblique end planes; convex clip; tying composition with
+  turned tenons, the jowl tenon at x 100..220, no conflicts on any of the
+  three members; conflicts caught; bridle scarf lean and fill; notched
+  lap polygon, square shoulder, notch; collar brace note).
+- `tests/run_freecad_tests.sh`: headless 399, joints 435, step 3 284,
+  **tying 550** (new `fc_tying_test.py`), GUI 124 checks, all 0 failed,
+  no traceback. Tying suite: C cog (moves, housing 30 with seat, cog
+  offset, skewed tie, reversed tie, plate section change, both moved,
+  lifted clear refused and back; per step clean recompute, valid single
+  solids, zero interference, tie and plate losses == expected regions,
+  tie + plate == union of the plain timbers, the cog band measured as
+  standing plate material); V dovetail (housing width measured 149.58 at
+  the outer face and 83.58 at the inner face, as computed; half dovetail;
+  sizes; reversed; skewed; closing dovetail refused); J jowl post alone
+  (volume == section x length + J x (full + taper / 2) x side, 8 faces,
+  other face, foot jowl, leaning post, too long refused, size 0 plain);
+  E English tying joint (10 steps: cog, half dovetail, back, whole
+  assembly moved, jowl 150, post and tie moved along the plate, tie
+  raised 10 so the post extends, plate housed 25 with tie seat, plate
+  deeper; checks: zero interference over all three pairs, union of the
+  plain timbers == the three timbers + both mortise clearances + the peg
+  hole, post inside the plate == the teazle tenon, post inside the tie ==
+  tie tenon - its peg hole, post top == tie tenon end, peg clear of plate
+  and tie and overlapping the tenon only by the drawbore; negative:
+  centred tie tenon reported); S bridle scarf (8 steps incl. 3D diagonal
+  and square ends: both == section x span - holes, each == body to its
+  leaning abutment + tongue or cheeks); N notched lap (9 steps: angles,
+  reach and notch, other face, other side, falling brace, seat, sections,
+  pulled off refused: post loss == housing + peg hole beyond it, brace ==
+  body - shoulder band - seat - peg hole, brace inside the band == the
+  housing); R save, reopen, forced full recompute identical, undo and redo
+  of a jowl + lap type edit.
+- GUI: Joint command picks the cog for a raised crossing and the half lap
+  for a level one, rows for cog, dovetail, bridle scarf and notched lap
+  (chosen as a swap type: members swapped), Mortise_TyingJoint makes
+  three joints in one undo step, undo/redo, the post claims its two tenon
+  joints in the tree.
+- Screenshots looked at and compared with the book: `joint_cog.png`
+  (plate housed on both sides of a standing cog band, the tie turned over
+  showing the slot across its underside: Fig 5.27b's reading per the
+  glossary), `joint_lapped_dovetail.png` (housing narrow at the inner
+  face, wide outside; the tie's dovetail lap with shoulders: Fig 5.27a),
+  `joint_english_tying_exploded.png` (jowl widening at the head, low
+  tenon for the plate, taller pegged tenon on the jowl for the tie, the
+  plate's cog housing, the tie above: the arrangement of Fig 5.31 with a
+  cog instead of the dovetail, as p50 says modern framers do),
+  `joint_english_tying_below.png` (tie underside: cog slot and mortise;
+  plate underside: the long teazle mortise), `joint_bridle_scarf.png`
+  (tongue with leaning shoulders, fork, two staggered pegs: Fig 5.29a),
+  `joint_notched_lap.png` (end cut parallel to the post, square shoulder
+  at the post edge, pointed lower end, one peg: Fig 5.24).
+
+**Open questions / left:**
+- Wedged dovetail tenon (Fig 5.25) not built.
+- The teazle tenon has no peg: a through hole across the plate would run
+  into the jowl standing beside it. The book says all joints are pegged
+  (p116); a blind or short peg from the outside would settle it.
+- Cog, dovetail, bridle, notched lap and jowl sizes are all chosen; a
+  framer's practice (or another source) should replace them.
+- `TenonAlign` defaults to Member for file compatibility; a tradition
+  owned default (TRADA: along the mortise member) needs an Auto option.
+- The jowl is edited on the Member (property editor); the timber task
+  panel does not show it yet.
+- Curved braces and the long tenons of Fig 5.28 belong to step 4.

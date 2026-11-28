@@ -6,12 +6,15 @@ joint on it follows, with no broken dependency graph.
 
 ![A small frame: two posts, a girt tenoned into both, a blind-tenoned tie](docs/images/mortise_frame_iso.png)
 
-**Status: step 3 of 4 started** (see `CLAUDE.md` for the pathway):
+**Status: step 3 of 4 under way** (see `CLAUDE.md` for the pathway):
 straight rectangular timbers and a joint library: mortise and tenon
 (through, blind, housed, with drawbored pegs), tusk tenon (wedged through
 tenon), half laps (cross, end and tee lap), the splayed scarf, and from
-step 3 the angled brace tenon and halved scarfs (face-halved and bladed,
-edge-halved with bridled abutments, plain). Joint proportions come from a
+step 3 the angled brace tenon, halved scarfs (face-halved and bladed,
+edge-halved with bridled abutments, plain), the bridle scarf, the notched
+lap, the tie beam to wall plate cog and lapped dovetail, the jowl post
+and the English tying joint (jowl post, plate and tie beam). Joint
+proportions come from a
 swappable **tradition**; the first real one is UK green oak practice after
 TRADA's *Green oak in construction* (2007). Tested on FreeCAD 1.1.4
 (Flatpak); a GitHub Actions workflow runs the same suites on the official
@@ -26,8 +29,14 @@ TRADA's *Green oak in construction* (2007). Tested on FreeCAD 1.1.4
 | ![Splayed scarf](docs/images/joint_scarf.png) | ![Brace tenon cut through the tenon: end parallel to the post face, acute-side edge square, two pegs](docs/images/joint_brace_tenon.png) |
 | **Face-halved and bladed scarf** | **Edge-halved scarf, bridled abutments** |
 | ![Face-halved and bladed scarf with four pegs](docs/images/joint_face_halved_scarf.png) | ![Edge-halved scarf with bridled abutments and three pegs](docs/images/joint_edge_halved_scarf.png) |
-| **TRADA test joint (Fig AIII.1), section** | |
-| ![200 post, 150 x 100 beam, 38 mm full-depth tenon 89 long, one 19 mm peg](docs/images/joint_trada_aiii1.png) | |
+| **TRADA test joint (Fig AIII.1), section** | **Bridle scarf (TRADA Fig 5.29a)** |
+| ![200 post, 150 x 100 beam, 38 mm full-depth tenon 89 long, one 19 mm peg](docs/images/joint_trada_aiii1.png) | ![Bridle scarf: tongue and fork, splayed abutments, two staggered pegs; assembled above, apart below](docs/images/joint_bridle_scarf.png) |
+| **Cog: tie beam over a wall plate (Fig 5.27b)** | **Lapped dovetail (Fig 5.27a)** |
+| ![Cog: assembled, the plate housed around the cog, the tie turned over to show the slot](docs/images/joint_cog.png) | ![Lapped dovetail: assembled, the plate's dovetail housing widening outwards, the tie turned over](docs/images/joint_lapped_dovetail.png) |
+| **English tying joint (p116, Fig 5.31)** | **Exploded: jowl post, plate, tie** |
+| ![Jowl post under a wall plate and a tie beam cogged over it](docs/images/joint_english_tying.png) | ![Jowl post with a tenon into the plate and a taller one from the jowl into the tie; plate with the cog housing; tie above](docs/images/joint_english_tying_exploded.png) |
+| **From below: tie and plate undersides** | **Notched lap, brace on a post face (Fig 5.24)** |
+| ![Tie underside with the cog slot and the mortise, plate underside with the post tenon mortise](docs/images/joint_english_tying_below.png) | ![Brace let into the post face, end cut parallel to the post, shoulder square to it, one peg](docs/images/joint_notched_lap.png) |
 
 ## Install
 
@@ -47,18 +56,28 @@ lives) and restart FreeCAD. The workbench is called **Mortise**.
 
   | The timbers meet | Joint types offered |
   |---|---|
-  | end of one against the side of the other | mortise and tenon, tusk tenon, tee lap, brace tenon (picked first when the end comes in more than 10 deg off square) |
-  | crossing, both run on past each other | cross lap |
+  | end of one against the side of the other | mortise and tenon, tusk tenon, tee lap, brace tenon (picked first when the end comes in more than 10 deg off square), cog and lapped dovetail (a tie end lying over a plate), notched lap |
+  | crossing, both run on past each other | cross lap, cog, lapped dovetail (a crossing at different heights gets the cog on TRADA) |
   | corner, both ends meet at an angle | end lap |
-  | collinear, end to end | splayed scarf, halved scarf (the tradition picks the default: TRADA the halved scarf) |
+  | collinear, end to end | splayed scarf, halved scarf, bridle scarf (the tradition picks the default: TRADA the halved scarf) |
   | parallel, side by side | none |
 
-  The task panel shows the topology, a type list, the type's parameters
-  and a live preview; *Swap* exchanges the two timbers. Double-click a
+  The command's pick always builds for the selection (else it takes the
+  next fitting type). The task panel shows the topology, a type list, the
+  type's parameters and a live preview; *Swap* exchanges the two timbers,
+  and choosing a type that needs them the other way round swaps them. Double-click a
   joint in the tree to edit it again (the type can be changed there too).
 - **Mortise and tenon**: shortcut for a mortise and tenon with the
   selection order deciding the roles: **the tenon timber first**, then the
   one that receives the mortise.
+- **English tying joint**: select a jowl post, a wall plate and a tie beam
+  (any order; the post is the one whose end meets the other two, the tie
+  the higher of those). Makes three ordinary joints in one undo step: a
+  blind tenon from the post up into the plate, turned to run along it,
+  with the post notched around the plate so only its jowl stands beside
+  it; a blind tenon from the jowl up into the tie with one drawbored peg;
+  and the cog of the tie over the plate (switch that joint to the lapped
+  dovetail, half dovetail as on p116, if wanted).
 - **Joint tradition...**: the tradition new joints in this document
   start with (saved in the file); optionally switch every existing joint.
 - **Repair joint links**: normally never needed (see below).
@@ -117,6 +136,45 @@ bladed, edge-halved and bridled: the two the book names); `ScarfLength`
 (auto 4 x depth), `BladeLength`, `BladeThickness`, `ScarfOffset`,
 `ScarfFlip`, `Pegs`, `PegDiameter` (square to the halving).
 
+Bridle scarf: a full-depth tongue on one end in a fork on the other;
+`ScarfPlane` Height = the splay seen on the side and the slot open top and
+bottom (Fig 5.29a), Width = turned 90 deg; `ScarfLength` (auto 2.5 x
+depth), `BladeThickness` = the tongue (auto a third of the width),
+`AbutmentSlope` (abutments lean 1 in n, auto 2) or `SquareAbutments`,
+`ScarfOffset`, `ScarfFlip` (tongue on the second member), `Pegs`
+(staggered across the depth) and `PegDiameter`.
+
+Cog and lapped dovetail (tie beam over a wall plate): the tie is the
+higher timber and must sit down over the plate (its underside below the
+plate top); that overlap, over the footprint where the two cross, is
+shared out exactly once. `LapDepth` = how deep the plate is housed (auto
+all of the overlap; less leaves a seat across the tie's underside). Cog:
+`CogWidth` (auto a third of the plate) and `CogOffset`: a band of the
+plate stands up into a slot across the tie. Lapped dovetail:
+`DovetailWidth` at the tie's end (auto three quarters of the tie),
+`DovetailSlope` (1 in n per side, auto 6), `DovetailSides` Both or One
+(the half dovetail of the English tying joint); it widens towards the
+tie's nearer end, so the tie cannot pull inwards off the plate.
+
+Jowl post: on the timber's Member, `JowlSize` (extra section depth at the
+head, 0 = none), `JowlLength` (full size part, default 300), `JowlTaper`
+(straight taper below it, default 600), `JowlFace` and `JowlEnd` (End =
+the head of a post drawn upwards; Start for an inverted post as in the
+jetty assembly, Fig 5.32). The jowl follows any end cut or extension of
+the timber. Mortise and tenon options used by the tying joint:
+`TenonFace` Jowl (the tenon centred in the jowl, as wide as it),
+`TenonAlign` Mortise member axis (the tenon turned so its long side runs
+along the timber it enters), `NotchAround` (the tenon timber keeps its own
+end and is notched around the mortise timber).
+
+Notched lap: the brace lies on a post face, sunk into it (its overlap with
+the post is the housing depth, or `LapDepth`); inside the post the lap
+ends in a cut parallel to the post `NotchReach` across it (auto half the
+post) and a shoulder square to the post `NotchDepth` below the brace's
+upper edge (auto a third of what the brace covers on the post edge);
+above the shoulder the brace stops at the post's edge. One peg through
+the lap.
+
 ## Traditions
 
 Every auto value is asked of the joint's `Tradition`
@@ -133,7 +191,8 @@ silent. Explicit parameters always win.
   (Fig AIII.1: 38 mm full-depth tenon, 89 mm long, 10-15 mm end
   clearance), used as the tenon defaults. It is checked against those
   numbers in the tests. Where the book is silent (tusk tenon, splayed
-  scarf, laps, scarf lengths) the placeholder value is used.
+  scarf, laps, scarf lengths, housing depths, blade, cog, dovetail and
+  jowl sizes) the placeholder value is used, marked chosen.
 - **Placeholder (step 2)**: the step 2 values. Files made before step 3
   open on it and rebuild to exactly the same shapes.
 
@@ -156,9 +215,12 @@ What the book gives for each joint, with page numbers, is tabulated in
 | Mortise and tenon, pegs, drawbore | 19 mm pegs, edge distance = peg diameter, 3 mm draw (p48, p52); test joint Fig AIII.1 (p163) | TRADA defaults and checks |
 | Housed tenon | preferred, no depth (p48) | `ShoulderDepth`, explicit |
 | Brace | tenon variant, Fig 5.23 (p48); shoulder opens on drying (p55) | brace tenon type |
-| Scarfs | bridle, side-halved, edge-halved bridled, face-halved bladed; no lengths; near brace supports (p50) | halved scarf type; lengths not sourced |
+| Scarfs | bridle, side-halved, edge-halved bridled, face-halved bladed; no lengths; near brace supports (p50) | halved scarf and bridle scarf types; lengths not sourced |
 | Wedged through tenon | wedge re-driven for shrinkage (p49) | tusk tenon (book has no sizes) |
-| Tie beam to plate, jowl, English tying joint | dovetail or cog lap, jowl post (pp49-50, p116) | not yet |
+| Notched lap | small tensile strength through the notch, Fig 5.24 (p49); square peg in a round hole (p52) | notched lap type, shape read off the figure |
+| Collar brace | several pegs, thin tenon can split along the peg line, bolt (p49 Fig 5.28) | brace tenon at a shallow angle; the TRADA summary repeats the warning for 3+ pegs |
+| Tie beam to plate | lapped dovetail or cog, Fig 5.27 (p49); modern framers prefer the cog, the dovetail loosens as it dries (p50); cogged joint defined in the glossary (p174) | cog and lapped dovetail types; the Joint command picks the cog |
+| Jowl post, English tying joint | post widened at the head to take tie and plate (p50 Fig 5.31); M&Ts plus a half dovetail lap between tie and plate, drawbored pegs (p116) | jowl on the Member; tying joint = three pairwise joints; no sizes in the book |
 | Shrinkage | 4 % across the grain, negligible along it (p54, p24) | peg and drying checks |
 
 What it checks for you: a tenon that would break out of the mortise
@@ -223,12 +285,13 @@ App.ActiveDocument.recompute()
 
 ```sh
 python3 -m pytest tests              # pure core, joint types, traditions; no FreeCAD needed
-tests/run_freecad_tests.sh           # headless, joint library, step 3 and GUI tests in Flatpak FreeCAD
+tests/run_freecad_tests.sh           # headless, joint library, step 3, tying joints and GUI tests in Flatpak FreeCAD
 ```
 
 The FreeCAD runner caps memory at 2 GB, runs the GUI test under `xvfb-run`
 and greps success markers (FreeCAD exits 0 even on exceptions). Logs and
-screenshots go to `tests/out/`. `.github/workflows/test.yml` runs pytest
+screenshots go to `tests/out/`; `tests/shots_tying.py` redraws the tie
+lap, jowl and tying joint pictures from the GUI test's saved document. `.github/workflows/test.yml` runs pytest
 and the same FreeCAD suites against the official FreeCAD 1.1.4 AppImage
 (extracted, cached), grepping the same markers.
 
