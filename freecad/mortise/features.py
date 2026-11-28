@@ -108,11 +108,37 @@ class Member(_Proxy):
                             "Member end that carries the jowl (End: the head of a "
                             "post drawn upwards)")
             obj.JowlEnd = ["End", "Start"]
+        # curved braces (pathway step 4; TRADA p57, p116, Figs 5.19, 5.28)
+        if "Curve" not in obj.PropertiesList:
+            obj.addProperty("App::PropertyEnumeration", "Curve", "Curve",
+                            "Straight; Arched axis (curved stock, the whole section "
+                            "follows a circular arc from Start to End, straight at the "
+                            "ends); Arched soffit (straight timber with one face cut to "
+                            "an arc, as the collar brace of TRADA Fig 5.28)")
+            obj.Curve = list(core.CURVE_KINDS)
+        _add(obj, "App::PropertyLength", "Rise", "Curve",
+             "Arched axis: how far the axis bows from the chord at mid length. "
+             "Arched soffit: how deep the arc is cut into CurveFace at mid length", 0)
+        if "CurveFace" not in obj.PropertiesList:
+            obj.addProperty("App::PropertyEnumeration", "CurveFace", "Curve",
+                            "Section face the arch bows towards (arched axis), or the "
+                            "face cut to the arc (arched soffit)")
+            obj.CurveFace = list(core.JOWL_FACES)
+            obj.CurveFace = "-z"
+        _add(obj, "App::PropertyLength", "StraightEnds", "Curve",
+             "Straight length at each end, where the joints are laid out along the "
+             "end's tangent; 0 = auto (the section size in the plane of the curve)", 0)
+        _add(obj, "App::PropertyLength", "AxisLength", "Member",
+             "Length along the (possibly curved) axis (result)", mode=1)
 
     def execute(self, obj):
         f = frame_of(obj)
         if abs(obj.Length.Value - f.length) > 1e-9:
             obj.Length = f.length
+        ax = core.arc_of(f).axis_length() if (f.curve is not None and
+                                               f.curve.kind == core.ARCHED_AXIS) else f.length
+        if abs(obj.AxisLength.Value - ax) > 1e-9:
+            obj.AxisLength = ax
 
 
 def jowl_of(member):
@@ -124,9 +150,18 @@ def jowl_of(member):
                      member.JowlLength.Value, member.JowlTaper.Value)
 
 
+def curve_of(member):
+    """core.Curve of a Member, or None for a straight one."""
+    kind = getattr(member, "Curve", core.STRAIGHT)
+    if kind == core.STRAIGHT or member.Rise.Value <= 0:
+        return None
+    return core.Curve(kind, member.CurveFace, member.Rise.Value, member.StraightEnds.Value)
+
+
 def frame_of(member):
     return core.member_frame(member.Start, member.End, member.Width.Value,
-                             member.Height.Value, member.Roll.Value, jowl_of(member))
+                             member.Height.Value, member.Roll.Value, jowl_of(member),
+                             curve_of(member))
 
 
 # -------------------------------------------------------------- traditions
@@ -308,7 +343,28 @@ def frames_of(joint):
         raise ValueError("%s: links must point at Mortise Members" % joint.Label)
     if t == m:
         raise ValueError("%s: a member cannot be jointed to itself" % joint.Label)
-    return frame_of(t), frame_of(m)
+    return joint_frames(frame_of(t), frame_of(m), joint.Label)
+
+
+def joint_frames(a, b, label="joint"):
+    """The straight frames a joint between two member frames is laid out in:
+    an arched member is replaced by the tangent frame of the end that meets
+    the other member (core.end_frame), so every joint type works on curved
+    braces unchanged."""
+    def curved(f):
+        return f.curve is not None and f.curve.kind == core.ARCHED_AXIS
+    if not (curved(a) or curved(b)):
+        return a, b
+    conn = core.connect(a, b)
+    out = []
+    for f, at in ((a, conn.a_end), (b, conn.b_end)):
+        if curved(f):
+            if at is None:
+                raise ValueError("%s: a curved member takes joints at its ends only"
+                                 % label)
+            f = core.end_frame(f, at)
+        out.append(f)
+    return tuple(out)
 
 
 def connection_of(joint):
@@ -432,7 +488,7 @@ def _setup_view(obj, vp_cls, visible=True):
 
 
 def make_member(doc, start, end, width=150, height=150, roll=0.0, name="Member",
-                jowl=None):
+                jowl=None, curve=None):
     obj = doc.addObject("App::FeaturePython", name)
     Member(obj)
     obj.Start, obj.End = App.Vector(*start), App.Vector(*end)
@@ -440,17 +496,23 @@ def make_member(doc, start, end, width=150, height=150, roll=0.0, name="Member",
     if jowl:
         for k, v in jowl.items():
             setattr(obj, "Jowl" + k, v)
+    if curve:
+        for k, v in curve.items():
+            setattr(obj, k, v)
     _setup_view(obj, ViewProviderMember)
     return obj
 
 
 def make_timber(start, end, width=150, height=150, roll=0.0, label="Timber", doc=None,
-                jowl=None):
+                jowl=None, curve=None):
     """Member + Timber pair. Returns the Timber (its Member is .Member).
     jowl: optional dict of Member jowl settings without the prefix, e.g.
-    {"Size": 100, "Face": "+z"} for a jowl post."""
+    {"Size": 100, "Face": "+z"} for a jowl post. curve: optional dict of
+    Member curve properties, e.g. {"Curve": "Arched axis", "Rise": 120,
+    "CurveFace": "-z"} for a curved brace."""
     doc = doc or App.ActiveDocument or App.newDocument()
-    m = make_member(doc, start, end, width, height, roll, name=label + "Member", jowl=jowl)
+    m = make_member(doc, start, end, width, height, roll, name=label + "Member", jowl=jowl,
+                    curve=curve)
     m.Label = label + " member"
     obj = doc.addObject("Part::FeaturePython", label)
     Timber(obj)

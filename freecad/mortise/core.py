@@ -138,6 +138,7 @@ class MemberFrame:
     width: float
     height: float
     jowl: object = None   # Jowl or None
+    curve: object = None  # Curve or None (pathway step 4: curved braces)
 
     @property
     def end(self):
@@ -174,10 +175,12 @@ class MemberFrame:
                            self.height, self.width, j)
 
 
-def member_frame(start, end, width, height, roll_deg=0.0, jowl=None):
+def member_frame(start, end, width, height, roll_deg=0.0, jowl=None, curve=None):
     """Frame from two axis points. Reference 'up' is global Z, or global X
     for (near) vertical members. Roll turns the section about the axis.
-    jowl: optional Jowl (a post with a widened head)."""
+    jowl: optional Jowl (a post with a widened head). curve: optional Curve
+    (an arched brace); the frame then describes the chord from Start to
+    End."""
     start, end = Vec.of(start), Vec.of(end)
     axis = end - start
     length = axis.length
@@ -202,7 +205,22 @@ def member_frame(start, end, width, height, roll_deg=0.0, jowl=None):
         elif jowl.length + jowl.taper > length + 1e-6:
             raise ValueError("jowl (%.1f full + %.1f taper) is longer than the member "
                              "(%.1f)" % (jowl.length, jowl.taper, length))
-    return MemberFrame(start, x, y, z, length, float(width), float(height), jowl)
+    f = MemberFrame(start, x, y, z, length, float(width), float(height), jowl)
+    if curve is not None and curve.kind != STRAIGHT and curve.rise > 0:
+        if jowl is not None:
+            raise ValueError("a member cannot have both a jowl and a curve")
+        if curve.toward not in JOWL_FACES:
+            raise ValueError("curve face must be one of %s" % ", ".join(JOWL_FACES))
+        f = MemberFrame(start, x, y, z, length, float(width), float(height), None, curve)
+        if curve.kind == ARCHED_AXIS:
+            arc_of(f)        # raises if the rise cannot be drawn
+        elif curve.kind == ARCHED_SOFFIT:
+            soffit_of(f)
+        else:
+            raise ValueError("unknown curve kind %r" % curve.kind)
+    return f
+
+
 
 
 # ------------------------------------------------------------ hexahedra
@@ -399,6 +417,201 @@ def _convex(s):
 
 def solid_volume(s):
     return s.volume()
+
+
+# ------------------------------------------------------------ curved members
+# Pathway step 4: curved braces. TRADA, Green oak in construction: curved
+# timbers were essential (wind braces, wall bracing; p57), green oak cannot
+# be bent or laminated so the curve is grown stock (p57), braces of curved
+# stock with the shaping parallel to the grain (p116), curved arch braces
+# are cut by hand even in automated shops (p58), arched braces are curved
+# paired braces forming an arch (glossary p172, Fig 5.19); the collar brace
+# of Fig 5.28 (p49) has a straight back and a curved soffit. The book gives
+# no geometry, so both shapes below are circular arcs (chosen) and stay
+# pure functions of Member parameters (architecture A3).
+STRAIGHT = "Straight"
+ARCHED_AXIS = "Arched axis"       # curved stock: the whole section follows an arc
+ARCHED_SOFFIT = "Arched soffit"   # straight timber, one face cut to an arc
+CURVE_KINDS = (STRAIGHT, ARCHED_AXIS, ARCHED_SOFFIT)
+
+
+@dataclass(frozen=True)
+class Curve:
+    """A curved member from parameters. kind: ARCHED_AXIS or ARCHED_SOFFIT.
+    toward: the section face the arch bows towards (axis) or the face cut
+    to the arc (soffit). rise: the sagitta at mid length, of the axis from
+    the chord (axis) or of the arc cut into the face (soffit). legs: the
+    straight length at each end, where the joints are laid out along the
+    end's tangent (0 = auto: the section size in the plane of the curve)."""
+    kind: str = STRAIGHT
+    toward: str = "+z"
+    rise: float = 0.0
+    legs: float = 0.0
+
+
+def _face_axes(f, face):
+    """(outward unit normal of a section face, half size there, the other
+    section axis, its full size)."""
+    sign = 1.0 if face[0] == "+" else -1.0
+    if face[1] == "z":
+        return f.z * sign, f.height / 2, f.y, f.width
+    return f.y * sign, f.width / 2, f.z, f.height
+
+
+def curve_legs(f):
+    c = f.curve
+    _g, half, _o, _os = _face_axes(f, c.toward)
+    return c.legs if c.legs > 0 else 2 * half
+
+
+@dataclass(frozen=True)
+class Arc:
+    """Axis of an ARCHED_AXIS member: straight leg Start -> p0 along t0,
+    circular arc p0 -> p1 about ``centre`` (axis ``k``, radius, swept angle
+    ``2 phi``), straight leg p1 -> End along t1. Beyond its ends the member
+    runs on straight along the end tangent (a joint may extend it)."""
+    g: Vec          # unit direction the arch bows towards (chord frame)
+    k: Vec          # unit bend axis: t0 turned about k by 2 phi gives t1
+    phi: float      # angle between each leg and the chord (radians)
+    legs: float
+    radius: float
+    centre: Vec
+    p0: Vec
+    p1: Vec
+    t0: Vec
+    t1: Vec
+
+    def point(self, theta):
+        """Axis point at angle theta (0..2 phi) along the arc from p0."""
+        return self.centre + (self.p0 - self.centre).rotated(self.k, math.degrees(theta))
+
+    @property
+    def arc_length(self):
+        return self.radius * 2 * self.phi
+
+    def axis_length(self):
+        return 2 * self.legs + self.arc_length
+
+
+def _arch_rise(c, e, phi):
+    s, co = math.sin(phi), math.cos(phi)
+    return e * s + (c - 2 * e * co) * (1 - co) / (2 * s)
+
+
+def arc_of(f):
+    """Arc of an ARCHED_AXIS member frame (raises ValueError if its rise
+    cannot be drawn with its straight legs)."""
+    cv = f.curve
+    g, _half, _o, _os = _face_axes(f, cv.toward)
+    c, e, rise = f.length, curve_legs(f), cv.rise
+    if 2 * e >= c - TOL:
+        raise ValueError("straight ends (2 x %.1f) leave no room for the arch on a "
+                         "%.1f chord" % (e, c))
+    hi = math.pi / 2 - 1e-9     # 2 e < c, so every leg angle leaves a chord
+    if rise >= _arch_rise(c, e, hi) - TOL:
+        raise ValueError("rise %.1f is too big for a %.1f chord with %.1f straight ends"
+                         % (rise, c, e))
+    lo = 1e-12
+    for _ in range(200):
+        mid = (lo + hi) / 2
+        if _arch_rise(c, e, mid) < rise:
+            lo = mid
+        else:
+            hi = mid
+    phi = (lo + hi) / 2
+    co, si = math.cos(phi), math.sin(phi)
+    t0 = f.x * co + g * si
+    t1 = f.x * co - g * si
+    p0 = f.start + t0 * e
+    p1 = f.end - t1 * e
+    radius = (c - 2 * e * co) / (2 * si)
+    centre = f.start + f.x * (c / 2) + g * (rise - radius)
+    k = g.cross(f.x).normalized()
+    return Arc(g, k, phi, e, radius, centre, p0, p1, t0, t1)
+
+
+def end_frame(f, at_end):
+    """Straight frame a joint at one end of a member is laid out in. A
+    straight member is its own frame; an arched member's end frame runs
+    along the end's tangent (the straight leg), so every joint type works
+    on curved braces unchanged."""
+    if f.curve is None or f.curve.kind != ARCHED_AXIS:
+        return f
+    a = arc_of(f)
+    deg = math.degrees(a.phi) * (1.0 if at_end else -1.0)
+    x = f.x.rotated(a.k, deg)
+    y = f.y.rotated(a.k, deg)
+    z = f.z.rotated(a.k, deg)
+    start = f.end - x * f.length if at_end else f.start
+    return MemberFrame(start, x, y, z, f.length, f.width, f.height)
+
+
+@dataclass(frozen=True)
+class CurvedBody:
+    """Body of an ARCHED_AXIS member between two planes (None: the nominal
+    square end): leg prism, swept arc, leg prism. The planes must cut the
+    legs (a shoulder on the curve itself raises ValueError)."""
+    frame: MemberFrame
+    start_plane: Plane = None
+    end_plane: Plane = None
+
+    def parts(self):
+        f = self.frame
+        a = arc_of(f)
+        corners = rect_corners(0.0, 0.0, f.width, f.height)
+        f0, f1 = end_frame(f, False), end_frame(f, True)
+        sp = self.start_plane or Plane(f.start, a.t0)
+        ep = self.end_plane or Plane(f.end, a.t1)
+        try:
+            leg0 = clipped_prism(f.start, a.t0, f0.y, f0.z, corners, sp, Plane(a.p0, a.t0))
+            leg1 = clipped_prism(f.end, a.t1, f1.y, f1.z, corners, Plane(a.p1, a.t1), ep)
+        except ValueError:
+            raise ValueError("a joint's shoulder cuts into the curved part of the member; "
+                             "make its straight ends longer (now %.1f)" % a.legs) from None
+        section = tuple(a.p0 + f0.y * u + f0.z * v for u, v in corners)
+        return leg0, (section, a.centre, a.k, 2 * a.phi), leg1
+
+    def volume(self):
+        """Exact: the legs are hexahedra, the arc a rectangle swept about
+        the bend axis with its centroid on the arc (Pappus)."""
+        leg0, _arc, leg1 = self.parts()
+        a = arc_of(self.frame)
+        return (leg0.volume() + leg1.volume()
+                + self.frame.width * self.frame.height * a.arc_length)
+
+
+@dataclass(frozen=True)
+class Soffit:
+    """Arc cut into one face of an ARCHED_SOFFIT member (Fig 5.28): the
+    face is cut to a circular arc that leaves the face ``legs`` from each
+    nominal end and is ``rise`` deep at mid length. ``tool`` is the cutting
+    cylinder; ``removed`` the volume it takes out of the plain box."""
+    tool: Cyl
+    radius: float
+    chord: float
+    removed: float
+    centre: Vec
+    g: Vec
+
+
+def soffit_of(f):
+    cv = f.curve
+    g, half, o, osize = _face_axes(f, cv.toward)
+    e = curve_legs(f)
+    chord = f.length - 2 * e
+    if chord <= TOL:
+        raise ValueError("straight ends (2 x %.1f) leave no room for the arched "
+                         "soffit on a %.1f member" % (e, f.length))
+    s = cv.rise
+    if s >= 2 * half - TOL:
+        raise ValueError("soffit rise %.1f leaves no timber (member %.1f deep there)"
+                         % (s, 2 * half))
+    radius = (chord * chord / 4 + s * s) / (2 * s)
+    centre = f.start + f.x * (f.length / 2) + g * (half + radius - s)
+    tool = Cyl(centre - o * (osize / 2 + 1.0), centre + o * (osize / 2 + 1.0), radius)
+    theta = 2 * math.asin(min(1.0, chord / (2 * radius)))
+    removed = osize * radius * radius * (theta - math.sin(theta)) / 2
+    return Soffit(tool, radius, chord, removed, centre, g)
 
 
 # ------------------------------------------------------------ tile frame
@@ -952,11 +1165,26 @@ def plan_cuts(t, items):
             ep = cut.end_plane
         elif cut.end is False and sp is None:
             sp = cut.end_plane
-    body = member_body(t, sp, ep)
+    cv = t.curve
+    if cv is not None and cv.kind == ARCHED_AXIS:
+        for name, cut in items:
+            if cut.end is None:
+                errors.append("joint %s acts on the side of a curved member; a curved "
+                              "member takes joints at its ends only" % name)
+        body = CurvedBody(t, sp, ep)
+        try:
+            body.parts()
+        except ValueError as e:
+            errors.append(str(e))
+            body = member_body(t, sp, ep)
+    else:
+        body = member_body(t, sp, ep)
     jw = jowl_solid(t, sp, ep)
     adds = [s for _, c in items for s in c.adds]
     subs = [s for _, c in items for s in c.subs]
     pre = [s for _, c in items for s in c.pre_subs]
+    if cv is not None and cv.kind == ARCHED_SOFFIT:
+        pre = [soffit_of(t).tool] + pre
     warnings.extend(cut_conflicts(items))
     for name, cut in items:
         warnings.extend("%s: %s" % (name, w) for w in cut.warnings)

@@ -96,6 +96,11 @@ def pick_joint(first, second):
     # the pick must actually build here; else the first offered type that does
     # (a brace lapped onto a post face is oblique but no brace tenon)
     order = [(jt, how)] + [o for o in offered if o[0] is not jt]
+    if want == "BraceTenon":
+        # a brace out of the plane square to the face: the compound brace
+        # before any plain (oblique) mortise and tenon
+        comp = [o for o in order if o[0].NAME == "CompoundBrace"]
+        order = order[:1] + comp + [o for o in order[1:] if o not in comp]
     trad = traditions.get(features.default_tradition(first.Document))
     for cand, chow in order:
         x, y = (b, a) if chow == "swap" else (a, b)

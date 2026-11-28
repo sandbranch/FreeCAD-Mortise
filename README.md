@@ -6,14 +6,17 @@ joint on it follows, with no broken dependency graph.
 
 ![A small frame: two posts, a girt tenoned into both, a blind-tenoned tie](docs/images/mortise_frame_iso.png)
 
-**Status: step 3 of 4 under way** (see `CLAUDE.md` for the pathway):
+**Status: step 4 of 4 under way** (see `CLAUDE.md` for the pathway):
 straight rectangular timbers and a joint library: mortise and tenon
 (through, blind, housed, with drawbored pegs), tusk tenon (wedged through
 tenon), half laps (cross, end and tee lap), the splayed scarf, and from
 step 3 the angled brace tenon, halved scarfs (face-halved and bladed,
 edge-halved with bridled abutments, plain), the bridle scarf, the notched
 lap, the tie beam to wall plate cog and lapped dovetail, the jowl post
-and the English tying joint (jowl post, plate and tie beam). Joint
+and the English tying joint (jowl post, plate and tie beam), and from
+step 4 braces at compound angles (housed and tenoned, e.g. a corner brace
+skewed in plan or a wind brace into an upright purlin) and curved braces
+(an arched axis, or an arched soffit as in TRADA Fig 5.28). Joint
 proportions come from a
 swappable **tradition**; the first real one is UK green oak practice after
 TRADA's *Green oak in construction* (2007). Tested on FreeCAD 1.1.4
@@ -37,6 +40,10 @@ TRADA's *Green oak in construction* (2007). Tested on FreeCAD 1.1.4
 | ![Jowl post under a wall plate and a tie beam cogged over it](docs/images/joint_english_tying.png) | ![Jowl post with a tenon into the plate and a taller one from the jowl into the tie; plate with the cog housing; tie above](docs/images/joint_english_tying_exploded.png) |
 | **From below: tie and plate undersides** | **Notched lap, brace on a post face (Fig 5.24)** |
 | ![Tie underside with the cog slot and the mortise, plate underside with the post tenon mortise](docs/images/joint_english_tying_below.png) | ![Brace let into the post face, end cut parallel to the post, shoulder square to it, one peg](docs/images/joint_notched_lap.png) |
+| **Compound brace, skewed in plan, housed** | **Wind brace into an upright purlin** |
+| ![Brace skewed in plan, housed 15 mm, its tenon cheeks square to the post face, two pegs; apart below](docs/images/joint_compound_brace.png) | ![Wind brace in a 40 deg roof plane tenoned into the vertical face of a purlin, one peg](docs/images/joint_compound_wind_brace.png) |
+| **Arched brace (Fig 5.19)** | **Arched soffit, three pegs at the tie (Fig 5.28)** |
+| ![Curved brace between a post and a tie beam, brace tenons at both ends](docs/images/brace_arched.png) | ![Straight brace with its soffit cut to an arc, two pegs at the post, three at the tie](docs/images/brace_arched_soffit.png) |
 
 ## Install
 
@@ -127,6 +134,28 @@ side square to the face (TRADA Fig 5.23); `TenonDepth` (normal to the
 face, auto as a blind tenon), `Thickness`, `ThicknessOffset`,
 `MortiseClearance` and pegs as above, set `PegDistance` from the face and
 spread along it.
+
+Compound brace (`CompoundBrace`): any brace end against a face, also out
+of the plane square to that face (a corner brace skewed in plan, a wind
+brace in a roof plane into an upright purlin). The tenon's cheeks are cut
+square to the face, `Thickness` apart, its edges follow the brace or are
+cut square to the face, whichever keeps them inside the shoulder (TRADA
+Fig 5.23's acute-side rule applied to each edge); `ShoulderDepth` houses
+the whole brace section that deep by the same rule. So every section of
+the joint lies inside the one above it and the brace goes in square to the
+face. In the plane of the frame it builds exactly the brace tenon. Pegs
+run square into the receiving timber's side, drawbored. The Joint command
+offers it when the brace tenon cannot be made.
+
+Curved braces: a Member's `Curve` is Straight, Arched axis (grown curved
+stock: the section follows a circular arc from Start to End bowing
+`Rise` towards `CurveFace`) or Arched soffit (a straight timber whose
+`CurveFace` is cut to an arc `Rise` deep at mid length, as the collar brace
+of TRADA Fig 5.28). `StraightEnds` (auto the section size) stays straight
+at each end; joints on an arched brace are laid out along that end's
+tangent, so every end joint type works on it. Draw the brace from face to
+face; a shoulder landing on the curve itself is refused with advice. A
+curved member takes joints at its ends only.
 
 Halved scarf: `ScarfPlane` Width = face-halved (each piece keeps its full
 depth), Height = edge-halved; `ScarfEnds` Bladed (a thin blade on each tip
@@ -285,13 +314,14 @@ App.ActiveDocument.recompute()
 
 ```sh
 python3 -m pytest tests              # pure core, joint types, traditions; no FreeCAD needed
-tests/run_freecad_tests.sh           # headless, joint library, step 3, tying joints and GUI tests in Flatpak FreeCAD
+tests/run_freecad_tests.sh           # headless, joint library, step 3, tying joints, step 4 and GUI tests in Flatpak FreeCAD
 ```
 
 The FreeCAD runner caps memory at 2 GB, runs the GUI test under `xvfb-run`
 and greps success markers (FreeCAD exits 0 even on exceptions). Logs and
 screenshots go to `tests/out/`; `tests/shots_tying.py` redraws the tie
-lap, jowl and tying joint pictures from the GUI test's saved document. `.github/workflows/test.yml` runs pytest
+lap, jowl and tying joint pictures from the GUI test's saved document,
+`tests/shots_step4.py` the step 4 brace pictures. `.github/workflows/test.yml` runs pytest
 and the same FreeCAD suites against the official FreeCAD 1.1.4 AppImage
 (extracted, cached), grepping the same markers.
 

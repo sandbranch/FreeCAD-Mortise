@@ -59,10 +59,10 @@ def test_types_offered_per_kind():
     tie = [("Cog", "ok"), ("LappedDovetail", "ok")]   # step 3, TRADA Fig 5.27
     assert names[core.END_SIDE] == [("MortiseTenon", "ok"), ("TuskTenon", "ok"),
                                     ("HalfLap", "ok"), ("BraceTenon", "ok")] + tie + [
-                                        ("NotchedLap", "ok")]
+                                        ("NotchedLap", "ok"), ("CompoundBrace", "ok")]
     assert names[core.SIDE_END] == [("MortiseTenon", "swap"), ("TuskTenon", "swap"),
                                     ("HalfLap", "ok"), ("BraceTenon", "swap")] + tie + [
-                                        ("NotchedLap", "swap")]
+                                        ("NotchedLap", "swap"), ("CompoundBrace", "swap")]
     assert names[core.CROSSING] == [("HalfLap", "ok")] + tie
     assert names[core.CORNER] == [("HalfLap", "ok")]
     assert names[core.COLLINEAR] == [("Scarf", "ok"), ("HalvedScarf", "ok"),

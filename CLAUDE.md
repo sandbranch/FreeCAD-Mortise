@@ -843,3 +843,140 @@ chosen; it now swaps them.
 - The jowl is edited on the Member (property editor); the timber task
   panel does not show it yet.
 - Curved braces and the long tenons of Fig 5.28 belong to step 4.
+
+
+### Step 4 (2026-11-29): braces at compound angles, curved braces
+
+**CI.** The push of f9da647 ran green on GitHub (pytest 70; headless 399,
+joints 435, step 3 284, tying 550, GUI 124, all with their markers):
+https://github.com/sandbranch/FreeCAD-Mortise/actions/runs/46198692307.
+The workflow now also runs `fc_step4_test.py`.
+
+**Book re-checked for curved braces** (text and Figs 5.15-5.20 on p46, Fig
+5.28 on p49, rendered): curved timbers essential for wind braces and wall
+bracing, green oak cannot be bent or laminated so curves are grown stock
+(p57); curved arch braces are cut by hand even in automated shops (p58);
+the Shakespeare's Globe wind braces open wedge-shaped gaps at their ends
+from shrinkage across the brace width (p106 Fig 9.1.7); the Weald and
+Downland frames use curved stock air-dried, shaped parallel to the grain,
+and curved wind braces above the principal rafters (p116); curved or
+cambered members need shape tolerances agreed with the supplier (p155);
+arched braces: curved paired braces forming an arch between post and tie
+or collar (glossary p172, Fig 5.19). Fig 5.28 (collar brace) shows a brace
+with a straight back and a curved soffit, long tenons into collar and
+rafter with a line of pegs. No radii, rises or compound brace geometry
+anywhere: the arc shapes and the compound rule below are chosen.
+
+**Compound brace** (`joints/compound_brace.py`, type `CompoundBrace`,
+appended to the registry). compas_wood's approach (CLAUDE.md "compas_wood,
+briefly") is to write each joint once as a tile in a connection frame and
+map it in; here the tile is written in the face frame (nu normal depth,
+mu along the receiving member, omega across it) and every side of the
+joint is a half-plane in (mu, omega) whose offset changes linearly with
+nu. Rule (generalising Fig 5.23, chosen): the brace's two depth faces
+each follow the brace or are cut square to the face, whichever keeps the
+tenon inside the shoulder footprint (that is Fig 5.23's acute-side rule
+applied per edge); the cheeks are cut square to the face, `Thickness`
+apart measured in the face (an ordinary slot however the brace is
+skewed); `ShoulderDepth` houses the whole brace section by the same
+follow-or-square rule. Opposite sides stay parallel, so each section is a
+parallelogram and the housing and the tenon are one convex hexahedron
+each at any angle (the edges meet at depth = brace depth / |dax . n|, the
+"too deep" limit). Consequence, verified on the OCCT shapes: every section
+lies inside the one above it, so the brace can be withdrawn square to the
+face (pulled 0.2 to L + 20 mm along the face normal: overlap 0.000000 in
+all 12 compound steps), while an oblique plain mortise and tenon pulled 10
+mm the same way hits the post (20114 mm^3, the control). In the plane of
+the frame it is exactly Fig 5.23: post and brace volumes equal those of
+`BraceTenon` to 1e-6 mm^3 (pure and OCCT). Pegs run square into the
+receiving member's side (along omega), spread along the receiving member
+on the tenon's mid-plane, and are checked against both edges over their
+whole run between the cheeks (edges may lean in omega). `BraceTenon` is
+unchanged; the Joint command tries `CompoundBrace` right after it.
+
+**Curved braces** (A3 kept: geometry from Member parameters only). Member
+properties `Curve` (Straight / Arched axis / Arched soffit), `Rise`,
+`CurveFace`, `StraightEnds` (auto the section size in the plane of the
+curve); result `AxisLength`. Old files: `Curve` defaults to Straight.
+- *Arched axis* (`core.Curve`, `core.arc_of`): straight leg from Start,
+  circular arc, straight leg into End, tangent-continuous, symmetric; the
+  leg angle phi solves rise = e sin(phi) + (c - 2e cos(phi))(1 - cos(phi)) /
+  (2 sin(phi)) by bisection. `core.end_frame(f, at_end)` is the straight
+  frame along an end's leg; `features.joint_frames` hands it to the joint
+  type for whichever end meets the partner (from the chord connection),
+  so every end joint type works on curved braces unchanged. The body
+  (`core.CurvedBody`) is leg prism + rectangle revolved about the bend axis
+  (exact OCCT surface of revolution) + leg prism, clipped by the joints'
+  end planes; its volume is exact (hexahedra + Pappus). Why straight legs:
+  a straight tenon laid along the chord or the end tangent of a pure arc
+  does not meet the curved body cleanly at the shoulder (the arc leaves
+  the tangent by d^2 / 2R, about 1 mm for d = 75, R = 3000); framers lay
+  the tenon out on the straight end of curved stock. A shoulder plane that
+  lands on the curve itself is an error with advice (lengthen
+  `StraightEnds`); a joint on the side of a curved member is refused.
+- *Arched soffit* (`core.soffit_of`): a straight timber whose `CurveFace`
+  is cut by a cylinder (exact OCCT) to an arc that leaves the face
+  `StraightEnds` from each nominal end and is `Rise` deep at mid length;
+  applied as a pre-cut, so tenons are never cut by it. Removed volume
+  analytic (circular segment x width).
+
+**Verification (2026-11-29, Flatpak FreeCAD 1.1.4):**
+- `python3 -m pytest tests`: 91 passed (21 new in
+  `tests/test_step4_braces.py`: compound == Fig 5.23 in plane for three
+  braces x three option sets; nested sections (square withdrawal) for
+  three skewed braces with and without housing; cheeks square to the face
+  and T apart; pegs square into the post side, drawbore along the face
+  normal; errors (too oblique, too deep, tenon wider than the footprint,
+  peg into the housing shoulder); wind brace into an upright purlin
+  (refused by BraceTenon, made by CompoundBrace); arc rise, tangency, end
+  frames, Pappus; soffit arc against a numerical integral to 1e-6; side
+  joint on a curved member refused; shoulder on the curve refused).
+- `tests/run_freecad_tests.sh step4`: 435 checks, 0 failed
+  (`MORTISE_STEP4_OK`). X: in-plane equality and the withdrawal control.
+  C: 10 compound steps (skew 20.8 and 35 deg, rolled 25, housed 15 and 10,
+  falling, sections, post moved, post rolled 20 with the brace aimed at
+  its axis, explicit depth/clearance/offset) plus two refusals; per step
+  clean recompute, valid single solids, zero interference, post void ==
+  housing + mortise + peg holes outside them (holes measured by OCCT
+  common of the pure solids), brace inside the post == housing + tenon -
+  its holes, void - inside == clearance + holes, brace == body to the face
+  + housing + tenon - holes, square withdrawal. W: wind brace in a 40 deg
+  roof into an upright purlin (housing refused there: its footprint at 60
+  deg off square is longer than the purlin is deep), explicit sizes, roof
+  moved. K: plain arched member == w h x axis length to 1e-6 relative;
+  arched brace between post and tie with a BraceTenon at each end through
+  7 steps (rise 80, 140 refused with auto legs then built with 220, bowing
+  the other way, section 120 x 160, frame moved, frame turned 35 deg (post
+  Roll 35), straight ends 10 refused, recovered); OCCT body == legs +
+  Pappus to 1e-3 mm^3, the arc midpoint inside and the face h/2 from it;
+  side joint refused. S: arched soffit brace (Fig 5.28: three pegs at the
+  tie, p49 note in the summary) through 4 steps: body == box - segment,
+  depth at mid length == h - rise (measured on a 0.02 mm slice), one
+  cylindrical soffit face of the computed radius. KW: curved wind brace
+  with a compound tenon into the upright purlin, withdrawn square. R: five
+  documents saved, reopened clean, full recompute identical, undo/redo of
+  a rise edit and of a housing edit.
+- Screenshots looked at (`docs/images/joint_compound_brace.png`,
+  `_top`, `joint_compound_wind_brace.png`, `brace_arched.png`,
+  `brace_arched_soffit.png`, `joint_brace_arched_post.png`): the skewed
+  brace's tenon runs square into the post while the brace body is skewed
+  (top view), with the housing step around it; the wind brace's slot is
+  square to the purlin face; the arched brace bows into the corner like
+  the braces of Figs 5.16 and 5.19; the soffit brace has a straight back
+  and an arched soffit between straight ends, as Fig 5.28.
+
+**Open questions:**
+- The compound rule (cheeks square to the face, edges follow-or-square)
+  is our generalisation; a framer may prefer cheeks parallel to the brace
+  faces (then the brace cannot go in square to the face) or a housing
+  with walls square to the face. Both would be options on the same tile.
+- Arcs only (no splines, no varying section); the rise is the axis
+  sagitta. A grown brace is irregular; the book only asks for tolerances
+  on the ideal shape (p155).
+- Auto `StraightEnds` = section size covers entries up to about 63 deg off
+  square; steeper ones need a longer straight end (the error says so).
+  Choosing it from the joints would make the Member depend on its joints
+  (not A3), so it stays a parameter.
+- Long tenons along the collar of Fig 5.28 (the tenon runs along the
+  receiving member, pegs in a line) are approximated by the brace tenon's
+  pegs spread along the face.

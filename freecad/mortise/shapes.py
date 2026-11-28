@@ -68,8 +68,30 @@ def cyl_solid(c):
     return Part.makeCylinder(c.radius, d.Length, vec(c.p0), d)
 
 
+def curved_solid(cb):
+    """Part.Solid of a core.CurvedBody: leg prism + rectangle swept about
+    the bend axis + leg prism, fused (the sweep is an exact surface of
+    revolution, so the arc is not faceted)."""
+    leg0, (section, centre, axis, angle), leg1 = cb.parts()
+    pts = [vec(p) for p in section]
+    face = Part.Face(Part.makePolygon(pts + [pts[0]]))
+    import math
+    arc = face.revolve(vec(centre), vec(axis), math.degrees(angle))
+    if arc.ShapeType != "Solid":
+        arc = Part.Solid(arc) if arc.ShapeType == "Shell" else arc.Solids[0]
+    parts = [arc]
+    for leg in (leg0, leg1):
+        parts.append(hexa_solid(leg))
+    shape = parts[0].fuse(parts[1:]).removeSplitter()
+    if len(shape.Solids) == 1:
+        shape = shape.Solids[0]
+    return shape
+
+
 def solid(s):
     """OCCT solid of any core solid."""
+    if isinstance(s, core.CurvedBody):
+        return curved_solid(s)
     if isinstance(s, core.Cyl):
         return cyl_solid(s)
     if isinstance(s, core.Hexa):
@@ -93,9 +115,17 @@ def member_box(frame):
 
 
 def member_solid(frame, start_plane=None, end_plane=None):
-    """Body plus jowl, unmachined, between two planes (default: the nominal
-    ends)."""
+    """Body plus jowl (or its curve), unmachined, between two planes
+    (default: the nominal ends)."""
+    cv = frame.curve
+    if cv is not None and cv.kind == core.ARCHED_AXIS:
+        return curved_solid(core.CurvedBody(frame, start_plane, end_plane))
     shape = hexa_solid(core.member_body(frame, start_plane, end_plane))
+    if cv is not None and cv.kind == core.ARCHED_SOFFIT:
+        shape = shape.cut(cyl_solid(core.soffit_of(frame).tool)).removeSplitter()
+        if len(shape.Solids) == 1:
+            shape = shape.Solids[0]
+        return shape
     jw = core.jowl_solid(frame, start_plane, end_plane)
     if jw is not None:
         shape = shape.fuse(poly_solid(jw)).removeSplitter()
@@ -107,7 +137,7 @@ def member_solid(frame, start_plane=None, end_plane=None):
 def member_shape(plan):
     """Final machined solid of one member from a core.MemberPlan: body and
     jowl, minus the pre-cuts, plus tenons and laps, minus every other cut."""
-    shape = hexa_solid(plan.body)
+    shape = solid(plan.body)
     extras = getattr(plan, "extras", [])
     pre = getattr(plan, "pre_cuts", [])
     if extras:
