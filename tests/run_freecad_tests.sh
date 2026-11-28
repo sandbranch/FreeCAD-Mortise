@@ -6,7 +6,7 @@
 # success marker line that is grepped here.
 # The GUI test needs a real X server: Qt's offscreen platform in this
 # Flatpak has no OpenGL and saveImage() hangs, so it runs under xvfb-run.
-# Usage: tests/run_freecad_tests.sh [headless|gui]
+# Usage: tests/run_freecad_tests.sh [headless|joints|gui]
 set -u
 cd "$(dirname "$0")/.."
 CAP="systemd-run --user --scope -q -p MemoryMax=2G -p MemorySwapMax=0"
@@ -18,6 +18,13 @@ if [ "$which" = all ] || [ "$which" = headless ]; then
       "$PWD/tests/fc_headless_test.py" >tests/out/fc_headless_stdout.txt 2>&1
   grep -E "FAIL|EXCEPTION|Traceback|Error|== [0-9]+ failed|MORTISE_" tests/out/fc_headless_test.txt
   grep -q MORTISE_HEADLESS_OK tests/out/fc_headless_test.txt || status=1
+fi
+
+if [ "$which" = all ] || [ "$which" = joints ]; then
+  timeout 900 $CAP flatpak run --command=FreeCADCmd org.freecad.FreeCAD \
+      "$PWD/tests/fc_joints_test.py" >tests/out/fc_joints_stdout.txt 2>&1
+  grep -E "FAIL|EXCEPTION|Traceback|== [0-9]+ failed|MORTISE_" tests/out/fc_joints_test.txt
+  grep -q MORTISE_JOINTS_OK tests/out/fc_joints_test.txt || status=1
 fi
 
 if [ "$which" = all ] || [ "$which" = gui ]; then

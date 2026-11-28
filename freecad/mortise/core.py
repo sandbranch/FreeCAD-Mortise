@@ -353,7 +353,16 @@ hexa_overlap = convex_overlap  # step 1 name
 def line_box_span(frame, p, d):
     """Parameter range (s0, s1) of the line p + s d inside a member's box
     (slab method), or None if the line misses it."""
-    lo, hi = -math.inf, math.inf
+    ex = line_box_exits(frame, p, d)
+    return None if ex is None else (ex[0], ex[2])
+
+
+def line_box_exits(frame, p, d):
+    """(s0, n0, s1, n1): where the line p + s d enters and leaves a
+    member's box and the outward normals of the faces it crosses there,
+    or None if it misses the box."""
+    axes = (frame.x, frame.y, frame.z)
+    lo, hi, nlo, nhi = -math.inf, math.inf, None, None
     lp = frame.to_local(p)
     ld = Vec(d.dot(frame.x), d.dot(frame.y), d.dot(frame.z))
     bounds = ((0.0, frame.length), (-frame.width / 2, frame.width / 2),
@@ -365,10 +374,18 @@ def line_box_span(frame, p, d):
                 return None
             continue
         s0, s1 = (a - lp[k]) / ld[k], (b - lp[k]) / ld[k]
-        lo, hi = max(lo, min(s0, s1)), min(hi, max(s0, s1))
+        n0, n1 = -axes[k], axes[k]
+        if s0 > s1:
+            s0, s1, n0, n1 = s1, s0, n1, n0
+        if s0 > lo:
+            lo, nlo = s0, n0
+        if s1 < hi:
+            hi, nhi = s1, n1
     if hi - lo < TOL:
         return None
-    return lo, hi
+    return lo, nlo, hi, nhi
+
+
 
 
 # ------------------------------------------------------------ connections

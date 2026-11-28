@@ -154,13 +154,23 @@ def auto(value, fallback):
 
 def through_peg(frame, centre, direction, radius, overshoot=1.0):
     """Peg hole through a whole member box along a line. Returns (tool,
-    region, peg): the tool reaches past both faces, the region and the peg
-    are flush with them. None if the line misses the member."""
-    span = core.line_box_span(frame, centre, direction)
-    if span is None:
+    region, peg, exit normals): the tool reaches past both faces far enough
+    that its flat end clears a face it meets obliquely (r tan of the angle,
+    plus ``overshoot``), the region runs to where the axis crosses the
+    faces, and the peg stops short so no part of its end pokes out. None if
+    the line misses the member."""
+    ex = core.line_box_exits(frame, centre, direction)
+    if ex is None:
         return None
-    s0, s1 = span
-    tool = core.Cyl(centre + direction * (s0 - overshoot),
-                    centre + direction * (s1 + overshoot), radius)
+    s0, n0, s1, n1 = ex
+
+    def lean(n):
+        c = abs(n.dot(direction))
+        return radius * (1.0 - c * c) ** 0.5 / c if c > core.EPS else 0.0
+
+    l0, l1 = lean(n0), lean(n1)
+    tool = core.Cyl(centre + direction * (s0 - overshoot - l0),
+                    centre + direction * (s1 + overshoot + l1), radius)
     region = core.Cyl(centre + direction * s0, centre + direction * s1, radius)
-    return tool, region, region
+    peg = core.Cyl(centre + direction * (s0 + l0), centre + direction * (s1 - l1), radius)
+    return tool, region, peg, (n0, n1)

@@ -91,7 +91,11 @@ def drawbore_pegs(t, m, lay, p, tenon_end_plane):
         hole = through_peg(m, c, y, r)
         if hole is None:
             raise ValueError("peg line misses the mortise member")
-        tool, region, peg = hole
+        tool, region, peg, normals = hole
+        if any(nn.dot(lay.face_normal) > 1 - 1e-9 for nn in normals):
+            raise ValueError("peg hole would come out of the entry face, under "
+                             "the tenon member (oblique entry): move the peg "
+                             "deeper (PegDistance) or use fewer pegs")
         m_tools.append(tool)
         m_regs.append(region)
         pegs.append(peg)
