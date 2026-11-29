@@ -460,8 +460,9 @@ and the same FreeCAD suites against the official FreeCAD 1.1.4 AppImage
 ## Credits
 
 - compas_timber (Gramazio Kohler Research, ETH Zurich, MIT): its reading
-  of the BTLx reference sides and of the JackRafterCut, Drilling, Tenon and
-  Mortise parameters is ported in `freecad/mortise/btlx.py`; notice in
+  of the BTLx reference sides and of the JackRafterCut, Drilling, Tenon,
+  Mortise, Lap, BirdsMouth and SimpleScarf parameters is ported in
+  `freecad/mortise/btlx.py`; notice in
   `THIRD-PARTY-NOTICES`.
 - compas_wood (Petras Vestartas, EPFL IBOIS, MIT): the idea of writing each
   joint once as a tile in a connection frame.

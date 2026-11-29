@@ -2,8 +2,8 @@ Third-party notices
 ===================
 
 freecad/mortise/btlx.py ports the BTLx reference-side frames and the
-geometry-from-parameters logic of the JackRafterCut, Drilling, Tenon and
-Mortise processings from compas_timber (https://github.com/gramaziokohler/compas_timber),
+geometry-from-parameters logic of the JackRafterCut, Drilling, Tenon,
+Mortise, Lap, BirdsMouth and SimpleScarf processings from compas_timber (https://github.com/gramaziokohler/compas_timber),
 used under the MIT licence:
 
 MIT License
