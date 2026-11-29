@@ -281,6 +281,29 @@ class CutListCommand:
         App.Console.PrintMessage(msg + "\n")
 
 
+class ReportCommand:
+    def GetResources(self):
+        return {"MenuText": "Frame report",
+                "ToolTip": "Write a one page HTML summary of the frame beside the saved "
+                           "document: overview, cut list, pegs, every joint with its "
+                           "tradition and where each proportion comes from, warnings"}
+
+    def IsActive(self):
+        return App.ActiveDocument is not None and not Gui.Control.activeDialog()
+
+    def Activated(self):
+        import os
+        doc = App.ActiveDocument
+        if not doc.FileName:
+            App.Console.PrintWarning("Mortise: save the document first; the report is "
+                                     "written beside it\n")
+            return
+        path = os.path.splitext(doc.FileName)[0] + "_report.html"
+        data = features.write_report(doc, path)
+        App.Console.PrintMessage("Mortise: frame report %s (%d joints, %d warnings)\n"
+                                 % (path, len(data["joints"]), len(data["warnings"])))
+
+
 class ShopDrawingsCommand:
     def GetResources(self):
         return {"MenuText": "Shop drawings",
@@ -338,6 +361,7 @@ Gui.addCommand("Mortise_NewTimber", NewTimberCommand())
 Gui.addCommand("Mortise_ExportBTLx", ExportBTLxCommand())
 Gui.addCommand("Mortise_ShopDrawings", ShopDrawingsCommand())
 Gui.addCommand("Mortise_CutList", CutListCommand())
+Gui.addCommand("Mortise_Report", ReportCommand())
 Gui.addCommand("Mortise_BoxFrame", BoxFrameCommand())
 Gui.addCommand("Mortise_Joint", JointCommand())
 Gui.addCommand("Mortise_MortiseTenon", MortiseTenonCommand())
@@ -348,5 +372,5 @@ Gui.addCommand("Mortise_TyingJoint", TyingJointCommand())
 TOOLBAR = ["Mortise_NewTimber", "Mortise_Joint", "Mortise_MortiseTenon",
            "Mortise_TyingJoint"]
 MENU = TOOLBAR + ["Separator", "Mortise_BoxFrame", "Separator", "Mortise_CutList",
-                  "Mortise_ShopDrawings", "Mortise_ExportBTLx",
+                  "Mortise_Report", "Mortise_ShopDrawings", "Mortise_ExportBTLx",
                   "Separator", "Mortise_Tradition", "Mortise_RepairLinks"]

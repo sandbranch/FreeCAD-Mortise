@@ -294,3 +294,38 @@ def get(name):
 def of(p):
     """Tradition of a joint parameter dict (missing key: the default)."""
     return get(p.get("Tradition") or DEFAULT)
+
+
+class _Recorder:
+    """A tradition that notes every rule key asked for (report)."""
+
+    def __init__(self, t):
+        self._t = t
+        self.used = []
+
+    def __getattr__(self, name):
+        return getattr(self._t, name)
+
+    def get(self, key, **ctx):
+        if key not in self.used:
+            self.used.append(key)
+        return self._t.get(key, **ctx)
+
+
+class recording:
+    """Context manager: while active, joints laid out with this tradition
+    use a recorder (``.used``: the rule keys asked for, in order)."""
+
+    def __init__(self, name):
+        self.name = name
+        self.rec = None
+
+    def __enter__(self):
+        t = get(self.name)
+        self.rec = _Recorder(t)
+        BY_NAME[self.name] = self.rec
+        return self.rec
+
+    def __exit__(self, *exc):
+        BY_NAME[self.name] = self.rec._t
+        return False

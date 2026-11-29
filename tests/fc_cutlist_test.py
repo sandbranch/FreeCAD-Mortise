@@ -162,6 +162,39 @@ def main():
         % (rb["Length (mm)"], proj))
     for d in (doc, cdoc, wdoc):
         App.closeDocument(d.Name)
+
+    # ------------------------------------------------------------ R
+    log("\n== R: frame report (HTML) for a one bay frame with principal trusses")
+    rd = App.newDocument("ReportR")
+    features.make_box_frame(rd, bays=1, roof="Principal trusses")
+    rd.recompute()
+    path = os.path.join(fc.OUT, "frame_report.html")
+    data = features.write_report(rd, path)
+    h = open(path, encoding="utf-8").read()
+    ts = [o for o in rd.Objects if features.is_type(o, features.Timber)]
+    js = [o for o in rd.Objects if features.is_type(o, features.Joint)]
+    chk(all((">%s<" % t.Label) in h for t in ts), "every timber in the cut list (%d)" % len(ts))
+    chk(all((">%s<" % j.Label) in h for j in js), "every joint listed (%d)" % len(js))
+    chk(data["warnings"] == [] and "None: every timber" in h, "no warnings")
+    pegs = cutlist.peg_totals(features.cut_list(rd)) if hasattr(cutlist, "peg_totals") else None
+    tile = dict(data["summary"])
+    chk(tile["timbers"] == len(ts) and tile["joints"] == len(js),
+        "summary tiles: %s" % data["summary"])
+    keys = {(t, tr) for t, tr in data["rules"]}
+    types = {j.JointType for j in js}
+    chk({t for t, _tr in keys} == types,
+        "a rules table for every joint type used %s" % sorted(types))
+    st = [s_ for rules in data["rules"].values() for _k, s_, _src in rules]
+    chk(any(s_ == "sourced" for s_ in st) and any(s_ == "chosen" for s_ in st),
+        "rule statuses sourced and chosen both appear (%d rules)" % len(st))
+    mt = dict((k, s_) for k, s_, _ in data["rules"][("MortiseTenon", "TRADA green oak (UK)")])
+    chk(mt.get("peg_diameter") == "sourced" and mt.get("tenon_thickness") == "example",
+        "M&T: peg diameter sourced (p48), tenon thickness an example (Fig AIII.1)")
+    chk(len(data["polylines"]) > 500 and h.count("<path") == len(data["polylines"]),
+        "overview drawn from %d timber edges" % len(data["polylines"]))
+    chk("\u2014" not in h and "\u2013" not in h, "no em or en dashes in the page")
+    del pegs
+    App.closeDocument(rd.Name)
     return log.failures
 
 

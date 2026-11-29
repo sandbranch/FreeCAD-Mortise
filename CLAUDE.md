@@ -1817,3 +1817,34 @@ empty in the final OCCT rafter and inside the stock, 2 per common rafter)
 and S (splayed scarf: SimpleScarf region empty in each OCCT half and in
 the stock, 8 Drillings, nothing left out); `btlx_roof.btlx` and
 `btlx_scarf.btlx` validate against 2.3.1 (`BTLX_VALID`), also in CI.
+
+### Step 4, piece 13 (2026-11-29): frame summary report (task 5)
+
+`freecad/mortise/report.py` (pure): `html(data)` builds one self-contained
+HTML page (inline CSS, inline SVG, no scripts): summary tiles, warnings,
+an isometric overview (`iso_svg`, drawn from 3D polylines, so no GUI or
+screenshot is needed), cut list, pegs and wedges, totals, a joint table
+(label, type, members, tradition, built summary) and, per (joint type,
+tradition), the rule keys the type asked its tradition for with status
+(sourced / example / chosen / inherited) and source, plus the traditions'
+citations. HTML rather than PDF: no PDF library ships with FreeCAD's
+Python and a browser prints the page; chosen.
+`traditions.recording(name)`: a context manager that swaps the tradition
+for a recorder while a joint is laid out, so the report lists exactly the
+rules each type consulted (an explicit property value still consults the
+rule; the report says "asked", not "used"). Types that consult none
+(Birdsmouth, Trench, HalfLap, Cog) say so ("built from where the members
+are drawn"). `features.frame_report(doc)` collects the data (cut list,
+timber warnings and invalid states, joint result warnings, edges of every
+timber's final shape discretised at 2 mm), `features.write_report`; command
+`Mortise_Report` (menu, after Cut list) writes `<document>_report.html`
+beside a saved document.
+
+**Verification:** pytest 159 passed (`tests/test_report.py`: every section
+and row, status classes and the tally, escaping of warnings, overview inside
+its box, empty overview, a type without rules). `run_freecad_tests.sh
+cutlist` 0 failed, new R: one bay frame with principal trusses, the page
+names every timber and every joint, no warnings, a rules table for every
+joint type used, M&T peg diameter sourced and tenon thickness an example,
+the overview drawn from every edge, no em or en dash in the page. Looked
+at in headless Chrome (`docs/images/frame_report.png`).

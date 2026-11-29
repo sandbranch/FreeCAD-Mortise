@@ -263,6 +263,18 @@ TechDraw, plus the overlay, frame and title block as DXF entities),
 from the views' edges headless. The command writes `<document>_<page>.dxf`
 beside a saved document.
 
+Frame report (**Mortise > Frame report**, or `features.write_report(doc,
+path)`): one self-contained HTML page beside the saved document
+(`<document>_report.html`): summary tiles (timbers, joints, pegs, oak
+volume, warnings), every warning, an isometric overview drawn from the
+built timbers' edges (no GUI needed), the cut list, pegs and wedges,
+totals, every joint with its members, tradition and what was built, and
+per joint type and tradition the rules it asked the tradition for, each
+marked sourced, example, chosen or inherited with its source. Print it
+from a browser for a PDF.
+
+![Frame report: summary tiles, no warnings, isometric overview, cut list](docs/images/frame_report.png)
+
 BTLx export (**Mortise > Export BTLx**, or `features.export_btlx(doc,
 path)`): BTLx 2.3.1, the design2machine timber CNC exchange format
 (schema and manual at design2machine.com/btlx). Each timber becomes a part
@@ -433,6 +445,7 @@ App.ActiveDocument.recompute()
   Python).
 - `freecad/mortise/drawings.py`: TechDraw shop drawing pages, DXF/SVG export.
 - `freecad/mortise/dimlayout.py`: dimension label placement (pure; running, per joint and chain).
+- `freecad/mortise/report.py`: the frame report page and its isometric overview (pure).
 - `freecad/mortise/sheet.py`: sheet primitives, dimension drawing, title block template, SVG and DXF output (pure).
 - `freecad/mortise/btlx.py`: BTLx parts, reference sides, processing
   readers and fitting, XML (pure Python).

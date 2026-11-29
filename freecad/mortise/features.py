@@ -479,6 +479,77 @@ def write_cut_list_csv(doc, path):
     return table
 
 
+def frame_report(doc, title=None, deflection=2.0):
+    """Data for report.html: the cut list, every joint with its tradition
+    and the tradition rules its type asked for (with their status and
+    source), warnings, and the timbers' edges as 3D polylines for the
+    overview."""
+    from . import cutlist, traditions
+    rows = cut_list(doc)
+    ts = [o for o in doc.Objects if is_type(o, Timber)]
+    js = [o for o in doc.Objects if is_type(o, Joint)]
+    warnings = []
+    for t in ts:
+        for w in t.Warnings:
+            warnings.append((t.Label, w))
+        if "Invalid" in t.State:
+            warnings.append((t.Label, "invalid: the timber did not build"))
+    jrows, rules, used_trads = [], {}, {}
+    for j in js:
+        params = params_of(j)
+        trad = params.get("Tradition") or traditions.DEFAULT
+        try:
+            with traditions.recording(trad) as rec:
+                r = result_of(j)
+            summary, jw = r.summary, list(r.warnings)
+        except ValueError as e:
+            summary, jw = "not built", [str(e)]
+            rec = None
+        for w in jw:
+            warnings.append((j.Label, w))
+        names = [m.Label.replace("Member", "") for m in (j.TenonMember, j.MortiseMember)
+                 if m is not None]
+        jrows.append({"label": j.Label, "type": j.JointType, "members": " / ".join(names),
+                      "tradition": trad, "summary": summary, "warnings": jw})
+        tobj = traditions.get(trad)
+        used_trads[trad] = tobj.citation
+        key = (j.JointType, trad)
+        rules.setdefault(key, [])
+        have = {k for k, _s, _c in rules[key]}
+        for k in (rec.used if rec else []):
+            if k in have:
+                continue
+            rule, owner = tobj.rule(k)
+            rules.setdefault(key, []).append((k, tobj.status(k), rule.source))
+            have.add(k)
+    polylines = []
+    for t in ts:
+        if t.Shape.isNull():
+            continue
+        for e in t.Shape.Edges:
+            try:
+                pts = e.discretize(Deflection=deflection)
+            except Exception:
+                continue
+            polylines.append(([(q.x, q.y, q.z) for q in pts], 0.6))
+    pegs = sum(r["Count"] for r in rows if r["Kind"] == "Total pegs")
+    vol = sum(r["Volume (m3)"] or 0 for r in rows if r["Kind"] == "Total volume")
+    summary = [("timbers", len(ts)), ("joints", len(js)), ("pegs", pegs),
+               ("oak, m3", "%.2f" % vol), ("warnings", len(warnings))]
+    return {"title": title or "Frame report: %s" % doc.Label, "document": doc.Label,
+            "summary": summary, "polylines": polylines, "cut_rows": rows, "joints": jrows,
+            "rules": rules, "traditions": used_trads, "warnings": warnings}
+
+
+def write_report(doc, path, title=None):
+    """The frame summary report (report.html) written to path."""
+    from . import report
+    data = frame_report(doc, title)
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(report.html(data))
+    return data
+
+
 def make_cut_list_sheet(doc, name="CutList"):
     """Write the cut list into a Spreadsheet (made, or cleared and
     refilled). Returns (sheet, rows)."""
