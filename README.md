@@ -384,6 +384,19 @@ lap, jowl and tying joint pictures from the GUI test's saved document,
 and the same FreeCAD suites against the official FreeCAD 1.1.4 AppImage
 (extracted, cached), grepping the same markers.
 
+## Credits
+
+- compas_timber (Gramazio Kohler Research, ETH Zurich, MIT): its reading
+  of the BTLx reference sides and of the JackRafterCut, Drilling, Tenon and
+  Mortise parameters is ported in `freecad/mortise/btlx.py`; notice in
+  `THIRD-PARTY-NOTICES`.
+- compas_wood (Petras Vestartas, EPFL IBOIS, MIT): the idea of writing each
+  joint once as a tile in a connection frame.
+- BTLx format, schema and manual: design2machine (not redistributed here;
+  the tests download the schema).
+- Joint rules and figures referred to by page: Ross, Mettem, Holloway,
+  *Green oak in construction*, TRADA Technology 2007.
+
 ## Licence
 
 LGPL-2.1-or-later, matching FreeCAD. See `LICENSE`.
