@@ -152,6 +152,11 @@ class Member(_Proxy):
              "end's tangent; 0 = auto (the section size in the plane of the curve)", 0)
         _add(obj, "App::PropertyLength", "AxisLength", "Member",
              "Length along the (possibly curved) axis (result)", mode=1)
+        _add(obj, "App::PropertyString", "Role", "Member",
+             "What the timber is in the frame (post, plate, sill, tie, brace, "
+             "windbrace, rafter, principal, collar, purlin, ridge); set by the "
+             "frame generator, read by the IFC export. Empty: judged from the "
+             "axis direction. No effect on the geometry")
 
     def execute(self, obj):
         f = frame_of(obj)
@@ -845,6 +850,7 @@ def make_box_frame(doc=None, bays=1, braces="Straight", sills=True, values=None,
         for prop, coords in (("Start", m.start), ("End", m.end)):
             for axis, c in zip("xyz", coords):
                 bind(mm, ".%s.%s" % (prop, axis), c)
+        mm.Role = m.role or ""
         bind(mm, "Width", m.width)
         bind(mm, "Height", m.height)
         bind(mm, "Roll", m.roll)

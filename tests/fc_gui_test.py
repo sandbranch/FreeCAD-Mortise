@@ -775,6 +775,20 @@ def run_step4(chk):
     cl = doc.getObject("CutList")
     chk(cl is not None and cl.get("A1") == "Kind" and os.path.exists(csvp),
         "Cut list command: sheet and %s" % os.path.basename(csvp))
+    ifcp = os.path.join(fc.OUT, "mortise_gui_step4.ifc")
+    if os.path.exists(ifcp):
+        os.remove(ifcp)
+    Gui.runCommand("Mortise_ExportIFC")
+    Gui.updateGui()
+    try:
+        import ifcopenshell
+        nt = len([o for o in doc.Objects if features.is_type(o, features.Timber)])
+        fi = ifcopenshell.open(ifcp)
+        nel = sum(len(fi.by_type(c)) for c in ("IfcColumn", "IfcBeam", "IfcMember"))
+        chk(nel == nt, "Export IFC command: %s with %d elements for %d timbers"
+            % (os.path.basename(ifcp), nel, nt))
+    except Exception as e:
+        chk(False, "Export IFC command: %s" % e)
     Gui.Selection.clearSelection()
     Gui.Selection.addSelection(doc.getObject("PostA0"))
     Gui.runCommand("Mortise_ShopDrawings")

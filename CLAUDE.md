@@ -1904,3 +1904,68 @@ the instruction to decide on a legacy step and fixtures
 `tests/run_freecad_tests.sh` all suites 0 failed including the new
 `legacy` suite (MORTISE_LEGACY_OK, also in the workflow) and the step 3
 fixture migration (M).
+
+### Step 4, piece 15 (2026-11-29): IFC export
+
+**C2 or direct, decided: direct.** Checked first: the Flatpak 1.1.4 and the
+official 1.1.4 AppImage the workflow uses both ship IfcOpenShell 0.8.4
+(`site-packages/ifcopenshell`, LGPL-3.0-or-later per the Flatpak's
+licence folder). FreeCAD's BIM exporter (`Mod/BIM/importers/exportIFC.py`)
+serialises a Part shape with `ifcopenshell.geom.serialise(schema,
+brep_string)` into an IfcAdvancedBrep; `freecad/mortise/ifc.py` uses the
+same call on each final Timber shape. C2 (Arch Structure as the Member)
+was not built: it changes what a Member is in every saved document (the
+legacy fixtures of piece 14), and the BIM exporter would write the
+Structure's plain extrusion unless the Timber were exported anyway.
+
+**What is written** (IFC4, millimetres; class per Member `Role`, a new
+string property set by `make_box_frame` from `frames.MemberDef.role`,
+empty for hand-made timbers, which are classed by axis: within 5 deg of
+vertical IfcColumn, of level IfcBeam, else IfcMember BRACE): posts
+IfcColumn COLUMN; plates, sills, ties, ridge IfcBeam BEAM; braces and wind
+braces IfcMember BRACE; rafters and principals RAFTER; collars COLLAR;
+purlins PURLIN. Placement = the member frame; body = the final shape moved
+into it; an Axis polyline on straight members; IfcMaterialProfileSetUsage
+(CardinalPoint 5) of a profile set per section with an
+IfcRectangleProfileDef and the material "Oak (green, TRADA)" (category
+wood) when every joint is TRADA; pset Mortise_Timber (section, stock
+length from the cut list, joints, notes, role) and Qto_*BaseQuantities
+(Length, CrossSectionArea, NetVolume). Pegs: IfcMechanicalFastener DOWEL
+(pset Mortise_Peg diameter and length), wedges USERDEFINED "wedge". Each
+Joint: IfcRelConnectsWithRealizingElements (pegs realizing, ConnectionType
+= joint type, Description = summary) or IfcRelConnectsElements without
+pegs. Each document group holding timbers (the box frame): an
+IfcElementAssembly RIGID_FRAME aggregating its timbers and their pegs, in
+the storey; other elements directly in the storey. Command
+`Mortise_ExportIFC` (menu after Export BTLx, `<document>.ifc`).
+
+**Found on the way (both verified in the IfcOpenShell 0.8.4 source or
+output):** `geometry.edit_object_placement(..., is_si=False)` scales the
+translation of the numpy matrix it is given in place (lines 115-117), so
+the body, moved by the same matrix afterwards, came out displaced by the
+translation x 0.999; the read-back bounding box check caught it (bodies
+off by up to 5.2 m with exact volumes); it now gets a copy. And
+IfcOpenShell's geometry kernel returns an advanced B-rep as loose faces
+(no shell or solid) in metres, so the test closes them into a solid
+(`Part.Solid(Part.Shell(faces))`, which must be closed) and scales by 1000
+before comparing.
+
+**Verification (Flatpak 1.1.4):** pytest +3 (`tests/test_ifc.py`: roles,
+axis rule, every role the frame generator uses has a class).
+`tests/run_freecad_tests.sh ifc` (new `fc_ifc_test.py`, also in the
+workflow), 0 failed, everything read back from the written file with a
+fresh `ifcopenshell.open`: F one bay frame with sills, curved braces and
+principal trusses: 41 elements for 41 timbers (4 columns, 7 beams, 12
+braces, 14 rafters, 2 collars, 2 purlins), every body closed with the
+timber's volume (worst 1.8e-14 relative) and bounding box (worst 5e-12
+mm), 56 DOWELs == the cut list's pegs with the pegs' volume and place,
+profile set usage with the member's section and green oak on every
+timber, 7 profile sets for 7 sections, one assembly with every timber and
+peg in the storey, 79 connections == 79 joints each with its pegs, stock
+length and net volume, placements == member frames, Axis on the 33
+straight timbers and advanced B-reps for the 8 curved braces,
+`ifcopenshell.validate` no errors. T: a tusk tenon's wedge as a
+USERDEFINED fastener of the wedge's volume, loose timbers in the storey,
+classed by axis. GUI: the Export IFC command writes the file with an
+element per timber. Legacy and frame suites unchanged (the new Role
+property has no effect on geometry).

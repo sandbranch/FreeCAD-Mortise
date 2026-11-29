@@ -357,7 +357,38 @@ class ExportBTLxCommand:
                                  % (path, len(parts), n, skipped))
 
 
+class ExportIFCCommand:
+    def GetResources(self):
+        return {"MenuText": "Export IFC",
+                "ToolTip": "Write <document>.ifc (IFC4) beside the saved document: "
+                           "every timber as a column, beam or member with its exact "
+                           "machined shape, wood material and section, pegs as "
+                           "fasteners, joints as connections, frames as assemblies "
+                           "(needs IfcOpenShell, shipped with FreeCAD's BIM workbench)"}
+
+    def IsActive(self):
+        doc = App.ActiveDocument
+        return doc is not None and bool(doc.FileName) and not Gui.Control.activeDialog()
+
+    def Activated(self):
+        import os
+        from . import ifc
+        if not ifc.available():
+            App.Console.PrintError("Mortise: IfcOpenShell is not available in this "
+                                   "FreeCAD, so no IFC can be written\n")
+            return
+        doc = App.ActiveDocument
+        path = os.path.splitext(doc.FileName)[0] + ".ifc"
+        n = ifc.export(doc, path)
+        App.Console.PrintMessage(
+            "Mortise: %s: %d columns, %d beams, %d members, %d pegs, %d wedges, "
+            "%d joints, %d assemblies\n" % (path, n["IfcColumn"], n["IfcBeam"],
+                                            n["IfcMember"], n["pegs"], n["wedges"],
+                                            n["connections"], n["assemblies"]))
+
+
 Gui.addCommand("Mortise_NewTimber", NewTimberCommand())
+Gui.addCommand("Mortise_ExportIFC", ExportIFCCommand())
 Gui.addCommand("Mortise_ExportBTLx", ExportBTLxCommand())
 Gui.addCommand("Mortise_ShopDrawings", ShopDrawingsCommand())
 Gui.addCommand("Mortise_CutList", CutListCommand())
@@ -373,4 +404,5 @@ TOOLBAR = ["Mortise_NewTimber", "Mortise_Joint", "Mortise_MortiseTenon",
            "Mortise_TyingJoint"]
 MENU = TOOLBAR + ["Separator", "Mortise_BoxFrame", "Separator", "Mortise_CutList",
                   "Mortise_Report", "Mortise_ShopDrawings", "Mortise_ExportBTLx",
+                  "Mortise_ExportIFC",
                   "Separator", "Mortise_Tradition", "Mortise_RepairLinks"]

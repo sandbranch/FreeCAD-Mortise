@@ -291,6 +291,21 @@ exported yet and is listed in each part's `NotExported` attribute. Every exporte
 parameters (a reader ported from compas_timber, MIT) against the joint's
 own solid, and the files validate against the published schema.
 
+IFC export (**Mortise > Export IFC**, or `ifc.export(doc, path)`): an IFC4
+file through IfcOpenShell, which ships with FreeCAD's BIM workbench. Each
+timber is an IfcColumn (posts), IfcBeam (plates, sills, ties, ridge) or
+IfcMember (braces, rafters, principals, collars, purlins) with its final
+machined shape as an exact B-rep (tenons, mortises, laps, peg holes,
+curved braces), placed in its member frame, with an Axis line, a wood
+material and its rectangular section (IfcMaterialProfileSetUsage), the
+stock length and net volume. Pegs and wedges are IfcMechanicalFasteners,
+each joint an IfcRelConnectsWithRealizingElements between its two timbers
+with its pegs, and a generated box frame an IfcElementAssembly. The class
+comes from the Member's `Role` (set by the frame generator) or, without
+one, from the axis direction. The tests read the file back with
+IfcOpenShell and compare every element's volume and position with the
+FreeCAD timbers.
+
 Halved scarf: `ScarfPlane` Width = face-halved (each piece keeps its full
 depth), Height = edge-halved; `ScarfEnds` Bladed (a thin blade on each tip
 goes into a slot in the other piece's abutment), Bridled (each tip is
@@ -459,6 +474,7 @@ object carries a hidden format number for later migration steps.
 - `freecad/mortise/dimlayout.py`: dimension label placement (pure; running, per joint and chain).
 - `freecad/mortise/report.py`: the frame report page and its isometric overview (pure).
 - `freecad/mortise/sheet.py`: sheet primitives, dimension drawing, title block template, SVG and DXF output (pure).
+- `freecad/mortise/ifc.py`: IFC4 export through IfcOpenShell.
 - `freecad/mortise/btlx.py`: BTLx parts, reference sides, processing
   readers and fitting, XML (pure Python).
 - `freecad/mortise/legacy.py`: property values that keep old documents' geometry (pure).
@@ -472,7 +488,7 @@ object carries a hidden format number for later migration steps.
 ```sh
 python3 -m pytest tests              # pure core, joint types, traditions, BTLx; no FreeCAD needed
                                      # (BTLx schema validation fetches the schema and needs lxml)
-tests/run_freecad_tests.sh           # headless, joint library, step 3, tying joints, step 4, frame, cut list, drawings, BTLx, old files and GUI tests in Flatpak FreeCAD
+tests/run_freecad_tests.sh           # headless, joint library, step 3, tying joints, step 4, frame, cut list, drawings, BTLx, old files, IFC and GUI tests in Flatpak FreeCAD
 ```
 
 The FreeCAD runner caps memory at 2 GB, runs the GUI test under `xvfb-run`
@@ -492,6 +508,8 @@ and the same FreeCAD suites against the official FreeCAD 1.1.4 AppImage
   `THIRD-PARTY-NOTICES`.
 - compas_wood (Petras Vestartas, EPFL IBOIS, MIT): the idea of writing each
   joint once as a tile in a connection frame.
+- IfcOpenShell (LGPL-3.0-or-later): writes and reads the IFC files; used
+  from FreeCAD's own installation, not bundled.
 - BTLx format, schema and manual: design2machine (not redistributed here;
   the tests download the schema).
 - Joint rules and figures referred to by page: Ross, Mettem, Holloway,
