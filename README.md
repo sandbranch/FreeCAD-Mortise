@@ -211,11 +211,13 @@ BTLx export (**Mortise > Export BTLx**, or `features.export_btlx(doc,
 path)`): BTLx 2.3.1, the design2machine timber CNC exchange format
 (schema and manual at design2machine.com/btlx). Each timber becomes a part
 (its stock box, placed in the project) with JackRafterCuts for plain end
-trims, Tenons and Mortises for square-entry mortise and tenons, and
-Drillings for peg holes square to a face. Everything else (laps, scarfs,
-brace tenons, compound braces, housings, cogs, dovetails, jowls, curved
-parts) is not exported yet and is listed in each part's `NotExported`
-attribute. Every exported processing is checked by rebuilding it from its
+trims, Tenons and Mortises for square-entry mortise and tenons (housed
+too), Laps for half laps at any crossing angle, housings, the cog's
+housings and slot and the halves of a plain halved scarf, and Drillings
+for peg holes, square to a face or at an angle. Everything else (oblique
+and brace tenons, compound braces, lapped dovetails, notched laps, bladed,
+bridled, splayed and bridle scarfs, jowls, curved parts) is not exported
+yet and is listed in each part's `NotExported` attribute. Every exported processing is checked by rebuilding it from its
 parameters (a reader ported from compas_timber, MIT) against the joint's
 own solid, and the files validate against the published schema.
 

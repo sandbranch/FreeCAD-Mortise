@@ -48,9 +48,27 @@ def _check_readers(pe, js):
         elif kind == "Mortise":
             box = btlx.mortise_box_from_params(part, prm["side"], prm["StartX"], prm["StartY"],
                                                prm["Angle"], prm["Length"], prm["Width"],
-                                               prm["Depth"])
-            reg = [s for s in cut.regions if not isinstance(s, core.Cyl)][0]
-            assert btlx._same_points(box, [part.to_part(p) for p in reg.vertices]), label
+                                               prm["Depth"], prm.get("StartDepth", 0.0))
+            regs = [s for s in cut.regions if not isinstance(s, core.Cyl)]
+            assert any(btlx._same_points(box, [part.to_part(p) for p in reg.vertices])
+                       for reg in regs), label
+        elif kind == "Lap":
+            limited = 'FaceLimitedFront="yes"' in prm["MachiningLimits"]
+            box = btlx.lap_box_from_params(part, prm["side"], prm["Orientation"], prm["StartX"],
+                                           prm["StartY"], prm["Angle"], prm["Inclination"],
+                                           prm["Slope"], prm["Length"], prm["Width"],
+                                           prm["Depth"], limited_front=limited)
+            regs = [s for s in cut.regions if not isinstance(s, core.Cyl)]
+            assert any(btlx._same_points(box, [part.to_part(p) for p in reg.vertices], 1e-5)
+                       for reg in regs), label
+        elif kind == "Drilling" and (prm["Angle"] != 0.0 or prm["Inclination"] != 90.0):
+            p0, u = btlx.drill_axis_from_params(part, prm["side"], prm["StartX"],
+                                                prm["StartY"], prm["Angle"], prm["Inclination"])
+            hits = [s for s in cut.subs if isinstance(s, core.Cyl)
+                    and (part.to_part(s.p0) - p0).cross(u).length < 1e-6
+                    and (part.to_part(s.p1) - p0).cross(u).length < 1e-6
+                    and abs(s.radius - prm["Diameter"] / 2) < 1e-12]
+            assert hits, label
         elif kind == "Drilling":
             a, b = btlx.drill_line_from_params(part, prm["side"], prm["StartX"], prm["StartY"])
             hits = [s for s in cut.subs if isinstance(s, core.Cyl)
@@ -141,3 +159,106 @@ def test_schema_rejects_a_broken_document():
     assert bad != xml and validate(bad)[0] is False
     bad2 = xml.replace("<Rotation>90</Rotation>", "<Rotation>200</Rotation>", 1)
     assert bad2 != xml and validate(bad2)[0] is False
+
+
+def _two(a, b, jtype, **kw):
+    r = joints.layout(jtype, a, b, **kw)
+    return {"A": (a, [("J", r, 0)]), "B": (b, [("J", r, 1)])}
+
+
+def _kinds_and_check(members):
+    ex = _export(members)
+    for pe, f, plan, js in ex:
+        _check_readers(pe, js)
+    return ({pe.part.name: sorted(k for k, _p, _l in pe.processings) for pe, *_ in ex},
+            {pe.part.name: pe.skipped for pe, *_ in ex}, ex)
+
+
+def _valid(ex):
+    xml = btlx.to_xml("T", [pe for pe, *_ in ex])
+    try:
+        ok, errors = validate(xml)
+    except ImportError:
+        pytest.skip("lxml not installed")
+    if ok is None:
+        pytest.skip("BTLx schema not reachable")
+    assert ok, errors[:5]
+
+
+@pytest.mark.parametrize("deg", [90, 60, 120])
+def test_cross_lap_is_a_lap_on_each_part(deg):
+    import math
+    a = core.member_frame((0, 0, 0), (2000, 0, 0), 150, 200)
+    c, s = math.cos(math.radians(deg)), math.sin(math.radians(deg))
+    b = core.member_frame((1000 - 1000 * c, -1000 * s, 0), (1000 + 1000 * c, 1000 * s, 0),
+                          150, 200)
+    kinds, skipped, ex = _kinds_and_check(_two(a, b, "HalfLap"))
+    assert kinds == {"A": ["Lap"], "B": ["Lap"]} and skipped == {"A": [], "B": []}
+    lap = ex[0][0].processings[0][1]
+    assert abs(lap["Depth"] - 100) < 1e-9
+    assert abs(lap["Angle"] - deg) < 1e-6 or abs(lap["Angle"] - (180 - deg)) < 1e-6
+    # an angled lap is a parallelogram: front and back are the part's faces
+    assert ('FaceLimitedFront="no"' in lap["MachiningLimits"]) or deg == 90
+    _valid(ex)
+
+
+def test_tee_lap_cut_and_lap():
+    a = core.member_frame((0, 0, 0), (2000, 0, 0), 150, 200)
+    t = core.member_frame((1000, 0, 0), (1000, 1000, 0), 150, 200)
+    kinds, skipped, ex = _kinds_and_check(_two(t, a, "HalfLap"))
+    assert kinds == {"A": ["JackRafterCut", "Lap"], "B": ["Lap"]}
+    assert skipped == {"A": [], "B": []}
+    _valid(ex)
+
+
+def test_housed_mortise_lap_and_mortise():
+    p1 = core.member_frame((0, 0, 0), (0, 0, 3000), 200, 200)
+    g = core.member_frame((0, 0, 2000), (1500, 0, 2000), 100, 150)
+    kinds, skipped, ex = _kinds_and_check(_two(g, p1, "MortiseTenon", Through=False, Pegs=1,
+                                               ShoulderDepth=20, PegDistance=50,
+                                               Tradition=TRADA))
+    assert kinds == {"A": ["Drilling", "Tenon"], "B": ["Drilling", "Lap", "Mortise"]}
+    assert skipped == {"A": [], "B": []}
+    lap = [p for k, p, _l in ex[1][0].processings if k == "Lap"][0]
+    assert abs(lap["Depth"] - 20) < 1e-9
+    _valid(ex)
+
+
+def test_oblique_peg_is_an_angled_drilling():
+    """A girt skewed 21.8 deg in plan into a post: the peg runs square to
+    the tenon cheeks, so it crosses the post at an angle (Drilling with
+    Angle); the oblique tenon itself (a parallelepiped) has no exact BTLx
+    Tenon and is listed."""
+    p1 = core.member_frame((0, 0, 0), (0, 0, 3000), 200, 200)
+    g = core.member_frame((0, 0, 2000), (1500, 600, 2000), 100, 150)
+    kinds, skipped, ex = _kinds_and_check(_two(g, p1, "MortiseTenon", Through=False, Pegs=1,
+                                               PegDistance=60, Tradition=TRADA))
+    post = ex[1][0]
+    drills = [p for k, p, _l in post.processings if k == "Drilling"]
+    assert len(drills) == 1 and drills[0]["Angle"] not in (0.0, 180.0)
+    assert any("end" in x for x in skipped["A"]) and any("mortise" in x for x in skipped["B"])
+    _valid(ex)
+
+
+def test_cog_laps_and_dovetail_listed():
+    plate = core.member_frame((0, 0, 3000), (3000, 0, 3000), 200, 200)
+    tie = core.member_frame((1000, -100, 3150), (1000, 3000, 3150), 200, 250)
+    kinds, skipped, ex = _kinds_and_check(_two(tie, plate, "Cog", Tradition=TRADA))
+    assert kinds == {"A": ["Lap"], "B": ["Lap", "Lap"]}       # slot; housings each side
+    _valid(ex)
+    kinds, skipped, ex = _kinds_and_check(_two(tie, plate, "LappedDovetail", Tradition=TRADA))
+    assert kinds["B"] == [] and skipped["B"]                    # trapezoid: no Lap
+    _valid(ex)
+
+
+def test_plain_halved_scarf_is_one_lap_per_half():
+    a = core.member_frame((0, 0, 0), (1500, 0, 0), 150, 200)
+    b = core.member_frame((1500, 0, 0), (3000, 0, 0), 150, 200)
+    for ends, pegs in (("Plain", 0), ("Plain", 2)):
+        kinds, skipped, ex = _kinds_and_check(_two(a, b, "HalvedScarf", ScarfEnds=ends,
+                                                   Pegs=pegs))
+        assert kinds["A"] == sorted(["Lap"] + ["Drilling"] * pegs) and skipped["A"] == []
+        assert kinds["B"] == sorted(["Lap"] + ["Drilling"] * pegs) and skipped["B"] == []
+        _valid(ex)
+    kinds, skipped, ex = _kinds_and_check(_two(a, b, "HalvedScarf", ScarfEnds="Bladed"))
+    assert skipped["A"] and skipped["B"]            # blades: not mapped

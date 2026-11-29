@@ -1322,3 +1322,75 @@ need joint-aware dimensioning (the joint knows its shoulder, mortise ends
 and peg centres) instead of reading the view's vertices. Dimension text
 size is TechDraw's preference (5 mm default); 3.5 mm would halve the rows
 but is a ViewProvider property that does not exist headless.
+
+### Step 4, piece 7 (2026-11-29): more BTLx processings
+
+Same rule as piece 5: a processing is written only when a reader rebuilds
+the joint's own solid from its parameters exactly.
+
+**Read for this round:** manual 2.3.0 pp31-34 (Lap, figures and
+parameters), pp48-49 (Drilling), pp52-55 (Mortise StartDepth, House),
+pp58-61 (DovetailTenon/Mortise), pp70-73 (SimpleScarf, ScarfJoint); schema
+2.3.1 `LapType` and `MachiningLimitType` (every face limited by default
+except the top); compas_timber (MIT, read via the GitHub API)
+`fabrication/lap.py` (`_start_frame_from_params_and_beam`,
+`_planes_from_params_and_beam`, `volume_from_params_and_beam`,
+`from_volume_and_beam`), `fabrication/drilling.py`
+(`cylinder_from_params_and_element`, `_calculate_angle`,
+`_calculate_inclination`), `fabrication/mortise.py`, `base.py`
+(`side_as_surface`, `front_side`, `back_side`, `opp_side`) and
+`utils.planar_surface_point_at` (u, v in absolute side coordinates).
+
+**Ported readers** (`btlx.lap_box_from_params`, `drill_axis_from_params`,
+`drill_params`): the Lap reader is compas_timber's, with the top plane on
+the reference side (compas lifts it 1e-3 for a clean boolean). Found by
+deriving it by hand and confirmed numerically: in that reading a limited
+front face is the bottom turned by LeadAngle about the start plane's
+normal, i.e. square to the start plane, so with Angle not 90 a limited
+lap is a rotated rectangle, not the parallelogram LeadAngleParallel = yes
+describes in the manual (p31). So angled laps are exported only when they
+run through the part's width, with FaceLimitedFront/Back = no (front and
+back are then the part's own faces, as in compas), and limited laps only
+square (Angle 90). The Drilling reader builds an infinite axis line, so
+its direction's sign carries no meaning; the check is that the reader's
+axis line is the hole's axis. Mortise `StartDepth` is not used by
+compas_timber; the reader here lowers the mortise by it (manual p52
+figure); a housed mortise's region runs from the face through the housing,
+so it is exported with StartDepth 0 and the housing as a Lap.
+
+**Mapped now:** Lap for half laps (cross, tee, end) at 90 deg and at any
+other crossing angle (through laps), the housing of a housed M&T, the
+cog's two housings in the plate and its slot across the tie, each half of
+a plain halved scarf (the half and the partner's region are boxes over
+the same stretch reaching the part end; the stock runs to the tip and the
+Lap is the region); Drilling at an angle (`fit_drilling_angled`: the axis
+line enters a reference side within its bounds; the nearest entry is
+used). **Still not mapped, and why:** an oblique M&T's tenon and mortise
+(a parallelepiped: BTLx Tenon/Mortise boxes are rectangular, rotated);
+brace tenons (Fig 5.23 tile: one edge square, one along the brace, not a
+box) and compound braces; the lapped dovetail (a trapezoid housing: Lap
+is a box; BTLx Dovetail processings are dovetail connectors, a different
+shape); the notched lap (a general convex polygon); bladed, bridled,
+splayed and bridle scarfs (SimpleScarf/ScarfJoint have their own
+geometry, no reader written); NotchAround notches, tusk wedge holes,
+jowls, curved parts.
+
+**Verification (2026-11-29):**
+- `python3 -m pytest tests`: 124 passed (8 new in `tests/test_btlx.py`:
+  cross lap at 90, 60 and 120 deg (one Lap per part, depth 100, through
+  laps with front/back unlimited), tee lap (JackRafterCut + Lap, Lap),
+  housed pegged M&T (Tenon, Drilling; Lap 20 deep, Mortise, Drilling),
+  skewed girt (an angled Drilling in the post; tenon and mortise listed),
+  cog (Lap slot; two Lap housings) and lapped dovetail (listed), plain
+  halved scarf with 0 and 2 pegs (a Lap and the Drillings per half) and
+  bladed (listed); every processing rebuilt by its reader equal to the
+  joint's region (vertex sets to 1e-5) or hole axis, and every document
+  validates against BTLx 2.3.1).
+- `tests/run_freecad_tests.sh btlx`: 0 failed (`MORTISE_BTLX_OK`, then
+  `BTLX_VALID`): on the OCCT timbers, every Lap box rebuilt from the
+  written parameters lies inside the stock and is empty in the final
+  timber; the angled Drilling's axis cylinder (run past the stock both
+  ways) is empty in the post; mortises with StartDepth empty; girt
+  document of 13 parts (7 Laps, 3 Tenons, 3 Mortises, 8 Drillings; only
+  the skewed girt's tenon and mortise listed), one bay frame (12 Laps for
+  the four cogs, 80 Drillings, 12 Mortises, 8 Tenons).

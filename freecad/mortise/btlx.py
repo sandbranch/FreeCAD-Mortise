@@ -29,12 +29,26 @@ Exported where the mapping is clear:
   past it).
 - Tenon: a square-entry mortise and tenon's tenon (a rectangular box,
   square to the part axis, tenon end square).
-- Mortise: the same joint's mortise (rectangular, square to the face).
-- Drilling: peg holes square to a part face (through holes).
-Anything else (laps, scarfs, brace tenons with a sloping edge, compound
-braces, housings, jowls, curved parts, cogs, dovetails, tusk wedge holes)
-is not exported and is listed per part in a UserAttribute and in the
-returned report, never silently dropped.
+- Mortise: the same joint's mortise (rectangular, square to the face),
+  also when it is housed.
+- Lap: box-shaped removals open on one face with walls square to it:
+  half laps (cross, tee, end; at any crossing angle, then a parallelogram
+  with the part's own faces as front and back), the housing of a housed
+  mortise and tenon, the cog's housings in the plate and its slot in the
+  tie, and each half of a plain halved scarf (the stock runs to the tip).
+- Drilling: peg holes, square to a part face or at an angle (Angle and
+  Inclination), through.
+Anything else is not exported and is listed per part in a UserAttribute
+and in the returned report, never silently dropped: tenons that are not
+rectangular boxes (oblique entries: a parallelepiped; brace tenons: one
+edge square, one along the brace; compound braces), the lapped dovetail
+(a trapezoid), notched laps, bladed and bridled scarfs, splayed and
+bridle scarfs, NotchAround notches, tusk wedge holes, jowls (the part is
+its stock box) and curved parts (exported as their blank). BTLx has
+dedicated processings for some of these (DovetailTenon/Mortise for
+dovetail connectors, SimpleScarf, ScarfJoint, House, FreeContour); they
+are not used until a reader rebuilds the joint from their parameters
+exactly.
 """
 
 import math
@@ -186,12 +200,16 @@ def tenon_box_from_params(part, side, orientation, start_x, start_y, start_depth
     return _box(f, width, length, height, sign_len=-1.0, sign_h=1.0)
 
 
-def mortise_box_from_params(part, side, start_x, start_y, angle, length, width, depth):
+def mortise_box_from_params(part, side, start_x, start_y, angle, length, width, depth,
+                            start_depth=0.0):
     """The eight corners of a Mortise's box (compas_timber
     Mortise.frame_from_params_and_beam / volume_from_params_and_beam):
-    Width across the frame x, Length down the frame y, Depth into the side."""
+    Width across the frame x, Length down the frame y, Depth into the side.
+    ``start_depth``: the mortise starts that far below the reference side
+    (manual p52 figure: StartDepth measured from the side down to the
+    mortise's top; compas_timber does not use it)."""
     rs = part.ref_sides()[side]
-    p0 = rs.at(start_x, start_y)
+    p0 = rs.at(start_x, start_y) - rs.z * start_depth
     f = Frame3(p0, rs.x, rs.y).rotated(rs.z, math.radians(angle + 90), p0)
     return _box(f, width, length, depth, sign_len=-1.0, sign_h=-1.0)
 
@@ -213,6 +231,144 @@ def drill_line_from_params(part, side, start_x, start_y, depth=None):
     through = {0: part.height, 1: part.width, 2: part.height, 3: part.width,
                4: part.length, 5: part.length}[side]
     return p0, p0 - rs.z * (through if depth is None else depth)
+
+
+def _plane3(p1, p2, p3):
+    """Point where three planes (point, normal) meet."""
+    (a1, n1), (a2, n2), (a3, n3) = p1, p2, p3
+    den = n1.dot(n2.cross(n3))
+    if abs(den) < 1e-12:
+        raise ValueError("planes do not meet in a point")
+    return (n2.cross(n3) * n1.dot(a1) + n3.cross(n1) * n2.dot(a2)
+            + n1.cross(n2) * n3.dot(a3)) / den
+
+
+def lap_box_from_params(part, side, orientation, start_x, start_y, angle, inclination,
+                        slope, length, width, depth, lead_angle=90.0, limited_front=True):
+    """The eight corners of a Lap, FaceLimitedStart/End/Bottom yes, Top no,
+    Front and Back both ``limited_front`` (no: the part's own faces next to
+    the reference side), LeadAngleParallel and LeadInclinationParallel yes.
+    Port of compas_timber Lap._start_frame_from_params_and_beam /
+    _planes_from_params_and_beam / volume_from_params_and_beam (MIT), with
+    the top plane on the reference side itself (compas lifts it by 1e-3 to
+    cut cleanly). In that reading a limited front face is the bottom turned
+    by LeadAngle about the start plane's normal, i.e. square to the start
+    plane, so an angled lap (Angle not 90) is a parallelogram only with
+    unlimited front and back: those are the laps exported that way."""
+    rs = part.ref_sides()[side]
+    p0 = rs.at(start_x, start_y)
+    f = Frame3(p0, -rs.y, rs.x)
+    a = angle if orientation == "end" else 180.0 - angle
+    f = f.rotated(f.z, math.radians(a), p0)
+    axis = f.y if orientation == "end" else -f.y
+    f = f.rotated(axis, math.radians(inclination), p0)
+    f = f.rotated(f.z, math.radians(slope), p0)
+    start = (f.point, f.z)
+    end = (f.point - f.z * length, -f.z)
+    top = (rs.point, rs.z)
+    bf = Frame3(f.point, f.z, f.y)
+    ang = math.radians(signed_angle(rs.x, -f.x, rs.y))
+    bottom = (bf.point + bf.z * (depth / math.sin(ang)), bf.z)
+    bfr = Frame3(bottom[0], bf.x, bf.y)
+    if limited_front:
+        ff = bfr.rotated(bfr.x, math.radians(lead_angle), bfr.point)
+        front = (ff.point, ff.z)
+        back = (ff.point - ff.z * width, -ff.z)
+    else:
+        sides = part.ref_sides()
+        fs, bs = sides[(side + 1) % 4], sides[(side - 1) % 4]
+        front, back = (fs.point, fs.z), (bs.point, bs.z)
+    out = []
+    for sp in (start, end):
+        for tb in (bottom, top):
+            for fb in (front, back):
+                out.append(_plane3(sp, tb, fb))
+    return out
+
+
+def fit_lap(part, region, tol=1e-6):
+    """Lap parameters (Inclination 90, Slope 0, lead faces parallel, all
+    faces limited but the top) whose reader box equals the region (a
+    core.Hexa, world) exactly; None when no reference side and orientation
+    rebuild it. The region's open face must lie on a reference side and its
+    walls be square to it (a lap, housing, cog housing or slot)."""
+    pts = [part.to_part(p) for p in region.vertices]
+    if len(pts) != 8:
+        return None
+    for side, rs in enumerate(part.ref_sides()[:4]):
+        hs = [(q - rs.point).dot(rs.z) for q in pts]
+        top = [q for q, h in zip(pts, hs) if abs(h) < tol]
+        if len(top) != 4:
+            continue
+        depth = -min(hs)
+        if depth < tol:
+            continue
+        uv = [((q - rs.point).dot(rs.x), (q - rs.point).dot(rs.y)) for q in top]
+        v0, v1 = min(v for _u, v in uv), max(v for _u, v in uv)
+        lo = sorted(uv, key=lambda t: (t[1], t[0]))[:2]       # front edge (v = v0)
+        if abs(lo[0][1] - v0) > tol or abs(lo[1][1] - v0) > tol:
+            continue
+        hi = [t for t in uv if abs(t[1] - v1) < tol]
+        if len(hi) != 2:
+            continue
+        lo.sort()
+        hi.sort()
+        # the walls: lo[0]-hi[0] and lo[1]-hi[1]
+        dx, dy = hi[0][0] - lo[0][0], hi[0][1] - lo[0][1]
+        theta = math.degrees(math.atan2(dy, dx))
+        n = (dy, -dx)
+        nl = math.hypot(*n)
+        if nl < tol:
+            continue
+        length = abs((lo[1][0] - lo[0][0]) * n[0] / nl)
+        full = abs(v0) < tol and abs(v1 - part.side_size(side)[1]) < tol
+        for limited in ((False, True) if full else (True,)):
+            for orientation, (sx, sy) in (("start", lo[0]), ("end", lo[1])):
+                for angle in (theta, 180.0 - theta):
+                    if not 0.1 <= angle <= 179.9:
+                        continue
+                    try:
+                        box = lap_box_from_params(part, side, orientation, sx, sy, angle,
+                                                  90.0, 0.0, length, v1 - v0, depth,
+                                                  limited_front=limited)
+                    except ValueError:
+                        continue
+                    if _same_points(box, pts, 1e-5):
+                        return {"side": side, "Orientation": orientation, "StartX": sx,
+                                "StartY": sy, "Angle": angle, "Inclination": 90.0,
+                                "Slope": 0.0, "Length": length, "Width": v1 - v0,
+                                "Depth": depth, "MachiningLimits": lap_limits(limited)}
+    return None
+
+
+def drill_axis_from_params(part, side, start_x, start_y, angle, inclination):
+    """(entry point, unit direction of the axis line) of a Drilling; port of
+    compas_timber Drilling.cylinder_from_params_and_element (MIT). The
+    reader builds a line, so the direction's sign carries no meaning."""
+    rs = part.ref_sides()[side]
+    p0 = rs.at(start_x, start_y)
+    f = Frame3(p0, rs.z, -rs.y)
+    f = f.rotated(-rs.z, math.radians(angle), p0)
+    f = f.rotated(f.y, math.radians(inclination), p0)
+    return p0, f.z
+
+
+def drill_params(part, side, entry, direction):
+    """Angle and Inclination of a drill line entering ``side`` at ``entry``
+    along ``direction`` (into the part); compas_timber Drilling
+    _calculate_angle / _calculate_inclination (MIT)."""
+    rs = part.ref_sides()[side]
+    d = Vec.of(direction).normalized()
+    horiz = d - rs.z * d.dot(rs.z)
+    if horiz.length < 1e-12:
+        angle = 0.0
+    else:
+        angle = signed_angle(-rs.x, horiz, -rs.z)
+        if angle < 0:
+            angle += 360.0
+    ref = Frame3(entry, -rs.x, -rs.y).rotated(-rs.z, math.radians(angle), entry)
+    incl = signed_angle(ref.x, d, ref.y)
+    return angle, incl
 
 
 def _same_points(a, b, tol=1e-6):
@@ -258,7 +414,7 @@ def fit_tenon(part, tenon, at_end):
     return None
 
 
-def fit_mortise(part, region, face_normal):
+def fit_mortise(part, region, face_normal, start_depth=0.0):
     """Mortise parameters on the side whose outward normal is the face's,
     rebuilding the mortise region (core.Hexa, world) exactly; None if the
     mapping does not hold (oblique walls)."""
@@ -283,14 +439,46 @@ def fit_mortise(part, region, face_normal):
             p_ref = p_ref - uy * uy.dot(p_ref) + uy * ext[1][0]
             p_ref = p_ref - uz * uz.dot(p_ref) + uz * ext[2][0]
             d = p_ref - rs.point
-            if abs(d.dot(rs.z)) > 1e-6:
-                continue                       # must start on the face
+            if abs(d.dot(rs.z) + start_depth) > 1e-6:
+                continue                       # must start on the face (or the housing)
             sx, sy = d.dot(rs.x), d.dot(rs.y)
-            box = mortise_box_from_params(part, side, sx, sy, angle, l, w, dep)
+            box = mortise_box_from_params(part, side, sx, sy, angle, l, w, dep, start_depth)
             if _same_points(box, pts):
-                return {"side": side, "StartX": sx, "StartY": sy, "Angle": angle,
-                        "Length": l, "Width": w, "Depth": dep}
+                return {"side": side, "StartX": sx, "StartY": sy, "StartDepth": start_depth,
+                        "Angle": angle, "Length": l, "Width": w, "Depth": dep}
     return None
+
+
+def fit_drilling_angled(part, cyl):
+    """Through Drilling with Angle and Inclination for a hole not square to
+    a face: the axis line enters a reference side inside its bounds;
+    verified by the reader (same axis line)."""
+    a0, b0 = part.to_part(cyl.p0), part.to_part(cyl.p1)
+    d = (b0 - a0).normalized()
+    best = None
+    for side, rs in enumerate(part.ref_sides()[:4]):
+        den = d.dot(rs.z)
+        if abs(den) < 1e-9:
+            continue
+        t = (rs.point - a0).dot(rs.z) / den
+        e = a0 + d * t
+        q = e - rs.point
+        sx, sy = q.dot(rs.x), q.dot(rs.y)
+        sxs, sys_ = part.side_size(side)
+        if not (-TOL <= sx <= sxs + TOL and -TOL <= sy <= sys_ + TOL):
+            continue
+        into = d if den < 0 else -d
+        ang, inc = drill_params(part, side, e, into)
+        if not 0.1 <= inc <= 179.9:
+            continue
+        p, u = drill_axis_from_params(part, side, sx, sy, ang, inc)
+        if (p - a0).cross(d).length > 1e-6 or u.cross(d).length > 1e-9:
+            continue
+        cand = {"side": side, "StartX": sx, "StartY": sy, "Angle": ang, "Inclination": inc,
+                "DepthLimited": "no", "Depth": 0.0, "Diameter": 2 * cyl.radius}
+        if best is None or abs(t) < best[0]:
+            best = (abs(t), cand)
+    return best[1] if best else None
 
 
 def fit_drilling(part, cyl):
@@ -332,6 +520,7 @@ def part_processings(part, items):
     for label, jtype, cut, detail in items:
         adds = list(cut.adds)
         done_adds = False
+        cut_regions_done = False
         if cut.end is not None and cut.end_plane is not None:
             if not adds:
                 pl = cut.end_plane
@@ -345,6 +534,16 @@ def part_processings(part, items):
                                                 "StartY": 0.0, "StartDepth": 0.0,
                                                 "Angle": ang, "Inclination": inc},
                               label))
+            elif len(adds) == 1 and len(_solid_regions(cut)) == 1 and \
+                    _halving_lap(part, adds[0], _solid_regions(cut)[0]) is not None:
+                # a plain halved scarf or end halving: the stock runs to the
+                # tip and one Lap takes off the other half on both sides of
+                # the abutment
+                fit = fit_lap(part, _solid_regions(cut)[0])
+                if fit:
+                    procs.append(("Lap", fit, label))
+                    done_adds = True
+                    cut_regions_done = True
             elif jtype == "MortiseTenon" and len(adds) == 1 and _is_square(detail):
                 fit = fit_tenon(part, adds[0], bool(cut.end))
                 if fit:
@@ -356,22 +555,42 @@ def part_processings(part, items):
             skipped.append("%s: %s additions (not mapped)" % (label, jtype))
         for s in cut.subs:
             if isinstance(s, core.Cyl):
-                fit = fit_drilling(part, s)
+                fit = fit_drilling(part, s) or fit_drilling_angled(part, s)
                 if fit:
                     procs.append(("Drilling", fit, label))
                 else:
-                    skipped.append("%s: a peg hole not square to a face" % label)
+                    skipped.append("%s: a peg hole that enters no reference side" % label)
         main = [s for s in cut.regions if not isinstance(s, core.Cyl)]
-        if main:
-            if jtype == "MortiseTenon" and _is_square(detail) and len(main) == 1 \
-                    and getattr(detail, "housing", None) is None:
-                fit = fit_mortise(part, main[0], detail.face_normal)
+        if main and not cut_regions_done:
+            housing = getattr(detail, "housing_region", None)
+            if jtype == "MortiseTenon" and _is_square(detail):
+                mreg = [r for r in main if r is not housing]
+                hd = 0.0
+                if housing is not None:
+                    hfit = fit_lap(part, housing)
+                    if hfit:
+                        procs.append(("Lap", hfit, label))
+                        hd = hfit["Depth"]
+                    else:
+                        skipped.append("%s: housing (not mapped)" % label)
+                fit = None
+                if len(mreg) == 1:
+                    # the mortise region runs from the face through the
+                    # housing (StartDepth 0); one starting at the housing's
+                    # floor would take StartDepth = housing depth
+                    fit = fit_mortise(part, mreg[0], detail.face_normal) or \
+                        (fit_mortise(part, mreg[0], detail.face_normal, hd) if hd else None)
                 if fit:
                     procs.append(("Mortise", fit, label))
                 else:
                     skipped.append("%s: mortise (not mapped)" % label)
             else:
-                skipped.append("%s: %s cut (not mapped)" % (label, jtype))
+                for r in main:
+                    fit = fit_lap(part, r) if isinstance(r, core.Hexa) else None
+                    if fit:
+                        procs.append(("Lap", fit, label))
+                    else:
+                        skipped.append("%s: %s %s (not mapped)" % (label, jtype, cut.cut_noun))
         if cut.pre_subs:
             skipped.append("%s: notch (not mapped)" % label)
     return procs, skipped
@@ -395,6 +614,50 @@ def export_part(name, number, frame, plan, items):
     return PartExport(part, procs, skipped, number)
 
 
+def _solid_regions(cut):
+    return [r for r in cut.regions if not isinstance(r, core.Cyl)]
+
+
+def _aabb(part, solid, tol=1e-6):
+    """((x0, x1), (y0, y1), (z0, z1)) in part coordinates when the solid is
+    a box square to the part axes, else None."""
+    pts = [part.to_part(p) for p in solid.vertices]
+    if len(pts) != 8:
+        return None
+    rng = [(min(p[k] for p in pts), max(p[k] for p in pts)) for k in range(3)]
+    for p in pts:
+        if any(min(abs(p[k] - rng[k][0]), abs(p[k] - rng[k][1])) > tol for k in range(3)):
+            return None
+    return rng
+
+
+def _halving_lap(part, add, region, tol=1e-6):
+    """The box a Lap takes off for a halving at a part end (a plain halved
+    scarf): the add (the half that runs on past the abutment) and the
+    removed region (the other half, where the partner lies) are boxes
+    square to the part over the same stretch, reaching the part's end, and
+    split the section between them. The stock runs to the tip, so the Lap
+    is the region itself. Returns it, or None for other shapes."""
+    A, R = _aabb(part, add), _aabb(part, region)
+    if A is None or R is None:
+        return None
+    if abs(A[0][0] - R[0][0]) > tol or abs(A[0][1] - R[0][1]) > tol:
+        return None
+    if not (abs(A[0][0]) < tol or abs(A[0][1] - part.length) < tol):
+        return None
+    full = {1: (0.0, part.height), 2: (0.0, part.width)}
+    for k in (1, 2):
+        o = 3 - k
+        if any(abs(X[o][i] - full[o][i]) > tol for X in (A, R) for i in (0, 1)):
+            continue
+        lo, hi = full[k]
+        (a0, a1), (r0, r1) = A[k], R[k]
+        if (abs(a0 - lo) < tol and abs(a1 - r0) < tol and abs(r1 - hi) < tol) or \
+                (abs(r0 - lo) < tol and abs(r1 - a0) < tol and abs(a1 - hi) < tol):
+            return region
+    return None
+
+
 def _is_square(detail):
     return detail is not None and abs(getattr(detail, "cos_entry", 0.0) - 1.0) < 1e-9
 
@@ -406,12 +669,23 @@ _ORDER = {
     "Tenon": ("Orientation", "StartX", "StartY", "StartDepth", "Angle", "Inclination",
               "Rotation", "LengthLimitedTop", "LengthLimitedBottom", "Length", "Width",
               "Height", "Shape"),
+    "Lap": ("Orientation", "StartX", "StartY", "Angle", "Inclination", "Slope", "Length",
+            "Width", "Depth", "LeadAngleParallel", "LeadAngle", "LeadInclinationParallel",
+            "LeadInclination", "MachiningLimits"),
     "Mortise": ("StartX", "StartY", "StartDepth", "Angle", "Slope", "Inclination",
                 "LengthLimitedTop", "LengthLimitedBottom", "Length", "Width", "Depth",
                 "Shape"),
 }
+# the faces the reader limits (lap_box_from_params), written out
+def lap_limits(limited_front):
+    yn = "yes" if limited_front else "no"
+    return ('<MachiningLimits FaceLimitedStart="yes" FaceLimitedEnd="yes" '
+            'FaceLimitedFront="%s" FaceLimitedBack="%s" FaceLimitedTop="no" '
+            'FaceLimitedBottom="yes"/>' % (yn, yn))
 _FIXED = {"Tenon": {"LengthLimitedTop": "yes", "LengthLimitedBottom": "yes",
                     "Shape": "square"},
+          "Lap": {"LeadAngleParallel": "yes", "LeadAngle": 90.0,
+                  "LeadInclinationParallel": "yes", "LeadInclination": 90.0},
           "Mortise": {"StartDepth": 0.0, "Slope": 90.0, "Inclination": 90.0,
                       "LengthLimitedTop": "yes", "LengthLimitedBottom": "yes",
                       "Shape": "square"}}
@@ -456,7 +730,8 @@ def to_xml(project_name, parts, program="FreeCAD Mortise workbench"):
             for pid, (kind, prm, label) in enumerate(pe.processings, start=1):
                 vals = dict(_FIXED.get(kind, {}))
                 vals.update(prm)
-                inner = "".join("<%s>%s</%s>" % (k, _num(vals[k]), k)
+                inner = "".join(vals[k] if k == "MachiningLimits"
+                                else "<%s>%s</%s>" % (k, _num(vals[k]), k)
                                 for k in _ORDER[kind] if k in vals)
                 out.append('          <%s Name=%s ProcessID="%d" ReferencePlaneID="%d">'
                            '%s</%s>' % (kind, quoteattr(label), pid, prm["side"] + 1,

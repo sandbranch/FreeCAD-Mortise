@@ -59,7 +59,17 @@ def main():
                 % (label, part.name, part.length, part.height, part.width))
             drills = []
             for kind, prm, jl in pe.processings:
-                if kind == "Drilling":
+                if kind == "Drilling" and (prm["Angle"] != 0.0 or prm["Inclination"] != 90.0):
+                    # an angled through drilling: the reader's axis line, run
+                    # well past the stock both ways
+                    p0, u = btlx.drill_axis_from_params(part, prm["side"], prm["StartX"],
+                                                        prm["StartY"], prm["Angle"],
+                                                        prm["Inclination"])
+                    big = part.length + part.height + part.width
+                    pa, pe_ = w(part, p0 - u * big), w(part, p0 + u * big)
+                    drills.append((jl, P.makeCylinder(prm["Diameter"] / 2, (pe_ - pa).Length,
+                                                      pa, pe_ - pa)))
+                elif kind == "Drilling":
                     a, e = btlx.drill_line_from_params(part, prm["side"], prm["StartX"],
                                                        prm["StartY"])
                     pa, pe_ = w(part, a), w(part, e)
@@ -82,10 +92,25 @@ def main():
                 elif kind == "Mortise":
                     b = box_solid(part, btlx.mortise_box_from_params(
                         part, s, prm["StartX"], prm["StartY"], prm["Angle"], prm["Length"],
-                        prm["Width"], prm["Depth"]))
+                        prm["Width"], prm["Depth"], prm.get("StartDepth", 0.0)))
                     v = shape.common(b).Volume
                     chk(v < TOL, "%s %s %s: the Mortise box is empty in the timber (%.4f)"
                         % (label, part.name, jl, v))
+                elif kind == "Lap":
+                    lim = 'FaceLimitedFront="yes"' in prm["MachiningLimits"]
+                    b = box_solid(part, btlx.lap_box_from_params(
+                        part, s, prm["Orientation"], prm["StartX"], prm["StartY"],
+                        prm["Angle"], prm["Inclination"], prm["Slope"], prm["Length"],
+                        prm["Width"], prm["Depth"], limited_front=lim))
+                    v = shape.common(b).Volume
+                    # the lap box is taken off a stock box: inside the stock
+                    # it is all void in the final timber
+                    inside = b.common(stock).Volume
+                    chk(v < TOL and inside > 1.0 and abs(inside - b.Volume) < TOL,
+                        "%s %s %s: the Lap box (%.0f mm^3, %s) is empty in the timber "
+                        "(%.4f) and inside the stock" % (label, part.name, jl, b.Volume,
+                                                          "limited" if lim else "through",
+                                                          v))
                 elif kind == "Drilling":
                     c = [c for j, c in drills if j == jl][0]
                     v = min(shape.common(c_).Volume for j, c_ in drills if j == jl)
@@ -116,20 +141,52 @@ def main():
     stub = features.make_timber((1500, -1000, 1000), (2050, -1000, 1000), 100, 100,
                                 label="Stub", doc=doc)
     features.make_joint(stub, rail, label="Tee", JointType="HalfLap")
+    # more mapped joints: a 60 deg cross lap, a housed pegged mortise, a
+    # girt skewed in plan (its peg crosses the post at an angle), a plain
+    # halved scarf with pegs
+    xa = features.make_timber((3000, 0, 500), (5000, 0, 500), 150, 200, label="CrossA",
+                              doc=doc)
+    xb = features.make_timber((3500, -866, 500), (4500, 866, 500), 150, 200, label="CrossB",
+                              doc=doc)
+    features.make_joint(xb, xa, label="Cross60", JointType="HalfLap")
+    p3 = features.make_timber((0, 3000, 0), (0, 3000, 3000), 200, 200, label="Post3", doc=doc)
+    hg = features.make_timber((0, 3000, 2000), (1500, 3000, 2000), 100, 150, label="HGirt",
+                              doc=doc)
+    features.make_joint(hg, p3, label="Housed", Through=False, Pegs=1, ShoulderDepth=20,
+                        PegDistance=50)
+    p4 = features.make_timber((0, 6000, 0), (0, 6000, 3000), 200, 200, label="Post4", doc=doc)
+    sg = features.make_timber((0, 6000, 2000), (1500, 6600, 2000), 100, 150, label="SkewGirt",
+                              doc=doc)
+    features.make_joint(sg, p4, label="Skew", Through=False, Pegs=1, PegDistance=60)
+    sa = features.make_timber((3000, 3000, 0), (4500, 3000, 0), 150, 200, label="ScarfA",
+                              doc=doc)
+    sb = features.make_timber((4500, 3000, 0), (6000, 3000, 0), 150, 200, label="ScarfB",
+                              doc=doc)
+    features.make_joint(sa, sb, label="Scarf", JointType="HalvedScarf", ScarfEnds="Plain",
+                        Pegs=2)
     chk(fc.recompute(log, doc, "G"), "recompute clean")
     parts, counts = check_doc("G", doc)
     log("   counts", counts)
-    chk(counts.get("Tenon") == 2 and counts.get("Mortise") == 2, "two tenons, two mortises")
+    chk(counts.get("Tenon") == 3 and counts.get("Mortise") == 3, "three tenons, three mortises "
+        "(one housed)")
     chk(counts.get("JackRafterCut", 0) >= 1, "the tee lap's end trim as a JackRafterCut")
+    chk(counts.get("Lap", 0) == 7, "laps: tee lap 2, cross lap 2, housing 1, scarf halves 2 "
+        "(%d)" % counts.get("Lap", 0))
+    by = {pe.part.name: pe for pe in parts}
+    ang = [p for k, p, _l in by["Post4"].processings if k == "Drilling"]
+    chk(len(ang) == 1 and ang[0]["Angle"] not in (0.0, 180.0),
+        "the skewed girt's peg crosses Post4 as an angled Drilling (Angle %.2f, Inclination "
+        "%.2f)" % (ang[0]["Angle"], ang[0]["Inclination"]) if ang else "no drilling")
     skipped = [s for pe in parts for s in pe.skipped]
     log("   not exported:", skipped)
-    chk(any("HalfLap" in s for s in skipped), "the lap itself listed as not exported")
+    chk(all(("Skew" in s) for s in skipped) and len(skipped) == 2,
+        "only the skewed girt's tenon and mortise are not exported (parallelepipeds)")
     path = os.path.join(fc.OUT, "btlx_girt.btlx")
     features.export_btlx(doc, path)
     dom = minidom.parse(path)
-    chk(len(dom.getElementsByTagName("Part")) == 5 and
+    chk(len(dom.getElementsByTagName("Part")) == 13 and
         dom.documentElement.getAttribute("Version") == btlx.VERSION,
-        "well-formed BTLx with five parts")
+        "well-formed BTLx with 13 parts")
     App.closeDocument(doc.Name)
 
     # ------------------------------------------------------------ frame
@@ -141,6 +198,8 @@ def main():
     log("   counts", counts)
     chk(counts.get("Tenon", 0) >= 4 and counts.get("Mortise", 0) >= 4
         and counts.get("Drilling", 0) >= 8, "post feet and tying tenons, mortises, drillings")
+    chk(counts.get("Lap", 0) == 12, "the cogs: a slot in each tie end, two housings in "
+        "each plate per cog (%d laps)" % counts.get("Lap", 0))
     path = os.path.join(fc.OUT, "btlx_frame.btlx")
     features.export_btlx(fdoc, path)
     chk(len(minidom.parse(path).getElementsByTagName("Part")) == 18, "18 parts written")
