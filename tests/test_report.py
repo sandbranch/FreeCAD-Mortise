@@ -35,7 +35,7 @@ def test_page_has_every_section_and_row():
               "1 chosen, 1 inherited, 1 sourced", "None: every timber"):
         assert s in h, s
     assert h.startswith("<!doctype html>") and "<svg" in h and "<path" in h
-    assert "—" not in h and "–" not in h
+    assert "\u2014" not in h and "\u2013" not in h
 
 
 def test_warnings_listed_and_escaped():
