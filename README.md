@@ -269,11 +269,13 @@ path)`): BTLx 2.3.1, the design2machine timber CNC exchange format
 (its stock box, placed in the project) with JackRafterCuts for plain end
 trims, Tenons and Mortises for square-entry mortise and tenons (housed
 too), Laps for half laps at any crossing angle, housings, the cog's
-housings and slot and the halves of a plain halved scarf, and Drillings
-for peg holes, square to a face or at an angle. Everything else (oblique
-and brace tenons, compound braces, lapped dovetails, notched laps, bladed,
-bridled, splayed and bridle scarfs, jowls, curved parts) is not exported
-yet and is listed in each part's `NotExported` attribute. Every exported processing is checked by rebuilding it from its
+housings and slot, the halves of a plain halved scarf and trenched purlin
+housings, BirdsMouths for rafters notched over a plate or a ridge,
+SimpleScarfs for the halves of a splayed scarf with square butts, and
+Drillings for peg holes, square to a face or at an angle. Everything else
+(oblique and brace tenons, compound braces, lapped dovetails, notched
+laps, bladed, bridled and bridle scarfs, jowls, curved parts) is not
+exported yet and is listed in each part's `NotExported` attribute. Every exported processing is checked by rebuilding it from its
 parameters (a reader ported from compas_timber, MIT) against the joint's
 own solid, and the files validate against the published schema.
 

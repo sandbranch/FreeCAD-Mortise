@@ -111,6 +111,27 @@ def main():
                         "(%.4f) and inside the stock" % (label, part.name, jl, b.Volume,
                                                           "limited" if lim else "through",
                                                           v))
+                elif kind in ("BirdsMouth", "SimpleScarf"):
+                    from freecad.mortise import core, shapes
+                    if kind == "BirdsMouth":
+                        reg = btlx.birdsmouth_region_from_params(
+                            part, s, prm["Orientation"], prm["StartX"], prm["StartY"],
+                            prm["StartDepth"], prm["Angle"], prm["Inclination1"],
+                            prm["Inclination2"], prm["Depth"], prm["Width"])
+                    else:
+                        reg = btlx.simple_scarf_region_from_params(
+                            part, s, prm["Orientation"], prm["StartX"], prm["Length"],
+                            prm["DepthRefSide"], prm["DepthOppSide"])
+                    b = shapes.solid(core.Poly(tuple(part.to_world(q) for q in reg.vertices),
+                                               reg.faces))
+                    v = shape.common(b).Volume
+                    inside = b.common(stock).Volume
+                    # what the processing leaves of the stock: the stock less
+                    # the region, which must hold the timber
+                    chk(v < TOL and inside > 1.0 and abs(inside - b.Volume) < TOL,
+                        "%s %s %s: the %s region (%.0f mm^3) is empty in the timber "
+                        "(%.4f) and inside the stock" % (label, part.name, jl, kind,
+                                                          b.Volume, v))
                 elif kind == "Drilling":
                     c = [c for j, c in drills if j == jl][0]
                     v = min(shape.common(c_).Volume for j, c_ in drills if j == jl)
@@ -204,6 +225,37 @@ def main():
     features.export_btlx(fdoc, path)
     chk(len(minidom.parse(path).getElementsByTagName("Part")) == 18, "18 parts written")
     App.closeDocument(fdoc.Name)
+
+    # ------------------------------------------------------------ roof
+    log("\n== P: one bay frame with principal trusses (birdsmouths, trenches)")
+    pdoc = App.newDocument("BtlxP")
+    features.make_box_frame(pdoc, bays=1, roof="Principal trusses")
+    chk(fc.recompute(log, pdoc, "P"), "recompute clean")
+    parts, counts = check_doc("P", pdoc)
+    log("   counts", counts)
+    nr = len([o for o in pdoc.Objects if o.Label.startswith("Rafter")
+              and features.is_type(o, features.Timber)])
+    chk(counts.get("BirdsMouth", 0) == 2 * nr,
+        "every common rafter: a BirdsMouth over the plate and one over the ridge (%d for %d "
+        "rafters)" % (counts.get("BirdsMouth", 0), nr))
+    path = os.path.join(fc.OUT, "btlx_roof.btlx")
+    features.export_btlx(pdoc, path)
+    App.closeDocument(pdoc.Name)
+
+    # ------------------------------------------------------------ scarf
+    log("\n== S: splayed scarf with pins")
+    sdoc = App.newDocument("BtlxS")
+    a = features.make_timber((0, 0, 0), (1500, 0, 0), 150, 200, label="ScarfA", doc=sdoc)
+    b = features.make_timber((1500, 0, 0), (3000, 0, 0), 150, 200, label="ScarfB", doc=sdoc)
+    features.make_joint(a, b, label="Splay", doc=sdoc, JointType="Scarf", Pegs=4)
+    chk(fc.recompute(log, sdoc, "S"), "recompute clean")
+    parts, counts = check_doc("S", sdoc)
+    chk(counts.get("SimpleScarf", 0) == 2 and counts.get("Drilling", 0) == 8
+        and all(not pe.skipped for pe in parts),
+        "a SimpleScarf per half and the pins as Drillings, nothing left out %s" % counts)
+    path = os.path.join(fc.OUT, "btlx_scarf.btlx")
+    features.export_btlx(sdoc, path)
+    App.closeDocument(sdoc.Name)
     del V
     return log.failures
 

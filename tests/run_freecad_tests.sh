@@ -76,9 +76,9 @@ if [ "$which" = all ] || [ "$which" = btlx ]; then
   grep -q MORTISE_BTLX_OK tests/out/fc_btlx_test.txt || status=1
   # schema validation of the written files on the host (needs lxml)
   if python3 -c "import lxml" 2>/dev/null; then
-    python3 tests/validate_btlx.py tests/out/btlx_girt.btlx tests/out/btlx_frame.btlx \
+    python3 tests/validate_btlx.py tests/out/btlx_girt.btlx tests/out/btlx_frame.btlx tests/out/btlx_roof.btlx tests/out/btlx_scarf.btlx \
         | tail -3
-    python3 tests/validate_btlx.py tests/out/btlx_girt.btlx tests/out/btlx_frame.btlx \
+    python3 tests/validate_btlx.py tests/out/btlx_girt.btlx tests/out/btlx_frame.btlx tests/out/btlx_roof.btlx tests/out/btlx_scarf.btlx \
         | grep -q BTLX_VALID || status=1
   fi
 fi

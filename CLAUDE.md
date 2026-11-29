@@ -1756,3 +1756,64 @@ backs as in Example 1, ridge on the apex), `roof_trench_windbrace.png`.
 only carry half the load a real gable would; common rafters over the
 trusses are left out (a rafter at each truss would lie on the purlins
 too); no BTLx mapping for the trench yet (piece 12).
+
+### Step 4, piece 12 (2026-11-29): BTLx BirdsMouth, SimpleScarf, trench Laps (task 3)
+
+**Read:** schema 2.3.1 (`BirdsMouthType`, `SimpleScarfType`,
+`ScarfJointType`, `StepJointType`, `FreeContourType` and its attribute
+groups, `PocketType`); manual 2.3.0 pp24-28 (BirdsMouth figures and
+parameter table) and pp70-73 (SimpleScarf, ScarfJoint), downloaded to the
+scratchpad, not the repo; compas_timber (MIT, via the GitHub API)
+`fabrication/birds_mouth.py` (`planes_from_params_and_element`,
+`_get_ridge_line_from_params_and_element`, `from_planes_and_element`),
+`simple_scarf.py` (`_planes_from_params_and_beam`,
+`volume_from_params_and_beam`), `free_contour.py`; compas_occ
+`OCCBrep.trim` (keeps the part behind the plane, `is_point_behind_plane`),
+which fixes which side of each BirdsMouth plane is the notch (compas trims
+with each plane flipped). BTLx 2.3.1 has no BridleScarf or bladed scarf:
+`ScarfJoint` is its own shape (classic, with lap depths and a table) and
+`StepJoint` is a rafter-to-tie step, so neither is used.
+
+**Mapped now (reader-equality rule as before):**
+- `BirdsMouth`: ported reader `btlx.birdsmouth_region_from_params` (ridge
+  from apex to rear point, two planes turned about it by Inclination1/2,
+  notch = stock in front of both). `fit_birdsmouth` takes the region's two
+  faces inside the stock (seat and plumb cut), the ridge where they meet,
+  StartX/StartY/StartDepth at the apex, Depth at the rear, Angle from the
+  ridge's run, and tries both orientations and the candidate inclinations
+  until the reader rebuilds the joint's notch exactly (vertex sets to
+  1e-5); notches across the whole width only (FaceLimitedFront/Back no).
+  Every common rafter of both roofs: one over the plate, one over the ridge.
+- `SimpleScarf`: compas' volume is the union of two quadrilateral prisms:
+  the full section from StartX outwards (which only trims the part at
+  StartX) and the stock beyond the splay from DepthRefSide under the
+  reference side at StartX to DepthOppSide above the opposite side at
+  Length in. A first reading as one convex polygon was wrong (the union has
+  a reflex corner at the tip); the reader keeps the second prism, which is
+  all of it that lies in the stock. Our `Scarf` (splayed, square butts)
+  maps onto it exactly with DepthRefSide = DepthOppSide = the butt, the
+  reference side being the face the piece's own half lies against; pins as
+  Drillings.
+- Trench (purlin housing): a box square to the principal's faces, written
+  as a `Lap` (`fit_lap` now accepts any 8-vertex convex region, not only
+  `Hexa`).
+
+**Not done, and why:** `FreeContour` (anything else exact, e.g. the
+notched lap's convex polygon or brace housings): its geometry depends on
+the processing's tool position and counter-sink attributes and on per
+segment inclinations; compas_timber's `FreeContour.apply` reads it through
+those, and no reader was written and checked here, so nothing is exported
+as a FreeContour yet. BridleScarf and bladed or bridled halved scarfs stay
+listed as not exported (no BTLx processing has their shape).
+
+**Verification:** pytest 155 passed (`test_btlx.py` +3: birdsmouth over a
+plate at 45/35/55 deg and bird's mouth depths 45/40/30, the roof
+generator's rafter with its plate and ridge BirdsMouths, a trench as one
+Lap, splayed scarf with 0 and 4 pins and a 3D diagonal rolled pair; every
+processing rebuilt by its reader equal to the joint's region; every
+document validates). `tests/run_freecad_tests.sh btlx` 0 failed (429
+checks): new P (one bay with principal trusses: every BirdsMouth region
+empty in the final OCCT rafter and inside the stock, 2 per common rafter)
+and S (splayed scarf: SimpleScarf region empty in each OCCT half and in
+the stock, 8 Drillings, nothing left out); `btlx_roof.btlx` and
+`btlx_scarf.btlx` validate against 2.3.1 (`BTLX_VALID`), also in CI.

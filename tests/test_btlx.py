@@ -78,6 +78,22 @@ def _check_readers(pe, js):
             # through the whole part along a part axis
             assert abs((b - a).length - (part.height if prm["side"] in (0, 2)
                                          else part.width)) < 1e-9
+        elif kind == "BirdsMouth":
+            got = btlx.birdsmouth_region_from_params(
+                part, prm["side"], prm["Orientation"], prm["StartX"], prm["StartY"],
+                prm["StartDepth"], prm["Angle"], prm["Inclination1"], prm["Inclination2"],
+                prm["Depth"], prm["Width"])
+            regs = [s for s in cut.regions if not isinstance(s, core.Cyl)]
+            assert got is not None and any(
+                btlx._same_points(list(got.vertices), [part.to_part(p) for p in reg.vertices],
+                                  1e-5) for reg in regs), label
+        elif kind == "SimpleScarf":
+            got = btlx.simple_scarf_region_from_params(
+                part, prm["side"], prm["Orientation"], prm["StartX"], prm["Length"],
+                prm["DepthRefSide"], prm["DepthOppSide"])
+            regs = [s for s in cut.regions if not isinstance(s, core.Cyl)]
+            assert got is not None and btlx._same_points(
+                list(got.vertices), [part.to_part(p) for p in regs[0].vertices], 1e-5), label
         elif kind == "JackRafterCut":
             pt, n = btlx.jack_plane_from_params(part, prm["side"], prm["Orientation"],
                                                 prm["StartX"], prm["Angle"], prm["Inclination"])
@@ -262,3 +278,59 @@ def test_plain_halved_scarf_is_one_lap_per_half():
         _valid(ex)
     kinds, skipped, ex = _kinds_and_check(_two(a, b, "HalvedScarf", ScarfEnds="Bladed"))
     assert skipped["A"] and skipped["B"]            # blades: not mapped
+
+
+def test_birdsmouth_over_plate_and_ridge():
+    """A rafter over a wall plate (and a ridge): one BirdsMouth each, the
+    reader's notch equal to the joint's (seat and plumb cut across the
+    rafter's width), at several pitches and depths."""
+    import math
+    for deg, bd in ((45, 45), (35, 40), (55, 30)):
+        th = math.radians(deg)
+        plate = core.member_frame((-1000, 0, 2500), (1000, 0, 2500), 200, 200)
+        # underside through (plate outer face y = -100, top - bd)
+        hd = 75.0
+        z0 = 2600 - bd + hd / math.cos(th)
+        y0 = -100 - 400
+        z_at = z0 - 400 * math.tan(th)
+        r = core.member_frame((0, y0, z_at), (0, 1500, z0 + 1600 * math.tan(th)), 100, 150)
+        kinds, skipped, ex = _kinds_and_check(_two(r, plate, "Birdsmouth"))
+        assert kinds["A"] == ["BirdsMouth"] and skipped["A"] == [], (deg, skipped["A"])
+        assert kinds["B"] == []
+        _valid(ex)
+    # the roof generator's rafters: seat on the plate and on the ridge
+    F, cuts, res = lay_out(1, "Straight", True, None, "Principal trusses")
+    f = F["Rafter0_1A"]
+    js = [(k, res[k], 0) for k in ("Rafter0_1ASeat", "Rafter0_1ARidge", "Apex0_1")]
+    ex = _export({"Rafter": (f, js)})
+    pe = ex[0][0]
+    _check_readers(pe, js)
+    assert sorted(k for k, _p, _l in pe.processings).count("BirdsMouth") == 2
+    _valid(ex)
+
+
+def test_trench_is_a_lap_on_the_principal():
+    F, cuts, res = lay_out(1, "Straight", True, None, "Principal trusses")
+    js = [("TrenchA0", res["TrenchA0"], 0)]
+    ex = _export({"Principal": (F["Principal0A"], js)})
+    pe = ex[0][0]
+    _check_readers(pe, js)
+    assert [k for k, _p, _l in pe.processings] == ["Lap"] and pe.skipped == []
+    _valid(ex)
+
+
+def test_splayed_scarf_is_a_simple_scarf_per_half():
+    a = core.member_frame((0, 0, 0), (1500, 0, 0), 150, 200)
+    b = core.member_frame((1500, 0, 0), (3000, 0, 0), 150, 200)
+    for pegs in (0, 4):
+        kinds, skipped, ex = _kinds_and_check(_two(a, b, "Scarf", Pegs=pegs))
+        for k in ("A", "B"):
+            assert kinds[k] == sorted(["SimpleScarf"] + ["Drilling"] * pegs), kinds[k]
+            assert skipped[k] == []
+        _valid(ex)
+    # a 3D diagonal scarf is still mapped (part frames follow the members)
+    a = core.member_frame((0, 0, 0), (1000, 800, 600), 150, 200, 20)
+    b = core.member_frame((1000, 800, 600), (2000, 1600, 1200), 150, 200, 20)
+    kinds, skipped, ex = _kinds_and_check(_two(a, b, "Scarf"))
+    assert kinds["A"] == ["SimpleScarf"] and kinds["B"] == ["SimpleScarf"]
+    _valid(ex)

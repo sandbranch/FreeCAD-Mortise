@@ -375,6 +375,223 @@ def _same_points(a, b, tol=1e-6):
     return len(a) == len(b) and all(min((p - q).length for q in b) < tol for p in a)
 
 
+# ------------------------------------------------------------ BirdsMouth
+def _stock_box(part):
+    """The part's stock box as a core.Hexa in part coordinates."""
+    L, H, W = part.length, part.height, part.width
+    sec = ((0, 0), (H, 0), (H, W), (0, W))
+    return core.Hexa(tuple(Vec(0, y, z) for y, z in sec) + tuple(Vec(L, y, z) for y, z in sec))
+
+
+def _keep(solid, point, normal):
+    """solid clipped to the half-space normal . (x - point) >= 0."""
+    if solid is None:
+        return None
+    return core.clip_convex(solid, core.Plane(point, normal.normalized()), point + normal)
+
+
+def birdsmouth_region_from_params(part, side, orientation, start_x, start_y, start_depth,
+                                  angle, inclination1, inclination2, depth, width):
+    """The notch of a BirdsMouth (part coordinates, a convex solid or None):
+    port of compas_timber BirdsMouth._get_ridge_line_from_params_and_element
+    and planes_from_params_and_element (MIT). The ridge runs from the apex
+    (StartX, StartY on the reference side, StartDepth in) to the rear point
+    (Width further across, the ridge's run along x set by Angle, Depth in);
+    plane 1 is the reference side's inward normal at the rear point turned
+    by Inclination2 about the ridge (its direction at the end orientation,
+    reversed at the start), plane 2 the outward normal at the apex turned
+    by Inclination1; the notch is the stock in front of both planes (compas
+    trims the element with each plane flipped, and its Brep.trim keeps the
+    part behind a plane: compas_occ OCCBrep.trim, is_point_behind_plane)."""
+    rs = part.ref_sides()[side]
+    apex = rs.at(start_x, start_y) - rs.z * start_depth
+    a = angle if orientation == "end" else 180.0 - angle
+    t = math.tan(math.radians(a))
+    if abs(t) < 1e-12:
+        return None
+    dx = width / t
+    rear = rs.at(start_x + dx, start_y + width) - rs.z * depth
+    ridge = (rear - apex)
+    if ridge.length < 1e-9:
+        return None
+    rd = ridge.normalized()
+    axis = rd if orientation == "end" else -rd
+    n1 = (-rs.z).rotated(axis, inclination2)
+    n2 = rs.z.rotated(axis, inclination1)
+    reg = _keep(_stock_box(part), rear, n1)
+    return _keep(reg, apex, n2)
+
+
+def _poly_planes(solid, tol=1e-9):
+    """(point, outward normal) of each face of a convex solid."""
+    verts = list(solid.vertices)
+    c = sum(verts, Vec()) / float(len(verts))
+    out = []
+    for f in solid.faces:
+        p0, p1, p2 = verts[f[0]], verts[f[1]], verts[f[2]]
+        n = (p1 - p0).cross(p2 - p0)
+        k = 3
+        while n.length < tol and k < len(f):
+            p2 = verts[f[k]]
+            n = (p1 - p0).cross(p2 - p0)
+            k += 1
+        if n.length < tol:
+            continue
+        n = n.normalized()
+        if n.dot(c - p0) > 0:
+            n = -n
+        out.append((p0, n))
+    return out
+
+
+def fit_birdsmouth(part, region, tol=1e-5):
+    """BirdsMouth parameters whose reader notch equals the region (world,
+    a convex solid with two faces inside the stock: the seat and the plumb
+    cut, across the whole part width); None when no reference side,
+    orientation and pair of inclinations rebuild it."""
+    pts = [part.to_part(p) for p in region.vertices]
+    reg_p = core.Poly(tuple(pts), tuple(tuple(f) for f in region.faces)) \
+        if hasattr(region, "faces") else None
+    if reg_p is None:
+        return None
+    box = [(Vec(0, 0, 0), Vec(-1, 0, 0)), (Vec(part.length, 0, 0), Vec(1, 0, 0)),
+           (Vec(0, 0, 0), Vec(0, -1, 0)), (Vec(0, part.height, 0), Vec(0, 1, 0)),
+           (Vec(0, 0, 0), Vec(0, 0, -1)), (Vec(0, 0, part.width), Vec(0, 0, 1))]
+    inner = [(q, n) for q, n in _poly_planes(reg_p)
+             if not any(abs(n.dot(bn) - 1) < 1e-9 and abs((q - bq).dot(bn)) < tol
+                        for bq, bn in box)]
+    if len(inner) != 2:
+        return None
+    for side, rs in enumerate(part.ref_sides()[:4]):
+        hs = [-(q - rs.point).dot(rs.z) for q in pts]       # depth below the side
+        if min(hs) > tol:
+            continue
+        sw = part.side_size(side)[1]
+        # ridge: the region's vertices on both inner planes
+        ridge = [q for q in pts if all(abs((q - pq).dot(pn)) < tol for pq, pn in inner)]
+        if len(ridge) != 2:
+            continue
+        uv = sorted(((q - rs.point).dot(rs.x), (q - rs.point).dot(rs.y),
+                     -(q - rs.point).dot(rs.z)) for q in ridge)
+        uv.sort(key=lambda t: t[1])
+        (u0, v0, d0), (u1, v1, d1) = uv
+        if abs(v0) > tol or abs(v1 - sw) > tol:
+            continue                     # only notches across the whole side
+        width = v1 - v0
+        dx = u1 - u0
+        a = math.degrees(math.atan2(width, dx))
+        for orientation in ("start", "end"):
+            angle = a if orientation == "end" else 180.0 - a
+            if not 0.1 <= angle <= 179.9:
+                continue
+            axis_dir = Vec(*_ridge_dir(rs, u0, v0, d0, u1, v1, d1))
+            axis = axis_dir if orientation == "end" else -axis_dir
+            cands = []
+            for _q, n in inner:
+                for base, which in ((-rs.z, 2), (rs.z, 1)):
+                    for sg in (1.0, -1.0):
+                        inc = signed_angle(base, -n * sg, axis) % 360.0
+                        cands.append((which, inc))
+            inc1 = sorted({round(c, 9) for w, c in cands if w == 1 and c <= 180.0})
+            inc2 = sorted({round(c, 9) for w, c in cands if w == 2 and c <= 180.0})
+            for i1 in inc1:
+                for i2 in inc2:
+                    got = birdsmouth_region_from_params(part, side, orientation, u0, v0, d0,
+                                                        angle, i1, i2, d1, width)
+                    if got is not None and _same_points(list(got.vertices), pts, tol):
+                        return {"side": side, "Orientation": orientation, "StartX": u0,
+                                "StartY": v0, "StartDepth": d0, "Angle": angle,
+                                "Inclination1": i1, "Inclination2": i2, "Depth": d1,
+                                "Width": width}
+    return None
+
+
+def _ridge_dir(rs, u0, v0, d0, u1, v1, d1):
+    d = rs.x * (u1 - u0) + rs.y * (v1 - v0) - rs.z * (d1 - d0)
+    d = d.normalized()
+    return (d.x, d.y, d.z)
+
+
+# ------------------------------------------------------------ SimpleScarf
+def simple_scarf_region_from_params(part, side, orientation, start_x, length,
+                                    depth_ref, depth_opp):
+    """The stock a SimpleScarf removes, within the part (convex solid, part
+    coordinates): port of compas_timber SimpleScarf._planes_from_params_and_beam
+    and volume_from_params_and_beam (MIT). In the side view: the full
+    section from the end cut outwards (the part is trimmed at StartX), and
+    inwards from it the stock on the far side of the splay, which runs from
+    DepthRefSide under the reference side at StartX to DepthOppSide above
+    the opposite side at Length in, where it steps down to that side. So
+    the part keeps DepthRefSide at its tip and steps by DepthOppSide at
+    the abutment (manual 2.3.0 p70)."""
+    rs = part.ref_sides()[side]
+    sides = part.ref_sides()
+    opp = sides[(side + 2) % 4]
+    top_p = rs.point + rs.x * start_x
+    n_top = rs.z
+    out_dir = -rs.x if orientation == "start" else rs.x      # start plane normal
+    start_p = top_p
+    # polygon in the plane square to the reference side's y: (along out_dir
+    # from start, depth below the top)
+    H = abs((opp.point - rs.point).dot(rs.z))
+    # compas' volume is the union of two quadrilateral prisms (its front
+    # faces 1 and 2): the full section from StartX outwards, which only
+    # trims the part at StartX, and the stock beyond the splay; within the
+    # stock only the second has volume
+    prof = ((length / 2, H), (-length, H), (-length, H - depth_opp), (0.0, depth_ref))
+    sw = part.side_size(side)[1]
+    verts = []
+    for v in (0.0, sw):
+        for a, d in prof:
+            verts.append(start_p + out_dir * a + rs.y * v - n_top * d)
+    n = len(prof)
+    faces = [tuple(range(n)), tuple(range(2 * n - 1, n - 1, -1))] + \
+        [(k, (k + 1) % n, (k + 1) % n + n, k + n) for k in range(n)]
+    poly = core.Poly(tuple(verts), tuple(faces))
+    # within the stock
+    reg = poly
+    for q, nn in ((Vec(0, 0, 0), Vec(1, 0, 0)), (Vec(part.length, 0, 0), Vec(-1, 0, 0))):
+        reg = _keep(reg, q, nn)
+    return reg
+
+
+def fit_simple_scarf(part, region, tol=1e-5):
+    """SimpleScarf parameters whose reader, within the stock, removes
+    exactly the region (world; the partner's half of a splayed scarf with
+    square butts at a part end). None when no side and end rebuild it."""
+    pts = [part.to_part(p) for p in region.vertices]
+    if len(pts) != 8:
+        return None
+    for side, rs in enumerate(part.ref_sides()[:4]):
+        sides = part.ref_sides()
+        H = abs((sides[(side + 2) % 4].point - rs.point).dot(rs.z))
+        us = [(q - rs.point).dot(rs.x) for q in pts]
+        ds = [-(q - rs.point).dot(rs.z) for q in pts]
+        for orientation in ("start", "end"):
+            sx = 0.0 if orientation == "start" else part.length
+            tip = [d for u, d in zip(us, ds) if abs(u - sx) < tol]
+            if len(tip) != 4:
+                continue
+            far = [u for u in us if abs(u - sx) > tol]
+            if not far:
+                continue
+            length = max(abs(u - sx) for u in far)
+            ab = [d for u, d in zip(us, ds) if abs(abs(u - sx) - length) < tol]
+            if len(ab) != 4:
+                continue
+            depth_ref = min(tip)
+            depth_opp = H - min(ab)
+            if not (tol < depth_ref < H - tol and tol < depth_opp < H - tol):
+                continue
+            got = simple_scarf_region_from_params(part, side, orientation, sx, length,
+                                                  depth_ref, depth_opp)
+            if got is not None and _same_points(list(got.vertices), pts, tol):
+                return {"side": side, "Orientation": orientation, "StartX": sx,
+                        "Length": length, "DepthRefSide": depth_ref,
+                        "DepthOppSide": depth_opp, "NumDrillHole": 0}
+    return None
+
+
 # ------------------------------------------------------------ fitting
 def fit_tenon(part, tenon, at_end):
     """Tenon parameters on the side that rebuilds the joint's tenon box
@@ -544,6 +761,14 @@ def part_processings(part, items):
                     procs.append(("Lap", fit, label))
                     done_adds = True
                     cut_regions_done = True
+            elif jtype == "Scarf" and len(adds) == 1 and len(_solid_regions(cut)) == 1:
+                # a splayed scarf with square butts: the stock runs to the
+                # tip and a SimpleScarf takes off the partner's half
+                fit = fit_simple_scarf(part, _solid_regions(cut)[0])
+                if fit:
+                    procs.append(("SimpleScarf", fit, label))
+                    done_adds = True
+                    cut_regions_done = True
             elif jtype == "MortiseTenon" and len(adds) == 1 and _is_square(detail):
                 fit = fit_tenon(part, adds[0], bool(cut.end))
                 if fit:
@@ -584,9 +809,16 @@ def part_processings(part, items):
                     procs.append(("Mortise", fit, label))
                 else:
                     skipped.append("%s: mortise (not mapped)" % label)
+            elif jtype == "Birdsmouth":
+                for r in main:
+                    fit = fit_birdsmouth(part, r)
+                    if fit:
+                        procs.append(("BirdsMouth", fit, label))
+                    else:
+                        skipped.append("%s: birdsmouth (not mapped)" % label)
             else:
                 for r in main:
-                    fit = fit_lap(part, r) if isinstance(r, core.Hexa) else None
+                    fit = fit_lap(part, r) if len(r.vertices) == 8 else None
                     if fit:
                         procs.append(("Lap", fit, label))
                     else:
@@ -672,6 +904,11 @@ _ORDER = {
     "Lap": ("Orientation", "StartX", "StartY", "Angle", "Inclination", "Slope", "Length",
             "Width", "Depth", "LeadAngleParallel", "LeadAngle", "LeadInclinationParallel",
             "LeadInclination", "MachiningLimits"),
+    "BirdsMouth": ("Orientation", "StartX", "StartY", "StartDepth", "Angle",
+                   "Inclination1", "Inclination2", "Depth", "Width", "FaceLimitedFront",
+                   "FaceLimitedBack"),
+    "SimpleScarf": ("Orientation", "StartX", "Length", "DepthRefSide", "DepthOppSide",
+                    "NumDrillHole"),
     "Mortise": ("StartX", "StartY", "StartDepth", "Angle", "Slope", "Inclination",
                 "LengthLimitedTop", "LengthLimitedBottom", "Length", "Width", "Depth",
                 "Shape"),
@@ -682,7 +919,8 @@ def lap_limits(limited_front):
     return ('<MachiningLimits FaceLimitedStart="yes" FaceLimitedEnd="yes" '
             'FaceLimitedFront="%s" FaceLimitedBack="%s" FaceLimitedTop="no" '
             'FaceLimitedBottom="yes"/>' % (yn, yn))
-_FIXED = {"Tenon": {"LengthLimitedTop": "yes", "LengthLimitedBottom": "yes",
+_FIXED = {"BirdsMouth": {"FaceLimitedFront": "no", "FaceLimitedBack": "no"},
+          "Tenon": {"LengthLimitedTop": "yes", "LengthLimitedBottom": "yes",
                     "Shape": "square"},
           "Lap": {"LeadAngleParallel": "yes", "LeadAngle": 90.0,
                   "LeadInclinationParallel": "yes", "LeadInclination": 90.0},
