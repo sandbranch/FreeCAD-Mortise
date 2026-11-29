@@ -1100,3 +1100,55 @@ added (the README says to add them).
 quantity (each timber keeps its own label, which a frame needs for
 assembly marks); no allowances; peg stock length (pegs are made longer
 and tapered, TRADA p51) is not added.
+
+### Step 4, piece 4 (2026-11-29): shop drawings
+
+**What TechDraw allows headless (verified on Flatpak 1.1.4 with probes,
+`tests/out/probe_td*.py`):** `DrawPage`, `DrawSVGTemplate`, `DrawViewPart`
+(Direction, XDirection, Scale, HardHidden) and `DrawViewDimension` with
+`References2D` to view vertices all compute in FreeCADCmd and their
+values are readable (`getRawValue`, model mm); `getVisibleEdges` /
+`getHiddenEdges` give the 2D geometry; `TechDraw.writeDXFPage` writes a
+page headless; `viewPartAsSvg` writes one view. Writing the whole page to
+SVG needs `TechDrawGui.exportPageAsSvg` ("Cannot load Gui module in
+console application" otherwise). `TechDraw.projectEx` works headless but
+its 2D frame is not aligned with a chosen x direction (the first plain
+SVG came out rotated), so the fallback draws the views' own edges instead.
+A first page had every view at the page centre: a view's X/Y must be set
+after `page.addView` (then `LockPosition`).
+
+`freecad/mortise/drawings.py`: `make_shop_drawing(timber)`: A3 blank
+template, views of the +y, -y, +z, -z faces (axis left to right) and both
+ends, hidden edges on, scale from 1:1 down to 1:50 so the stock length
+fits 300 mm; overall dimension; chain dimensions along each face between
+every distinct vertex position and across it, labels offset clear of the
+view; a note (section, stock length, scale, joints). `make_shop_drawings`,
+`export_dxf`, `export_svg` (GUI), `views_svg` (plain SVG fallback).
+Command `Mortise_ShopDrawings` (selected timbers or all; DXF per page
+beside a saved document).
+
+**Verification (2026-11-29):**
+- `tests/run_freecad_tests.sh drawings`: 19 checks, 0 failed
+  (`MORTISE_DRAWINGS_OK`). Girt tenoned and pegged into two posts: six
+  views computed headless; overall dimension 1978.0 == the cut list's stock
+  length; each face's chain adds up to it (side faces 63.5 | 25.5 | 1800 |
+  25.5 | 63.5; top faces 54 | 19 | 16 | 1800 | ...: tenon end to peg hole,
+  the 19 mm hole seen hidden, 16 mm to the shoulder, i.e. the Fig AIII.1
+  tenon); cross chains add up to the section (side 65.5 | 9.5 | 75: the
+  peg at mid depth; top 31 | 38 | 31: the 38 mm tenon); every dimension
+  valid; DXF written headless (271 LINE, 8 CIRCLE); plain SVG. One bay frame
+  with curved braces: a page per timber (18), every overall dimension ==
+  the cut list (curved braces as their chord blank, 1623.4).
+- GUI: the Shop drawings command makes a six-view page for the selected
+  post, TechDrawGui exports it to SVG, the DXF lands beside the saved
+  document.
+- Looked at (rendered with rsvg-convert): `docs/images/
+  shop_girt_techdraw.png` (the TechDraw page), `shop_post_plain.png` (jowl
+  post: foot and head tenons, plate notch, brace mortises dashed),
+  `shop_curved_brace_plain.png`.
+
+**Open questions:** the chain dimensions crowd where features are close
+(labels overlap near the tenons; staggering two rows is all that is done);
+no title block fields filled; curved edges come out faceted in the view
+edges of a revolved face; rendering all 18 pages of a frame in the GUI
+took minutes (not waited for), headless creation is quick.

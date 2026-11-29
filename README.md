@@ -44,6 +44,8 @@ TRADA's *Green oak in construction* (2007). Tested on FreeCAD 1.1.4
 | ![Brace skewed in plan, housed 15 mm, its tenon cheeks square to the post face, two pegs; apart below](docs/images/joint_compound_brace.png) | ![Wind brace in a 40 deg roof plane tenoned into the vertical face of a purlin, one peg](docs/images/joint_compound_wind_brace.png) |
 | **Box frame generator, one bay** | **Two bays, curved braces** |
 | ![One bay box frame: four jowl posts on sills, wall plates, two tie beams, opposing wall braces and tie braces](docs/images/frame_box_1bay.png) | ![Two bay box frame with curved braces](docs/images/frame_box_2bay_curved.png) |
+| **Shop drawing (TechDraw page) of a girt** | **Plain SVG fallback: a jowl post** |
+| ![TechDraw page: four faces and both ends of a girt, overall 1978, chain dimensions to the tenon shoulders and peg holes](docs/images/shop_girt_techdraw.png) | ![Four faces of a jowl post with foot and head tenons, plate notch, hidden brace mortises](docs/images/shop_post_plain.png) |
 | **Arched brace (Fig 5.19)** | **Arched soffit, three pegs at the tie (Fig 5.28)** |
 | ![Curved brace between a post and a tie beam, brace tenons at both ends](docs/images/brace_arched.png) | ![Straight brace with its soffit cut to an arc, two pegs at the post, three at the tie](docs/images/brace_arched_soffit.png) |
 
@@ -182,6 +184,17 @@ totals of pegs per diameter, stock per section, timber volume. The command
 fills a `CutList` spreadsheet and, for a saved document, writes
 `<document>_cutlist.csv` beside it. Lengths are finished sizes: add your
 own allowance for trimming and green oak over-length.
+
+Shop drawings (**Mortise > Shop drawings**, or
+`drawings.make_shop_drawing(timber)` / `make_shop_drawings(doc)`): a
+TechDraw page per timber (all, or the selected ones): its four long faces
+and both ends with hidden edges, the overall length and chain dimensions
+along and across each face between every feature (shoulders, mortise
+ends, peg holes, laps), and a note with section, stock length and joints.
+Pages compute headless; `export_dxf` works headless, `export_svg` needs the
+GUI (TechDrawGui); `views_svg` writes a plain SVG from the views' edges
+headless. The command writes `<document>_<page>.dxf` beside a saved
+document.
 
 Halved scarf: `ScarfPlane` Width = face-halved (each piece keeps its full
 depth), Height = edge-halved; `ScarfEnds` Bladed (a thin blade on each tip
@@ -335,6 +348,7 @@ App.ActiveDocument.recompute()
   frame parameters (pure Python).
 - `freecad/mortise/cutlist.py`: cut list rows, stock extents, CSV (pure
   Python).
+- `freecad/mortise/drawings.py`: TechDraw shop drawing pages, DXF/SVG export.
 - `freecad/mortise/shapes.py`: OCCT solids from the core descriptions.
 - `freecad/mortise/features.py`: Member, Joint, Timber and view providers.
 - `freecad/mortise/taskpanels.py`, `commands.py`, `init_gui.py`: GUI.
@@ -344,7 +358,7 @@ App.ActiveDocument.recompute()
 
 ```sh
 python3 -m pytest tests              # pure core, joint types, traditions; no FreeCAD needed
-tests/run_freecad_tests.sh           # headless, joint library, step 3, tying joints, step 4, frame, cut list and GUI tests in Flatpak FreeCAD
+tests/run_freecad_tests.sh           # headless, joint library, step 3, tying joints, step 4, frame, cut list, drawings and GUI tests in Flatpak FreeCAD
 ```
 
 The FreeCAD runner caps memory at 2 GB, runs the GUI test under `xvfb-run`

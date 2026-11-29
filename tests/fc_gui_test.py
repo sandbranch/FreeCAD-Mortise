@@ -774,6 +774,21 @@ def run_step4(chk):
     cl = doc.getObject("CutList")
     chk(cl is not None and cl.get("A1") == "Kind" and os.path.exists(csvp),
         "Cut list command: sheet and %s" % os.path.basename(csvp))
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(doc.getObject("PostA0"))
+    Gui.runCommand("Mortise_ShopDrawings")
+    Gui.updateGui()
+    page = doc.getObject("Shop_PostA0")
+    chk(page is not None and len([v for v in page.Views
+                                  if v.TypeId == "TechDraw::DrawViewPart"]) == 6,
+        "Shop drawings command: a page with six views for the selected post")
+    from freecad.mortise import drawings
+    svgp = drawings.export_svg(page, os.path.join(fc.OUT, "mortise_gui_shop_post.svg"))
+    txt = open(svgp).read()
+    chk("<svg" in txt and txt.count("<path") > 20,
+        "page exported to SVG by TechDrawGui (%d bytes)" % len(txt))
+    chk(os.path.exists(os.path.join(fc.OUT, "mortise_gui_step4_Shop_PostA0.dxf")),
+        "DXF beside the saved document")
 
 
 def finish():

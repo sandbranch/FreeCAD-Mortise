@@ -281,7 +281,34 @@ class CutListCommand:
         App.Console.PrintMessage(msg + "\n")
 
 
+class ShopDrawingsCommand:
+    def GetResources(self):
+        return {"MenuText": "Shop drawings",
+                "ToolTip": "A TechDraw page per selected timber (all timbers if none "
+                           "is selected): the four faces and both ends with hidden "
+                           "edges, overall length and chain dimensions of every joint "
+                           "feature; DXF of each page beside a saved document"}
+
+    def IsActive(self):
+        return App.ActiveDocument is not None and not Gui.Control.activeDialog()
+
+    def Activated(self):
+        import os
+        from . import drawings
+        doc = App.ActiveDocument
+        sel = _selected_timbers()
+        doc.openTransaction("Shop drawings")
+        out = drawings.make_shop_drawings(doc, sel or None)
+        doc.commitTransaction()
+        for page, _v, _d in out:
+            if doc.FileName:
+                drawings.export_dxf(page, os.path.splitext(doc.FileName)[0] + "_%s.dxf"
+                                    % page.Name)
+        App.Console.PrintMessage("Mortise: %d shop drawing page(s)\n" % len(out))
+
+
 Gui.addCommand("Mortise_NewTimber", NewTimberCommand())
+Gui.addCommand("Mortise_ShopDrawings", ShopDrawingsCommand())
 Gui.addCommand("Mortise_CutList", CutListCommand())
 Gui.addCommand("Mortise_BoxFrame", BoxFrameCommand())
 Gui.addCommand("Mortise_Joint", JointCommand())
@@ -293,4 +320,5 @@ Gui.addCommand("Mortise_TyingJoint", TyingJointCommand())
 TOOLBAR = ["Mortise_NewTimber", "Mortise_Joint", "Mortise_MortiseTenon",
            "Mortise_TyingJoint"]
 MENU = TOOLBAR + ["Separator", "Mortise_BoxFrame", "Separator", "Mortise_CutList",
+                  "Mortise_ShopDrawings",
                   "Separator", "Mortise_Tradition", "Mortise_RepairLinks"]
