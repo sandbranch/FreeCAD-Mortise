@@ -161,28 +161,53 @@ def baseline(datum, features, scale=1.0, font=5.0):
         rws = [r for r, _c, _s in pl.values()]
         return (cross, max(rws) + 1, sum(rws))
 
+    def part(pl, i, ri, ci):
+        """The crossing terms of cost() that involve label i at (ri, ci):
+        its own label over other lines and others' labels over its line,
+        overlaps counted once."""
+        lo, hi = box(i, ci)
+        cross = 2 if lo < d0 < hi else 0
+        for j, (rj, cj, _t) in pl.items():
+            if j == i:
+                continue
+            if rj >= ri and lo < us[j] < hi:
+                cross += 1
+            a, b = box(j, cj)
+            if ri >= rj and a < us[i] < b:
+                cross += 1
+            if rj == ri and hi > a and b > lo:
+                cross += 1000
+        return cross
+
     def improve(cl, pl):
         """Hill climbing on the greedy layout: move one label to any row
-        and spot while that lowers the cost."""
+        and spot while that lowers (crossings, rows, sum of rows). Only the
+        terms involving the moved label are recomputed."""
         pl = dict(pl)
-        cur = cost(pl)
+        cross, nrows, srows = cost(pl)
         for _sweep in range(12):
             better = False
             for i in cl:
+                ri0, ci0, ins0 = pl[i]
+                others = [r for j, (r, _c, _s) in pl.items() if j != i]
+                top = max(others) if others else -1
+                p0 = part(pl, i, ri0, ci0)
+                best = None
                 for r in range(len(cl) + 1):
                     for c, ins in spots(i):
-                        old = pl[i]
-                        if (r, c) == old[:2]:
+                        if (r, c) == (ri0, ci0):
                             continue
-                        pl[i] = (r, c, ins)
-                        k = cost(pl)
-                        if k < cur:
-                            cur, better = k, True
-                        else:
-                            pl[i] = old
+                        k = (cross - p0 + part(pl, i, r, c), max(top, r) + 1,
+                             srows - ri0 + r)
+                        if k < (cross, nrows, srows) and (best is None or k < best[0]):
+                            best = (k, r, c, ins)
+                if best is not None:
+                    (cross, nrows, srows), r, c, ins = best
+                    pl[i] = (r, c, ins)
+                    better = True
             if not better:
                 break
-        return pl, cur[0]
+        return pl, cross
 
     # clusters: runs of features close enough for their labels to meet;
     # each is laid out on its own with the order that suits it (a cluster

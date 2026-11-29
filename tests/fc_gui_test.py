@@ -780,9 +780,21 @@ def run_step4(chk):
     Gui.runCommand("Mortise_ShopDrawings")
     Gui.updateGui()
     page = doc.getObject("Shop_PostA0")
-    chk(page is not None and len([v for v in page.Views
-                                  if v.TypeId == "TechDraw::DrawViewPart"]) == 6,
-        "Shop drawings command: a page with six views for the selected post")
+    nviews = len([v for v in page.Views if v.TypeId == "TechDraw::DrawViewPart"]) \
+        if page else 0
+    chk(page is not None and nviews in (4, 6),
+        "Shop drawings command: a page for the selected post (%d views: four faces or, "
+        "when the rows do not fit, two, plus both ends)" % nviews)
+    # with the GUI up TechDraw projects in a worker thread; the dimensions
+    # read the views' vertices, so they need the wait in drawings
+    dims = [v for v in page.Views if v.TypeId == "TechDraw::DrawViewDimension"]
+    ov = doc.getObject("Shop_PostA0_Overall")
+    stock = [r["Length (mm)"] for r in features.cut_list(doc)
+             if r["Kind"] == "Timber" and r["Name"] == "PostA0"][0]
+    chk(len(dims) > 10 and ov is not None and abs(ov.getRawValue() - stock) < 0.06,
+        "the page made in the GUI has its dimensions (%d), overall %.1f == stock %.1f"
+        % (len(dims), ov.getRawValue() if ov else 0, stock))
+    chk(page.KeepUpdated is False, "the page is frozen (model edits do not re-project it)")
     from freecad.mortise import drawings
     svgp = drawings.export_svg(page, os.path.join(fc.OUT, "mortise_gui_shop_post.svg"))
     txt = open(svgp).read()
@@ -790,6 +802,37 @@ def run_step4(chk):
         "page exported to SVG by TechDrawGui (%d bytes)" % len(txt))
     chk(os.path.exists(os.path.join(fc.OUT, "mortise_gui_step4_Shop_PostA0.dxf")),
         "DXF beside the saved document")
+    # run again: the page is replaced, not duplicated
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(doc.getObject("PostA0"))
+    Gui.runCommand("Mortise_ShopDrawings")
+    Gui.updateGui()
+    pages = [o for o in doc.Objects if o.TypeId == "TechDraw::DrawPage"]
+    chk(len(pages) == 1 and pages[0].Name == "Shop_PostA0",
+        "running the command again replaces the page (%s)" % [p.Name for p in pages])
+    # reopen: a frozen page is empty until it is selected, then projected
+    path = os.path.join(fc.OUT, "mortise_gui_step4_pages.FCStd")
+    doc.saveAs(path)
+    name = doc.Name
+    App.closeDocument(name)
+    doc = App.openDocument(path)
+    Gui.updateGui()
+    page = doc.getObject("Shop_PostA0")
+    views = [v for v in page.Views if v.TypeId == "TechDraw::DrawViewPart"]
+    empty = not any(v.getVisibleEdges() for v in views)
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(page)
+    import time
+    t0 = time.time()
+    while time.time() - t0 < 30 and not all(v.getVisibleEdges() for v in views):
+        Gui.updateGui()
+        time.sleep(0.05)
+    ov = doc.getObject("Shop_PostA0_Overall")
+    chk(empty and all(v.getVisibleEdges() for v in views)
+        and abs(ov.getRawValue() - stock) < 0.06 and page.KeepUpdated is False,
+        "after reopening, selecting the page projects it (was empty: %s; overall %.1f)"
+        % (empty, ov.getRawValue()))
+    App.closeDocument(doc.Name)
 
 
 def finish():

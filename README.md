@@ -215,6 +215,11 @@ views are stacked with room for their rows, and the scale steps down (or
 the page keeps only the +y and +z faces) until everything fits the A3
 sheet. `make_shop_drawing(timber, style="chain")` gives chain dimensions
 instead. Values are in whole mm with one decimal where there is one.
+Pages are made frozen (TechDraw's KeepUpdated off), so editing the model
+does not re-project every page: run the command again on a timber after
+editing it (its old page is replaced). TechDraw stores no projection in
+the file, so after opening a document a page is projected the first time
+it (or one of its views) is selected, and before it is exported.
 Pages compute headless; `export_dxf` works headless, `export_svg` needs the
 GUI (TechDrawGui); `views_svg` writes a plain SVG from the views' edges
 headless. The command writes `<document>_<page>.dxf` beside a saved

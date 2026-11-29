@@ -286,8 +286,10 @@ class ShopDrawingsCommand:
         return {"MenuText": "Shop drawings",
                 "ToolTip": "A TechDraw page per selected timber (all timbers if none "
                            "is selected): the four faces and both ends with hidden "
-                           "edges, overall length and chain dimensions of every joint "
-                           "feature; DXF of each page beside a saved document"}
+                           "edges, overall length and running dimensions of every "
+                           "joint feature; DXF of each page beside a saved document. "
+                           "Pages are frozen: run it again on a timber after editing "
+                           "it (its old page is replaced)"}
 
     def IsActive(self):
         return App.ActiveDocument is not None and not Gui.Control.activeDialog()
@@ -304,7 +306,8 @@ class ShopDrawingsCommand:
             if doc.FileName:
                 drawings.export_dxf(page, os.path.splitext(doc.FileName)[0] + "_%s.dxf"
                                     % page.Name)
-        App.Console.PrintMessage("Mortise: %d shop drawing page(s)\n" % len(out))
+        App.Console.PrintMessage("Mortise: %d shop drawing page(s); pages are frozen, "
+                                 "make them again after editing a timber\n" % len(out))
 
 
 class ExportBTLxCommand:

@@ -896,3 +896,13 @@ class ViewProviderTimber(_ViewProvider):
             if all(t == o for t in timbers_of(m)):
                 doc.removeObject(m.Name)
         return True
+
+
+if App.GuiUp:
+    # project a frozen shop drawing page when it is first selected
+    # (pagewatch.py); harmless when there are no pages
+    try:
+        from . import pagewatch
+        pagewatch.install()
+    except Exception as e:      # never block loading the objects
+        App.Console.PrintWarning("Mortise: page refresh observer not installed: %s\n" % e)

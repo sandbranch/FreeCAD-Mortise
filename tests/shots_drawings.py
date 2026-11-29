@@ -18,8 +18,7 @@ def main(f):
     import FreeCADGui as Gui
     from freecad.mortise import drawings
     Gui.getMainWindow().resize(1600, 1100)
-    # the frame document's 18 pages took minutes to render in the GUI and
-    # were not waited for; the girt page shows the layout
+    # pages are frozen: export_svg projects a page restored from the file
     import time
     for fn, pages in (("shop_girt.FCStd", ("Shop_Girt", "ShopChain_Girt")),
                       ("shop_frame.FCStd", ("Shop_PostA0", "Shop_PlateA", "Shop_Tie0",

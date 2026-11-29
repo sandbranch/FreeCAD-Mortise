@@ -247,7 +247,92 @@ class Dims(dict):
         self.plans = {}
 
 
-def make_shop_drawing(timber, name=None, chain=True, style="baseline"):
+def _wait_for_views(views, timeout=120.0):
+    """Block until TechDraw has projected every view. Verified on 1.1.4:
+    headless the projection runs inside recompute(); with the GUI up it
+    runs in a worker thread and a view has no edges or vertices right
+    after recompute(), so the dimensions (read from the views' vertices)
+    must wait for it. A view re-projected at a new scale keeps its old
+    edges until the thread is done, so ``views`` may hold (view, width)
+    pairs: wait until the drawn edges are that wide on the sheet."""
+    if not App.GuiUp:
+        return True
+    import time
+    import FreeCADGui as Gui
+
+    def done(item):
+        v, want = item if isinstance(item, tuple) else (item, None)
+        edges = v.getVisibleEdges()
+        if not edges:
+            return False
+        if want is None:
+            return True
+        xs = [p.x for e in edges for p in (e.Vertexes[0].Point, e.Vertexes[-1].Point)]
+        return abs((max(xs) - min(xs)) - want) < max(0.5, 0.01 * want)
+
+    t0 = time.time()
+    while time.time() - t0 < timeout:
+        if all(done(v) for v in views):
+            return True
+        Gui.updateGui()
+        time.sleep(0.02)
+    return False
+
+
+def remove_shop_drawing(doc, name):
+    """Delete a page made by make_shop_drawing (its views, dimensions,
+    note and template), so a timber's drawing can be made again."""
+    page = doc.getObject(name)
+    if page is None:
+        return False
+    names = [v.Name for v in page.Views]
+    tpl = page.Template.Name if page.Template is not None else None
+    for n in names:
+        if doc.getObject(n) is not None:
+            doc.removeObject(n)
+    doc.removeObject(page.Name)
+    if tpl is not None and doc.getObject(tpl) is not None:
+        doc.removeObject(tpl)
+    return True
+
+
+def make_shop_drawing(timber, name=None, chain=True, style="baseline", replace=True):
+    """TechDraw page for one Timber (see ``_page_steps``). Returns (page,
+    views, dims)."""
+    return _run_steps(timber.Document,
+                      [_page_steps(timber, name, chain, style, replace)])[0]
+
+
+TIMES = []      # (views waited for, recompute s, wait s) per step, for profiling
+
+
+def _run_steps(doc, gens):
+    """Drive page generators together: each yields the views it waits for
+    at the points where the document must be recomputed, so all pages share
+    one recompute per step and, with the GUI up, TechDraw projects their
+    views in its worker threads at the same time instead of page by page."""
+    results = [None] * len(gens)
+    live = list(range(len(gens)))
+    while live:
+        waiting, nxt = [], []
+        for k in live:
+            try:
+                waiting += next(gens[k])
+                nxt.append(k)
+            except StopIteration as e:
+                results[k] = e.value
+        if nxt:
+            import time
+            t0 = time.time()
+            doc.recompute()
+            t1 = time.time()
+            _wait_for_views(waiting)
+            TIMES.append((len(waiting), t1 - t0, time.time() - t1))
+        live = nxt
+    return results
+
+
+def _page_steps(timber, name=None, chain=True, style="baseline", replace=True):
     """TechDraw page for one Timber. Returns (page, views, dims) where
     dims maps "overall" and "<view> x"/"<view> y" to lists of dimension
     objects.
@@ -257,9 +342,18 @@ def make_shop_drawing(timber, name=None, chain=True, style="baseline"):
     it from the view's lower edge; "chain" dimensions neighbouring
     features. Labels are placed by ``dimlayout`` so none overlap, on as
     many rows as needed, and the views are stacked with room for their
-    rows; the scale drops until everything fits the sheet."""
+    rows; the scale drops until everything fits the sheet.
+
+    The page is made frozen (``KeepUpdated`` off): its dimensions are
+    placed for this geometry and refer to view vertices by index, which a
+    changed timber renumbers, and keeping 6 views per timber projected on
+    every model edit made editing a frame with its pages slow (measured
+    in CLAUDE.md). Make the drawing again after changing the timber (the
+    command does; ``replace`` deletes the old page first)."""
     doc = timber.Document
     name = name or ("Shop_" + timber.Name)
+    if replace:
+        remove_shop_drawing(doc, name)
     frame = features.frame_of(timber.Member)
     page = doc.addObject("TechDraw::DrawPage", name)
     page.Label = "Shop drawing " + timber.Label
@@ -268,7 +362,7 @@ def make_shop_drawing(timber, name=None, chain=True, style="baseline"):
     if tp:
         tpl.Template = tp
     page.Template = tpl
-    page.KeepUpdated = True
+    page.KeepUpdated = True        # until the layout is done, then frozen
     from . import cutlist
     plan, _n, results = features.timber_plan(timber)
     L, W, H = cutlist.stock_extents(frame, plan)
@@ -295,8 +389,8 @@ def make_shop_drawing(timber, name=None, chain=True, style="baseline"):
         (["Running dimensions from the start end (datum)"] if style != "chain" else [])
     note.TextSize = 3.5
     page.addView(note)
-    note.X, note.Y = PAGE_W - RIGHT_ROOM / 2 - 10, 40
-    doc.recompute()
+    note.X, note.Y = PAGE_W - RIGHT_ROOM / 2 - 25, 40     # its centre: long lines stay on the sheet
+    yield list(views.values())             # caller: recompute, wait for the views
     font = _font()
     raw = {}
     for lab, v in list(views.items())[:4]:
@@ -352,6 +446,12 @@ def make_shop_drawing(timber, name=None, chain=True, style="baseline"):
     for k, lab in enumerate(("start end", "end end")):
         views[lab].X = PAGE_W - RIGHT_ROOM + 20 + k * 40
         views[lab].Y = PAGE_H - TOP - 30
+    # place and scale the views before any dimension hangs on them:
+    # measured on 1.1.4 with the GUI up, moving or rescaling a view that
+    # carries 40 dimensions costs 0.8 s against 0.04 s for a bare one; a
+    # rescaled view is waited for until its edges have the new width
+    yield [(views[lab], (feats[lab]["box"][1] - feats[lab]["box"][0]) * sc)
+           for lab in feats]
     dims = Dims()
     for lab, ft in feats.items():
         v = views[lab]
@@ -388,18 +488,61 @@ def make_shop_drawing(timber, name=None, chain=True, style="baseline"):
                                      (lo_x - FIRST - PITCH * font * it["row"], it["at"]))
                                 for n, it in enumerate(across)]
         dims.plans[lab] = (along, across)
-    doc.recompute()
+    yield list(views.values())             # caller: recompute, wait for the views
+    page.KeepUpdated = False
     return page, views, dims
 
 
-def make_shop_drawings(doc, timbers=None):
-    """A page per Timber (all of them by default)."""
+def shop_pages(doc):
+    """The pages make_shop_drawing made in a document."""
+    return [o for o in doc.Objects if o.TypeId == "TechDraw::DrawPage"
+            and o.Name.startswith("Shop_")]
+
+
+def refresh_shop_drawings(doc, pages=None):
+    """Project the views of frozen pages again (all shop pages by default)
+    and recompute their dimensions, e.g. after opening a document: TechDraw
+    does not store a view's projection in the file, and a frozen page is
+    not recomputed when it is restored, so it shows empty until then. The
+    timber must be unchanged since the page was made (the dimensions refer
+    to view vertices by index); after an edit, make the page again."""
+    pages = pages if pages is not None else shop_pages(doc)
+    for page in pages:
+        views = [v for v in page.Views if v.TypeId == "TechDraw::DrawViewPart"]
+        for v in views:
+            v.touch()
+        for v in page.Views:
+            if v.TypeId == "TechDraw::DrawViewDimension":
+                v.touch()
+        page.KeepUpdated = True
+        doc.recompute()
+        _wait_for_views(views)
+        for v in page.Views:
+            if v.TypeId == "TechDraw::DrawViewDimension":
+                v.touch()
+        doc.recompute()
+        page.KeepUpdated = False
+    return len(pages)
+
+
+def make_shop_drawings(doc, timbers=None, **kw):
+    """A page per Timber (all of them by default), made together (one
+    recompute per step for all pages)."""
     ts = timbers or [o for o in doc.Objects if features.is_type(o, features.Timber)]
-    return [make_shop_drawing(t) for t in ts]
+    return _run_steps(doc, [_page_steps(t, **kw) for t in ts])
+
+
+def _ensure_projected(page):
+    """A frozen page restored from a file has no projection yet: project
+    it before exporting."""
+    from . import pagewatch
+    if pagewatch.needs_refresh(page):
+        refresh_shop_drawings(page.Document, [page])
 
 
 def export_dxf(page, path):
     import TechDraw
+    _ensure_projected(page)
     TechDraw.writeDXFPage(page, path)
     return path
 
@@ -407,6 +550,7 @@ def export_dxf(page, path):
 def export_svg(page, path):
     """SVG of the whole page (needs the GUI)."""
     import TechDrawGui
+    _ensure_projected(page)
     TechDrawGui.exportPageAsSvg(page, path)
     return path
 

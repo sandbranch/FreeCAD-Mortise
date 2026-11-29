@@ -1491,3 +1491,66 @@ coupled rafter roof relies on the gables or sheathing); BTLx does not map
 the birdsmouth (BTLx has a BirdsMouth processing, no reader written) nor
 the bridle scarf; drawings and cut list cover the new members as any
 other timber (not separately checked beyond the frame test's cut list).
+
+### Step 4, piece 9 (2026-11-29): shop drawing performance in the GUI
+
+**Profiled** (Flatpak 1.1.4 GUI under Xvfb, one bay frame with curved
+braces, 18 timbers; scripts `tests/out/profile_*.py`, not committed;
+timings with a clean user config, `FREECAD_USER_HOME` set to an empty
+folder, to keep the user's own addons out):
+- A bug first: with the GUI up TechDraw projects views in a worker thread,
+  so right after `recompute()` a view has no edges and no vertices. The
+  1e94d9f code read the vertices at that point: pages made from the GUI
+  command had **no dimensions at all** (the GUI test only counted views).
+  Headless the projection is synchronous, so the headless tests never saw
+  it. `drawings._wait_for_views` now waits; a view re-projected at a new
+  scale keeps its old edges meanwhile, so it waits for the new width
+  (without that, one run measured a post's overall length as 5433.3 =
+  twice the real 2716.7: the old projection read with the new scale).
+- Old behaviour, pages kept updated: every model edit re-projected all
+  108 views: a sheet edit took 18.7 s with the 18 pages against 5.8 s
+  without them; opening a saved document with them took 14.7 s plus 22.4 s
+  of projection before it was usable.
+- Costs found: a bare view projects in 0.16 s; moving or rescaling a view
+  that already carries 40 dimensions costs 0.83 s against 0.04 s for a
+  bare one; restoring ~700 dimension objects is most of the open time
+  (the same document opens in 0.6 s without dimensions, 12 s with them);
+  the hill-climbing label layout was 0.76 s per page in pure Python.
+
+**Changes:**
+- Pages are frozen after they are made (`KeepUpdated` off): the
+  dimensions are placed for the geometry and refer to view vertices by
+  index anyway, so a live page would go wrong after an edit. The command
+  replaces a timber's page when run again (`remove_shop_drawing`).
+- Pages are made together (`_run_steps` drives one generator per page:
+  one recompute per step for all pages) in three steps: project the
+  views; scale, place and drop views (no dimensions yet, so moving them is
+  cheap); then add the dimensions.
+- `dimlayout.improve` recomputes only the terms of the moved label
+  (same layouts and crossing count, 106, on the fixture; 0.19 s for all
+  44 views of the frame).
+- `pagewatch.py`: a selection observer (installed when Mortise objects
+  load with the GUI up) projects a frozen page the first time it or one
+  of its views is selected; `export_svg` / `export_dxf` project a page
+  that needs it; `refresh_shop_drawings(doc, pages)` does it by hand.
+
+**Result (same frame, GUI):** making all 18 pages 57 s (views 12 s,
+placing 12 s, 706 dimensions 27 s; was 1.2 s but with no dimensions, plus
+12 s of background projection), every overall dimension equal to the cut
+list (worst 0.035); a sheet edit with the 18 pages 5.3 s (the frame alone);
+opening the saved document 18 s (12 s of it the dimension objects), a page
+projected on selection in about 0.5 s; one timber's page made again 5 s.
+
+**Verification:** `tests/run_freecad_tests.sh drawings` and `gui`, 0
+failed. New GUI checks: the page made by the command has its dimensions
+and the overall equals the cut list; the page is frozen; running the
+command again replaces the page; after save, close and reopen the page is
+empty, and selecting it projects it with the same overall dimension.
+`tests/shots_drawings.py` now exports pages from the reopened frame
+document (they are projected on export).
+
+**Open questions:** making a page still costs about 3 s in the GUI, most
+of it TechDraw creating and drawing ~40 dimensions; restoring the
+dimension objects dominates opening a document with many pages. Fewer
+dimensions (e.g. only the faces that carry features) or plain SVG/DXF
+sheets instead of TechDraw pages for bulk output would be the next steps.
