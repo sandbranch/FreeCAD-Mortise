@@ -31,6 +31,29 @@ def _verts(s):
     return s.vertices
 
 
+def stock_bounds(frame, plan):
+    """((x0, x1), (y0, y1), (z0, z1)) of the stock along the member frame
+    (see stock_extents)."""
+    loc = [frame.to_local(p) for p in _stock_points(plan)]
+    return tuple((min(v[i] for v in loc), max(v[i] for v in loc)) for i in range(3))
+
+
+def _stock_points(plan):
+    pts = []
+    body = plan.body
+    if isinstance(body, core.CurvedBody):
+        leg0, (section, centre, axis, angle), leg1 = body.parts()
+        pts += list(leg0.vertices) + list(leg1.vertices)
+        for p in section:
+            for k in range(0, 33):
+                pts.append(centre + (p - centre).rotated(axis, math.degrees(angle) * k / 32))
+    else:
+        pts += list(body.vertices)
+    for s in list(plan.extras) + list(plan.tenons):
+        pts += list(_verts(s))
+    return pts
+
+
 def stock_extents(frame, plan):
     """(length, width, height) of the stock a timber is cut from, along
     its member frame (chord frame for a curved member): the body, jowl and

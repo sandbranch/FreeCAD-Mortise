@@ -499,6 +499,33 @@ def make_cut_list_sheet(doc, name="CutList"):
     return sheet, table
 
 
+# -------------------------------------------------------------------- BTLx
+def btlx_parts(doc):
+    """[btlx.PartExport] for every Timber in a document."""
+    from . import btlx
+    out = []
+    n = 0
+    for o in doc.Objects:
+        if not is_type(o, Timber):
+            continue
+        n += 1
+        plan, _notes, results = timber_plan(o)
+        items = [(j.Label, r.type_name, r.cuts[0 if j.TenonMember == o.Member else 1],
+                  r.detail) for j, r in results]
+        out.append(btlx.export_part(o.Label, n, frame_of(o.Member), plan, items))
+    return out
+
+
+def export_btlx(doc, path, project=None):
+    """Write a BTLx 2.3.1 file for every Timber in the document. Returns
+    the parts (each with its processings and what was not exported)."""
+    from . import btlx
+    parts = btlx_parts(doc)
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(btlx.to_xml(project or doc.Label, parts))
+    return parts
+
+
 # ----------------------------------------------------------------- helpers
 def joints_on(member):
     return [o for o in member.InList

@@ -1152,3 +1152,83 @@ beside a saved document).
 no title block fields filled; curved edges come out faceted in the view
 edges of a revolved face; rendering all 18 pages of a frame in the GUI
 took minutes (not waited for), headless creation is quick.
+
+### Step 4, piece 5 (2026-11-29): BTLx export
+
+**Sources.** design2machine.com/btlx: schema page lists BTLx 1.0 to 2.3.1
+(2.3.1 dated 08.07.2025, `BTLx_2_3_1.xsd`); the manual `btlx_2_3_0.pdf`
+(114 pages) was read for the part and reference side systems (p5, p6)
+and the JackRafterCut (pp10-11), Drilling (p48), Tenon (pp50-51) and
+Mortise (pp52-53) pages, figures rendered. The terms of use page shows
+only navigation text when fetched, so the schema and manual are not
+copied into the repo: the tests download them to `tests/out/` (gitignored).
+The schema includes the X3D 3.3 schema from web3d.org (which pulls two
+extension schemas and the W3C xmldsig schema); `tests/btlx_schema.py`
+fetches all five and rewrites their locations to the local copies, since
+lxml does not fetch includes over the network.
+
+For the meaning of each parameter where the figures leave signs or the
+origin open, compas_timber (Gramazio Kohler Research, MIT, checked via the
+GitHub API) was read: `base.py` ref_frame / ref_sides and
+`fabrication/{jack_cut,drilling,mortise,tenon}.py`. Its reading agrees
+with the manual where both are explicit (part X along the length, Y
+height, Z width, origin at a corner; RS1 y = 0, RS2 z = 0, RS3 y = H, RS4
+z = W, RS5/RS6 the ends; a Tenon's Height is its protrusion and its Length
+runs across the cut face from the reference point, as the manual's p51
+figures show). Installing compas_timber to compare its numbers directly
+was refused by the session's permission system, so its geometry-from-
+parameters code was **ported** instead (`btlx.*_from_params`).
+
+**Design** (`freecad/mortise/btlx.py`, pure): `Part` (stock box from
+`cutlist.stock_bounds`, part X = member x, Y = member z, Z = -member y),
+`ref_sides()`, readers (`jack_plane_from_params`,
+`tenon_box_from_params`, `mortise_box_from_params`,
+`drill_line_from_params`), fitting (`jack_params`, the compas forward
+formulas; `fit_tenon` / `fit_mortise` try each reference side and angle
+and keep the parameters only if the reader rebuilds the joint's own solid
+exactly; `fit_drilling` for holes square to a face, through), and
+`to_xml`. Mapped: JackRafterCut (plain end trims with nothing added past
+them), Tenon and Mortise (square-entry MortiseTenon, no housing),
+Drilling (peg holes square to a face). Not mapped and listed per part in
+a `NotExported` UserAttribute and in the returned parts: laps, scarfs,
+brace tenons (sloping edge), compound braces, housings, NotchAround
+notches and the teazle tenon, cogs, dovetails, tusk wedge holes, jowls
+(the part is its stock box), curved parts (exported as their blank).
+`features.btlx_parts`, `export_btlx`; command `Mortise_ExportBTLx`
+(`<document>.btlx` beside a saved document).
+
+Found while building: `signed_angle` first scaled `atan2` by the
+unnormalised axis, which made JackRafterCut inclinations wrong by a degree
+or two for skewed planes; the round-trip test caught it (now the compas
+definition: unsigned angle, signed by the axis).
+
+**Verification (2026-11-29):**
+- `python3 -m pytest tests`: 111 passed (5 new in `tests/test_btlx.py`:
+  girt with two pegged tenons (one turned): 3 Drillings and 2 Tenons on
+  the girt, a Mortise and the drillings on each post, every one rebuilt by
+  the reader equal to the joint's solid (tenon box corners, mortise region
+  corners, drill line on the hole axis through the part), Tenon Height ==
+  tenon length, girt part 1978 x 150 x 100; JackRafterCut round trip on all
+  four sides for four planes; one bay frame, straight and curved braces:
+  reader checks, sill mortises and drillings, post foot tenons, brace
+  tenons listed as not exported, the XML validates against BTLx 2.3.1;
+  negative control: swapped Angle/Inclination order and Rotation 200 are
+  rejected by the schema).
+- `tests/run_freecad_tests.sh btlx`: `fc_btlx_test.py` 0 failed
+  (`MORTISE_BTLX_OK`): every part's stock box holds its final timber; every
+  Tenon box rebuilt from the parameters lies in the timber less its drilled
+  peg holes; every Mortise box and Drilling cylinder is empty in the
+  timber; the JackRafterCut (tee lap end) has the timber on its kept side;
+  girt (2 Tenons, 2 Mortises, 1 JackRafterCut, the lap listed) and one bay
+  frame (80 Drillings, 12 Mortises, 8 Tenons, 18 parts); the written files
+  then validate against the schema on the host (`tests/validate_btlx.py`:
+  BTLX_VALID). CI validates them too (setup-python + lxml in the FreeCAD
+  job) and pytest installs lxml.
+
+**Open questions:** no machine or BTLx viewer was available to read the
+files back (design2machine's viewer is a Windows program); the parameter
+semantics rest on the manual plus compas_timber's reading. Laps (`Lap`),
+housings (`House`), brace tenons (Tenon with Angle/Inclination), compound
+braces and scarfs need their own mappings; jowl posts and curved braces
+would need `Shape`/free contours; peg holes not square to a face
+(compound braces) need Drilling Angle/Inclination.

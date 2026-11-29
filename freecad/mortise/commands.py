@@ -307,7 +307,32 @@ class ShopDrawingsCommand:
         App.Console.PrintMessage("Mortise: %d shop drawing page(s)\n" % len(out))
 
 
+class ExportBTLxCommand:
+    def GetResources(self):
+        return {"MenuText": "Export BTLx",
+                "ToolTip": "Write <document>.btlx (BTLx 2.3.1, design2machine) beside "
+                           "the saved document: every timber as a part with its "
+                           "JackRafterCuts, Tenons, Mortises and Drillings where the "
+                           "mapping is clear; what is not exported is listed per part"}
+
+    def IsActive(self):
+        doc = App.ActiveDocument
+        return doc is not None and bool(doc.FileName) and not Gui.Control.activeDialog()
+
+    def Activated(self):
+        import os
+        doc = App.ActiveDocument
+        path = os.path.splitext(doc.FileName)[0] + ".btlx"
+        parts = features.export_btlx(doc, path)
+        n = sum(len(p.processings) for p in parts)
+        skipped = sum(len(p.skipped) for p in parts)
+        App.Console.PrintMessage("Mortise: %s: %d parts, %d processings, %d item(s) not "
+                                 "exported (see each part's NotExported attribute)\n"
+                                 % (path, len(parts), n, skipped))
+
+
 Gui.addCommand("Mortise_NewTimber", NewTimberCommand())
+Gui.addCommand("Mortise_ExportBTLx", ExportBTLxCommand())
 Gui.addCommand("Mortise_ShopDrawings", ShopDrawingsCommand())
 Gui.addCommand("Mortise_CutList", CutListCommand())
 Gui.addCommand("Mortise_BoxFrame", BoxFrameCommand())
@@ -320,5 +345,5 @@ Gui.addCommand("Mortise_TyingJoint", TyingJointCommand())
 TOOLBAR = ["Mortise_NewTimber", "Mortise_Joint", "Mortise_MortiseTenon",
            "Mortise_TyingJoint"]
 MENU = TOOLBAR + ["Separator", "Mortise_BoxFrame", "Separator", "Mortise_CutList",
-                  "Mortise_ShopDrawings",
+                  "Mortise_ShopDrawings", "Mortise_ExportBTLx",
                   "Separator", "Mortise_Tradition", "Mortise_RepairLinks"]

@@ -196,6 +196,18 @@ GUI (TechDrawGui); `views_svg` writes a plain SVG from the views' edges
 headless. The command writes `<document>_<page>.dxf` beside a saved
 document.
 
+BTLx export (**Mortise > Export BTLx**, or `features.export_btlx(doc,
+path)`): BTLx 2.3.1, the design2machine timber CNC exchange format
+(schema and manual at design2machine.com/btlx). Each timber becomes a part
+(its stock box, placed in the project) with JackRafterCuts for plain end
+trims, Tenons and Mortises for square-entry mortise and tenons, and
+Drillings for peg holes square to a face. Everything else (laps, scarfs,
+brace tenons, compound braces, housings, cogs, dovetails, jowls, curved
+parts) is not exported yet and is listed in each part's `NotExported`
+attribute. Every exported processing is checked by rebuilding it from its
+parameters (a reader ported from compas_timber, MIT) against the joint's
+own solid, and the files validate against the published schema.
+
 Halved scarf: `ScarfPlane` Width = face-halved (each piece keeps its full
 depth), Height = edge-halved; `ScarfEnds` Bladed (a thin blade on each tip
 goes into a slot in the other piece's abutment), Bridled (each tip is
@@ -349,6 +361,8 @@ App.ActiveDocument.recompute()
 - `freecad/mortise/cutlist.py`: cut list rows, stock extents, CSV (pure
   Python).
 - `freecad/mortise/drawings.py`: TechDraw shop drawing pages, DXF/SVG export.
+- `freecad/mortise/btlx.py`: BTLx parts, reference sides, processing
+  readers and fitting, XML (pure Python).
 - `freecad/mortise/shapes.py`: OCCT solids from the core descriptions.
 - `freecad/mortise/features.py`: Member, Joint, Timber and view providers.
 - `freecad/mortise/taskpanels.py`, `commands.py`, `init_gui.py`: GUI.
@@ -357,8 +371,9 @@ App.ActiveDocument.recompute()
 ## Tests
 
 ```sh
-python3 -m pytest tests              # pure core, joint types, traditions; no FreeCAD needed
-tests/run_freecad_tests.sh           # headless, joint library, step 3, tying joints, step 4, frame, cut list, drawings and GUI tests in Flatpak FreeCAD
+python3 -m pytest tests              # pure core, joint types, traditions, BTLx; no FreeCAD needed
+                                     # (BTLx schema validation fetches the schema and needs lxml)
+tests/run_freecad_tests.sh           # headless, joint library, step 3, tying joints, step 4, frame, cut list, drawings, BTLx and GUI tests in Flatpak FreeCAD
 ```
 
 The FreeCAD runner caps memory at 2 GB, runs the GUI test under `xvfb-run`
