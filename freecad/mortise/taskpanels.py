@@ -536,7 +536,9 @@ class FramePanel:
         note = QtGui.QLabel("Jowl posts, wall plates, tie beams with English tying "
                             "joints, brace tenons (TRADA green oak); plates and sills "
                             "over 6 m are bridle scarfed near a post; the roof: common "
-                            "rafters birdsmouthed over the plates with collars. All "
+                            "rafters birdsmouthed over the plates with collars, or "
+                            "principal trusses with trenched purlins, a ridge and "
+                            "wind braces. All "
                             "sizes stay editable in the frame's parameter spreadsheet.")
         note.setWordWrap(True)
         lay.addRow(note)

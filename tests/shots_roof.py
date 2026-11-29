@@ -64,6 +64,27 @@ def main(f):
     one = [ts[n] for n in ("Rafter0_3A", "Rafter0_3B", "Collar0_3")]
     f.write("%s\n" % shot("roof_rafter_pair", one, (-1, 0, 0), size=(1200, 900)))
     App.closeDocument(d.Name)
+    # principal trusses, trenched purlins, ridge and wind braces
+    d = App.newDocument("Truss")
+    _g, _s, ts, js = features.make_box_frame(d, bays=2, roof="Principal trusses")
+    d.recompute()
+    pegs = [j for j in js if j.LooseParts]
+    f.write("%s\n" % shot("frame_principal_trusses", list(ts.values()), (1, 1.6, -0.8), pegs))
+    # without the common rafters: trusses, purlins, ridge, wind braces
+    bare = [t for n, t in ts.items() if not n.startswith("Rafter")]
+    f.write("%s\n" % shot("frame_trusses_purlins", bare, (1, 1.6, -0.8)))
+    # one truss seen along the building, with the purlins and ridge cut short
+    truss = [t for n, t in ts.items() if n.startswith(("Principal1", "TrussCollar1",
+                                                     "Tie1", "Purlin", "Ridge",
+                                                     "WindBraceA1", "WindBraceB1"))]
+    f.write("%s\n" % shot("roof_truss_section", truss, (-1, 0, 0), size=(1400, 1000),
+                          clip=((3000, -700, 2500), (4300, 5500, 5500))))
+    # a purlin trenched into a principal's back with its wind braces, from below
+    near = [t for n, t in ts.items() if n.startswith(("Principal1A", "PurlinA",
+                                                     "WindBraceA1"))]
+    f.write("%s\n" % shot("roof_trench_windbrace", near, (0.3, -1, -0.6), size=(1400, 1000),
+                          clip=((2400, 500, 3000), (4800, 2400, 4800))))
+    App.closeDocument(d.Name)
 
 
 def finish():

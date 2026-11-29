@@ -12,12 +12,13 @@ from .mortise_tenon import MortiseTenon
 from .notched_lap import NotchedLap
 from .scarf import Scarf
 from .tie_lap import Cog, LappedDovetail
+from .trench import Trench
 from .tusk_tenon import TuskTenon
 
 # step 3 types are appended, so the step 2 order (and defaults) stay
 TYPES = (MortiseTenon(), TuskTenon(), HalfLap(), Scarf(), BraceTenon(), HalvedScarf(),
          Cog(), LappedDovetail(), BridleScarf(), NotchedLap(), CompoundBrace(),
-         Birdsmouth())
+         Birdsmouth(), Trench())
 BY_NAME = {t.NAME: t for t in TYPES}
 DEFAULT = TYPES[0].NAME
 

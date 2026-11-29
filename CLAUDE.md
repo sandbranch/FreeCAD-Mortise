@@ -1653,3 +1653,106 @@ and notes inside the frame, no label crossed.
 **Open:** a post at 1:20 still shows only two faces (four need about 320 mm
 of height at 3.5 mm text); detail views (TechDraw DrawViewDetail) per
 joint at a larger scale would be the next step for dense posts.
+
+### Step 4, piece 11 (2026-11-29): principal trusses, trenched purlins, ridge, wind braces (task 2)
+
+**Book read for this round** (text and rendered figures, PDF pages 47, 50,
+51, 52, 53, 79, 110, 111, 116, 117 and the glossary): p46 roof forms run
+from close-coupled common rafters to principal trusses with purlins
+spanning between them; a crown post roof needs attention to longitudinal
+stability; the arch-braced collar truss puts tension in the brace pegs.
+p52 king post truss (Fig 5.35) and queen post truss (Fig 5.36: two posts on
+the tie, a straining beam between their heads, principals, struts, purlins
+at the post heads, a ridge), members in one plane joined by pegged M&Ts
+(Fig 5.37a). p78 Example 1 roof detail: the purlin sits on the back of the
+principal rafter with its faces square to the slope, oak common rafters
+over the purlin, a collar just below it tenoned and pegged into the
+principal, the principal's foot on the tie beam. p116 Weald and Downland:
+the main roof carried by trenched purlins and curved wind braces above the
+principal rafters; the aisle roofs by trenched purlins. p50: purlins are a
+common place for scarfs, near a support. Glossary: purlin (horizontal
+longitudinal roof timber, p179), queen posts support purlins (p180), truss
+usually carries purlins that carry common rafters (p183), collar (p174).
+Clasped purlins are not mentioned anywhere, so they are not built.
+**Every size and level is chosen** (no dimensions in the book): principal
+150 x 200, purlin 150 x 175 let in 50, at half the principal's length,
+ridge 100 wide, wind braces 50 x 150 reaching 900 along the purlin and
+700 down the principal.
+
+**What `roof="Principal trusses"` builds** (`frames._principal_roof`):
+per tie beam two principals, tenoned (blind, one drawbored peg) into the
+tie top at the pitch, halved at the apex (HalfLap, Fig 5.33), a collar
+tenoned and pegged into both at CollarLevel (Example 1). The queen post
+truss is not built. Along each slope a purlin rolled by the pitch so its
+faces are square to the slope, its underside PurlinTrench into the
+principals' backs: new joint type `Trench` (`joints/trench.py`, trenched
+housing: the housed member loses exactly the crossing member's section
+prism inside its body, the crossing member is uncut; depth measured from
+the face it enters, warned past half, refused when it does not reach or
+runs right through; result `HousingDepth`). The principals' backs lie
+`(PurlinDepth - PurlinTrench) / cos(pitch)` below the common rafters'
+underside line, so the common rafters (between the trusses, as in the
+coupled roof but without collars) lie on the purlins' tops with no joint,
+birdsmouthed over the plates as before and over a ridge; the ridge sits in
+the angle under the common rafters' apex with its depth chosen so its
+underside just touches the principals' apex (a line contact; a seated
+ridge would cut into the apex half lap, where two removals on one member
+would meet). Wind braces: one from each principal towards each
+neighbouring bay on each slope, in the slope between the principal's back
+plane and the purlin's underside (thickness = PurlinTrench, so they fit
+the band the two faces share), CompoundBrace tenons into the principal's
+side and the purlin's lower face (tenon depth 0.4 x principal width, so
+the two braces into an inner principal do not meet), one peg each.
+Straight braces; the curved wind braces of p116 are not built (a curve in
+the slope needs the curve face turned with the roll). Purlins and ridge
+are scarfed like the plates (bridle scarf just past a principal; the
+scarf placement rule `scarf_offset(.., "purlin")`).
+
+**Roll as an expression.** The wind braces need a roll that keeps their
+thickness square to the slope however pitch, reach and drop change: with
+u_x the brace's direction cosine along the building, member_frame's base
+y0 = z0 x u and z0 the vertical projected square to u, n . z0 is
+proportional to cos(pitch) and n . y0 to -u_x sin(pitch) on side A (+ on
+B), so roll = atan2(cos p, -/+ u_x sin p) = 90 + atan(u_x tan p) (A), 90 -
+atan(u_x tan p) (B). Bound to the Member's Roll as a sheet expression.
+Found: FreeCAD 1.1.4 refuses `90 + atan(1)` (a number plus an angle; the
+property goes Invalid) and accepts `90 deg + atan(1)` (probe
+`tests/out/probe_roll.py`); `frames.evaluate` drops the `deg` unit and
+gained atan in degrees. The frame test now compares every Member's y axis
+with the pure layout too, so a wrong roll fails.
+
+The principal feet and collar ends enter at the pitch, so the TRADA peg
+(1.5 D along the tenon) came out 10.7 mm from the oblique mortise face;
+PegDistance is now `30 / sin(pitch)` there (45 deg: 42.4) so the hole keeps
+one diameter of timber; at 35 deg the 89 mm tenon is then too short for
+the relish rule (tested at 40 and 50 deg).
+
+**Verification (2026-11-29, Flatpak 1.1.4):** pytest 152 passed
+(`test_frames.py`: 9 principal roof layouts (1-3 bays, curved and no
+braces, pitch 40 and 50, span 5600 with purlin level 0.4 and collar 0.7,
+bay 4200 with trench 60) with zero plan errors or warnings on every
+member; geometry: purlin bottom PurlinTrench under the principal's back,
+purlin top == common rafter underside, ridge underside on the principals'
+apex and top at the common apex underside, ridge birdsmouth depth, wind
+braces' thickness square to the slope and centred half a trench under the
+back, principal foot on the tie top; Trench depth, volume, warning,
+refusals, entry from the other face). `tests/run_freecad_tests.sh frame`:
+0 failed. New P: two bays, 74 timbers, 146 joints, 110 pegs: 6 principals,
+3 collars, purlins and ridge in scarfed pieces, 8 wind braces, 20 common
+rafters, 6 trenches; clean recompute (about 4 s), every Member where the
+pure layout puts it including the expression roll, every timber a valid
+single solid, zero interference between any two timbers, no warnings,
+union of the plain timbers == timbers + clearances + peg holes (diff 6e-6
+mm^3), trenches 50 deep, purlin and ridge pieces within 6 m; then pitch 50,
+span 5200, purlin level 0.4, trench 60, wind brace reach 800 through the
+sheet, the same checks each time. GUI suite 0 failed (Trench offered for
+end-side and crossing). Screenshots looked at:
+`docs/images/frame_principal_trusses.png`, `frame_trusses_purlins.png`,
+`roof_truss_section.png` (principal feet on the tie, collar, purlins in the
+backs as in Example 1, ridge on the apex), `roof_trench_windbrace.png`.
+
+**Open:** queen post / queen strut trusses (Fig 5.36) and king post (Fig
+5.35); curved wind braces; a seated ridge; principals in the end frames
+only carry half the load a real gable would; common rafters over the
+trusses are left out (a rafter at each truss would lie on the purlins
+too); no BTLx mapping for the trench yet (piece 12).

@@ -27,7 +27,11 @@ What the frame is (TRADA, Green oak in construction):
 - ``roof="Coupled rafters"``: common rafter pairs birdsmouthed over the
   plates, halved together at the apex, with a collar lapped to both
   (p46 close-coupled common rafters; Fig 5.33 collar-rafter lap; p116
-  birdsmouth).
+  birdsmouth);
+- ``roof="Principal trusses"``: a principal truss on each tie beam
+  (principals tenoned into the tie, halved at the apex, a collar), purlins
+  trenched into the principals' backs, a ridge, common rafters on the
+  purlins and wind braces (p46, p52, p78, p116; ``_principal_roof``).
 
 Coordinates: the length (bays) runs along +X, the span along +Y, Z up;
 post rows at y = 0 and y = Span. Every default below is chosen (the book
@@ -82,10 +86,23 @@ PARAMS = (
     ("CollarLevel", 0.6, "collar height as a fraction of the rise from plate top to apex"),
     ("CollarWidth", 100.0, "collar width"),
     ("CollarDepth", 150.0, "collar depth"),
+    # roof: principal trusses over the tie beams, trenched purlins, ridge,
+    # wind braces (TRADA p46, p52 Figs 5.35-5.36, p78 Example 1, p116)
+    ("PrincipalWidth", 150.0, "principal rafter width"),
+    ("PrincipalDepth", 200.0, "principal rafter depth"),
+    ("PurlinWidth", 150.0, "purlin width, along the slope"),
+    ("PurlinDepth", 175.0, "purlin depth, square to the slope"),
+    ("PurlinTrench", 50.0, "purlin let into the principal's back (trench depth); "
+                           "also the wind brace thickness"),
+    ("PurlinLevel", 0.5, "purlin position along the principal, foot 0 to apex 1"),
+    ("RidgeWidth", 100.0, "ridge width"),
+    ("WindBraceDepth", 150.0, "wind brace depth, in the roof slope"),
+    ("WindBraceReach", 900.0, "wind brace head along the purlin from the principal face"),
+    ("WindBraceDrop", 700.0, "wind brace foot down the principal from the purlin"),
 )
 DEFAULTS = {k: v for k, v, _ in PARAMS}
 BRACES = ("Straight", "Curved", "None")
-ROOFS = ("None", "Coupled rafters")
+ROOFS = ("None", "Coupled rafters", "Principal trusses")
 
 
 def p(name):
@@ -180,6 +197,12 @@ def scarf_offset(vals, kind, braced):
     each way from its centre (its abutments lean 1 in 2 over half the
     depth; measured on the layout)."""
     gap, half_l = vals["ScarfGap"], vals["ScarfLength"] / 2
+    if kind in ("purlin", "ridge"):
+        # just past the principal truss, short of the wind brace head (the
+        # roof tests lay every joint out and check the conflicts)
+        return (vals["PrincipalWidth"] / 2 + gap + half_l + vals["PurlinDepth"] / 4,
+                _sum("%s / 2" % p("PrincipalWidth"), p("ScarfGap"),
+                     "%s / 2" % p("ScarfLength"), "%s / 4" % p("PurlinDepth")))
     if kind == "sill":
         return (vals["PostSize"] / 2 + gap + half_l + vals["SillHeight"] / 4,
                 _sum("%s / 2" % p("PostSize"), p("ScarfGap"), "%s / 2" % p("ScarfLength"),
@@ -255,7 +278,7 @@ def box_frame(bays=1, braces="Straight", sills=True, roof="None", values=None):
             "Face": "+z", "End": "End"}
     piece_of = {}
 
-    def split_runs(base, y, z, w, h, role):
+    def split_runs(base, y, z, w, h, role, roll=0.0):
         """One member per piece between scarfs, BridleScarf joints between."""
         off_v, off_e = scarf_offset(vals, role, braces != "None")
         splits = _pieces(lo_v, hi_v, posts_v, vals, off_v)
@@ -264,7 +287,8 @@ def box_frame(bays=1, braces="Straight", sills=True, roof="None", values=None):
         xv = [lo_v] + [x for _i, x in splits] + [hi_v]
         names = [base] if len(xs) == 2 else ["%s%d" % (base, k + 1) for k in range(len(xs) - 1)]
         for k, nm in enumerate(names):
-            members.append(MemberDef(nm, (xs[k], y, z), (xs[k + 1], y, z), w, h, role=role))
+            members.append(MemberDef(nm, (xs[k], y, z), (xs[k + 1], y, z), w, h, roll,
+                                     role=role))
         for k in range(len(names) - 1):
             joints.append(JointDef("Scarf%s%d" % (base, k + 1), names[k], names[k + 1],
                                    dict(scarf_kw)))
@@ -339,8 +363,10 @@ def box_frame(bays=1, braces="Straight", sills=True, roof="None", values=None):
                                      if curve else None, role="brace"))
             joints.append(JointDef(nm + "Post", nm, post, dict(brace_kw)))
             joints.append(JointDef(nm + "Tie", nm, "Tie%d" % i, dict(brace_kw)))
-    if roof != "None":
+    if roof == "Coupled rafters":
         _coupled_roof(bays, vals, members, joints, piece)
+    elif roof == "Principal trusses":
+        _principal_roof(bays, vals, members, joints, piece, split_runs)
     return members, joints, tyings
 
 
@@ -400,6 +426,191 @@ def _coupled_roof(bays, vals, members, joints, piece):
             joints.append(JointDef(col + "B", col, rb, dict(lap)))
 
 
+def _principal_roof(bays, vals, members, joints, piece, split_runs):
+    """Principal trusses over the tie beams with trenched purlins, a ridge,
+    common rafters and wind braces.
+
+    Sources (TRADA, Green oak in construction): roofs from close-coupled
+    common rafters to principal trusses with purlins spanning between them
+    (p46); a truss usually carries purlins that carry the common rafters
+    (glossary p183); king and queen post trusses, members in one plane
+    joined by pegged mortises and tenons (p52, Figs 5.35-5.37); the roof
+    detail of Example 1 (p78): a principal rafter with the purlin on its
+    back, faces square to the slope, the oak common rafters over the purlin,
+    a collar below the purlin, the principal's foot on the tie beam; the
+    Weald and Downland roof: trenched purlins and curved wind braces above
+    the principal rafters (p116); rafters halved at the apex and a lap
+    between collar and rafter (Fig 5.33); purlins scarfed close to a support
+    (p50); the longitudinal stability a modern roof needs (p46), which the
+    wind braces give. No sizes, levels or trench depths are given: every
+    value is chosen (PARAMS).
+
+    What is built at each tie beam: two principal rafters, each tenoned
+    (blind, one drawbored peg) into the tie's top, halved together at the
+    apex (HalfLap, Fig 5.33), and a collar tenoned into both (Example 1
+    draws a pegged collar; the queen post truss of Fig 5.36 is not built).
+    Along each slope a purlin, its faces square to the slope, let into the
+    principals' backs by PurlinTrench (Trench); the purlins and the ridge
+    are scarfed like the plates. Common rafters between the trusses lie on
+    the purlins (their undersides on the purlins' tops, no joint), are
+    birdsmouthed over the plates as in the coupled roof, halved at the apex,
+    and birdsmouthed over the ridge, which sits in the angle under their
+    apex and rests on the principals' apex (its depth is chosen so its
+    underside touches it). Wind braces lie in the slope between each
+    principal and the purlin, towards each neighbouring bay, as thick as
+    the trench so they sit between the principal's back plane and the
+    purlin's underside, tenoned into the principal's side and the purlin's
+    lower face (CompoundBrace). Straight wind braces; the curved ones of
+    p116 are not built."""
+    t = "tan(%s)" % p("RoofPitch")
+    s_ = "sin(%s)" % p("RoofPitch")
+    c = "cos(%s)" % p("RoofPitch")
+    zt = _sum(p("PostHeight"), p("PlateHeight"))
+    hw = "%s / 2" % p("PlateWidth")
+    half = "%s / 2" % p("Span")
+    span = p("Span")
+    # the common rafters' underside: through (plate outer face, plate top -
+    # BirdsmouthDepth), at the pitch; the principal's back lies the purlin's
+    # projection (depth - trench, square to the slope) below it
+    g = "(%s - %s)" % (p("PurlinDepth"), p("PurlinTrench"))
+    z_u0 = _sum(zt, "-" + p("BirdsmouthDepth"))
+    z_b0 = _sum(z_u0, "-(%s) / (%s)" % (g, c))
+    z_p0 = _sum(z_b0, "-(%s / 2) / (%s)" % (p("PrincipalDepth"), c))   # axis at y = -hw
+
+    def zp(y):          # principal axis height at y (side A)
+        return _sum(z_p0, "((%s) + %s) * (%s)" % (y, hw, t))
+
+    z_tt = _sum(zt, "-" + p("TieDrop"), p("TieHeight"))                 # tie top
+    y_f = "((%s) - (%s)) / (%s) - %s" % (z_tt, z_p0, t, hw)             # foot on the tie top
+    z_ap = zp(half)
+    # collar: at CollarLevel of the rise from the plate top to the
+    # principals' apex (axis), as the coupled roof's
+    z_col = _sum(zt, "(%s) * ((%s) - (%s))" % (p("CollarLevel"), z_ap, zt))
+    y_col = "((%s) - (%s)) / (%s) - %s" % (z_col, z_p0, t, hw)
+    # purlin: at PurlinLevel along the principal's axis, foot to apex; its
+    # centre square to the slope from there: half the principal depth to
+    # the back, then half the purlin depth less the trench
+    lam = p("PurlinLevel")
+    y_pa = _sum(y_f, "(%s) * ((%s) - (%s))" % (lam, half, y_f))
+    z_pa = _sum(z_tt, "(%s) * ((%s) - (%s))" % (lam, z_ap, z_tt))
+    off = "(%s / 2 + %s / 2 - %s)" % (p("PrincipalDepth"), p("PurlinDepth"),
+                                      p("PurlinTrench"))
+    y_pc = _sum(y_pa, "-(%s) * (%s)" % (s_, off))
+    z_pc = _sum(z_pa, "(%s) * (%s)" % (c, off))
+    # back of the principal under the purlin's axis, and the wind brace band
+    # (half the trench below the back)
+    bk = "(%s / 2 - %s / 2)" % (p("PrincipalDepth"), p("PurlinTrench"))
+    y_bb = _sum(y_pa, "-(%s) * (%s)" % (s_, bk))
+    z_bb = _sum(z_pa, "(%s) * (%s)" % (c, bk))
+    # ridge: top at the common rafters' apex underside, deep enough to rest
+    # on the principals' apex
+    z_ua = _sum(z_u0, "(%s + %s) * (%s)" % (half, hw, t))
+    rd = "(%s) / (%s)" % (g, c)
+    z_r = _sum(z_ua, "-(%s) / 2" % rd)
+
+    def mirror(y):
+        return _sum(span, "-(%s)" % y)
+
+    sides = (("A", lambda y: y, 1.0), ("B", mirror, -1.0))
+    # purlins and the ridge, scarfed like the plates
+    for sn, my, sg in sides:
+        split_runs("Purlin" + sn, my(y_pc), z_pc, p("PurlinWidth"), p("PurlinDepth"),
+                   "purlin", _mul(sg, p("RoofPitch")))
+    split_runs("Ridge", half, z_r, p("RidgeWidth"), rd, "ridge")
+    # the feet and collar ends enter at the pitch: the peg goes deeper along
+    # the tenon than the TRADA default so it keeps one diameter of timber
+    # to the (oblique) mortise face
+    mt = {"JointType": "MortiseTenon", "Through": False, "Pegs": 1,
+          "PegDistance": "30 / sin(%s)" % p("RoofPitch")}
+    lap = {"JointType": "HalfLap"}
+    # wind brace tenons from both sides of an inner principal must not meet
+    wb = {"JointType": "CompoundBrace", "Pegs": 1,
+          "TenonDepth": "%s * 0.4" % p("PrincipalWidth")}
+    for i in range(bays + 1):
+        x = _mul(i, p("BayLength"))
+        xv = i * vals["BayLength"]
+        pa, pb, col = "Principal%dA" % i, "Principal%dB" % i, "TrussCollar%d" % i
+        members.append(MemberDef(pa, (x, y_f, z_tt), (x, half, z_ap), p("PrincipalWidth"),
+                                 p("PrincipalDepth"), role="principal"))
+        members.append(MemberDef(pb, (x, mirror(y_f), z_tt), (x, half, z_ap),
+                                 p("PrincipalWidth"), p("PrincipalDepth"), role="principal"))
+        members.append(MemberDef(col, (x, y_col, z_col), (x, mirror(y_col), z_col),
+                                 p("CollarWidth"), p("CollarDepth"), role="collar"))
+        joints.append(JointDef(pa + "Foot", pa, "Tie%d" % i, dict(mt)))
+        joints.append(JointDef(pb + "Foot", pb, "Tie%d" % i, dict(mt)))
+        joints.append(JointDef("TrussApex%d" % i, pa, pb, dict(lap)))
+        joints.append(JointDef(col + "A", col, pa, dict(mt)))
+        joints.append(JointDef(col + "B", col, pb, dict(mt)))
+        for sn, my, sg in sides:
+            prin = pa if sn == "A" else pb
+            joints.append(JointDef("Trench%s%d" % (sn, i), prin, piece("Purlin" + sn, xv),
+                                   {"JointType": "Trench"}))
+            # wind braces towards each neighbouring bay, drawn head (on the
+            # purlin's lower face) to foot (on the principal's side)
+            for d, ok in ((+1.0, i < bays), (-1.0, i > 0)):
+                if not ok:
+                    continue
+                nm = "WindBrace%s%d%s" % (sn, i, "R" if d > 0 else "L")
+                face = _sum(x, _mul(d, "%s / 2" % p("PrincipalWidth")))
+                hx = _sum(face, _mul(d, p("WindBraceReach")))
+                # along the slope (up-slope unit (cos, sin) in y, z on side
+                # A) from the band point under the purlin's axis
+                down = "(%s / 2)" % p("PurlinWidth")
+                foot_s = "(%s / 2 + %s)" % (p("PurlinWidth"), p("WindBraceDrop"))
+                hy = _sum(y_bb, "-(%s) * (%s)" % (c, down))
+                hz = _sum(z_bb, "-(%s) * (%s)" % (s_, down))
+                fy = _sum(y_bb, "-(%s) * (%s)" % (c, foot_s))
+                fz = _sum(z_bb, "-(%s) * (%s)" % (s_, foot_s))
+                # roll so the brace's thickness runs square to the slope:
+                # 90 + atan(u_x tan(pitch)) on side A, 90 - ... on side B,
+                # u_x the brace's direction cosine along X (derived in
+                # CLAUDE.md piece 11, checked by the tests)
+                ux = "(%s) / sqrt(%s * %s + %s * %s)" % (
+                    _mul(-d, p("WindBraceReach")), p("WindBraceReach"), p("WindBraceReach"),
+                    p("WindBraceDrop"), p("WindBraceDrop"))
+                # (FreeCAD needs the unit: atan gives an angle, 90 alone is a
+                # number; verified on 1.1.4, "90 + atan(1)" is invalid)
+                roll = "90 deg %s atan((%s) * (%s))" % ("+" if sg > 0 else "-", ux, t)
+                members.append(MemberDef(nm, (hx, my(hy), hz), (face, my(fy), fz),
+                                         p("PurlinTrench"), p("WindBraceDepth"), roll,
+                                         role="windbrace"))
+                joints.append(JointDef(nm + "Principal", nm, prin, dict(wb)))
+                hxv = xv + d * (vals["PrincipalWidth"] / 2 + vals["WindBraceReach"])
+                joints.append(JointDef(nm + "Purlin", nm, piece("Purlin" + sn, hxv), dict(wb)))
+    # common rafters between the trusses (as the coupled roof, no collars),
+    # on the purlins, birdsmouthed over plate and ridge, halved at the apex
+    hd = "%s / 2" % p("RafterDepth")
+    base = _sum(z_u0, "(%s) * (%s) * (%s)" % (s_, hd, t), "(%s) * (%s)" % (c, hd))
+
+    def axis_z(dd):
+        return _sum(base, "(%s) * (%s)" % (dd, t))
+
+    foot_d = "-" + p("RafterOverhang")
+    apex_d = _sum(half, hw)
+    z_foot, z_apex = axis_z(foot_d), axis_z(apex_d)
+    y_foot_a = _sum("-" + hw, foot_d)
+    y_foot_b = _sum(span, hw, p("RafterOverhang"))
+    n = max(2, int(math.ceil(vals["BayLength"] / vals["RafterSpacing"] - 1e-9)))
+    for i in range(bays):
+        for k in range(1, n):
+            x = _sum(_mul(i, p("BayLength")), "%s * %d / %d" % (p("BayLength"), k, n))
+            xv = i * vals["BayLength"] + vals["BayLength"] * k / n
+            ra, rb = "Rafter%d_%dA" % (i, k), "Rafter%d_%dB" % (i, k)
+            members.append(MemberDef(ra, (x, y_foot_a, z_foot), (x, half, z_apex),
+                                     p("RafterWidth"), p("RafterDepth"), role="rafter"))
+            members.append(MemberDef(rb, (x, y_foot_b, z_foot), (x, half, z_apex),
+                                     p("RafterWidth"), p("RafterDepth"), role="rafter"))
+            joints.append(JointDef(ra + "Seat", ra, piece("PlateA", xv),
+                                   {"JointType": "Birdsmouth"}))
+            joints.append(JointDef(rb + "Seat", rb, piece("PlateB", xv),
+                                   {"JointType": "Birdsmouth"}))
+            joints.append(JointDef(ra + "Ridge", ra, piece("Ridge", xv),
+                                   {"JointType": "Birdsmouth"}))
+            joints.append(JointDef(rb + "Ridge", rb, piece("Ridge", xv),
+                                   {"JointType": "Birdsmouth"}))
+            joints.append(JointDef("Apex%d_%d" % (i, k), ra, rb, dict(lap)))
+
+
 # A brace is drawn from its head (on the beam) down to its foot (on the
 # post). It falls towards the post, so its frame's z (square to the axis,
 # upwards) leans towards the corner between beam and post: a curved brace
@@ -419,14 +630,16 @@ def evaluate(expr, values=None):
     vals = dict(DEFAULTS)
     vals.update(values or {})
     py = _NAME.sub(lambda m: repr(float(vals[m.group(1)])), expr)
-    if re.search(r"[A-Za-z_]", re.sub(r"\b(sin|cos|tan|sqrt)\(", "(",
+    py = re.sub(r"(\d)\s*deg\b", r"\1", py)      # angles in degrees, as FreeCAD's
+    if re.search(r"[A-Za-z_]", re.sub(r"\b(sin|cos|tan|atan|sqrt)\(", "(",
                                        py.replace("e+", "").replace("e-", ""))):
         raise ValueError("unknown name in %r" % expr)
     # FreeCAD's expressions take a plain number in sin/cos/tan as degrees
     # (verified on 1.1.4: tan(45) = 1)
     fns = {"sqrt": math.sqrt, "sin": lambda a: math.sin(math.radians(a)),
            "cos": lambda a: math.cos(math.radians(a)),
-           "tan": lambda a: math.tan(math.radians(a))}
+           "tan": lambda a: math.tan(math.radians(a)),
+           "atan": lambda v: math.degrees(math.atan(v))}
     return float(eval(py, {"__builtins__": {}}, fns))
 
 
@@ -446,5 +659,5 @@ def member_frames(members, values=None):
                                ev(m.curve.get("StraightEnds", 0.0)))
         out[m.name] = core.member_frame(tuple(ev(c) for c in m.start),
                                         tuple(ev(c) for c in m.end), ev(m.width),
-                                        ev(m.height), m.roll, jowl, curve)
+                                        ev(m.height), ev(m.roll), jowl, curve)
     return out

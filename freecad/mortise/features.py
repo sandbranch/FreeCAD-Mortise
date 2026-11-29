@@ -229,6 +229,8 @@ RESULTS = (
      "Green oak drying notes from the tradition (shrinkage across the grain)"),
     ("BirdsmouthCut", "App::PropertyLength",
      "Birdsmouth: depth of the notch in the rafter, square to it"),
+    ("HousingDepth", "App::PropertyLength",
+     "Trenched housing: depth of the housing, square to the housed face"),
 )
 TENON_RESULTS = ("ActualThickness", "ActualTenonWidth", "ActualTenonLength",
                  "EntryAngle", "TenonEnd", "Face")
@@ -294,6 +296,7 @@ class Joint(_Proxy):
         vals.setdefault("Variant", "")
         vals.setdefault("Drying", "")
         vals.setdefault("BirdsmouthCut", 0.0)
+        vals.setdefault("HousingDepth", 0.0)
         for prop in TENON_RESULTS:
             vals.setdefault(prop, "" if prop in ("TenonEnd", "Face") else 0.0)
         for k, v in vals.items():
@@ -700,8 +703,9 @@ def make_box_frame(doc=None, bays=1, braces="Straight", sills=True, values=None,
     driven by a Spreadsheet: every Member coordinate and size, and the brace
     tenon depth, is an expression in the sheet's aliases, so editing the
     sheet moves the whole frame and every joint follows. values: parameter
-    overrides ({alias: mm}). roof: "None" or "Coupled rafters" (common
-    rafters birdsmouthed over the plates, halved at the apex, collars).
+    overrides ({alias: mm}). roof: "None", "Coupled rafters" (common
+    rafters birdsmouthed over the plates, halved at the apex, collars) or
+    "Principal trusses" (frames._principal_roof).
     Plates and sills longer than MaxPieceLength are scarfed. Where the
     scarfs go and how many rafters a bay gets are fixed when the frame is
     made (from these values); every position stays live in the sheet.
@@ -748,7 +752,7 @@ def make_box_frame(doc=None, bays=1, braces="Straight", sills=True, values=None,
                      "CurveFace": m.curve["CurveFace"],
                      "StraightEnds": ev(m.curve.get("StraightEnds", 0.0))}
         t = make_timber(tuple(ev(c) for c in m.start), tuple(ev(c) for c in m.end),
-                        ev(m.width), ev(m.height), m.roll, label=m.name, doc=doc,
+                        ev(m.width), ev(m.height), ev(m.roll), label=m.name, doc=doc,
                         jowl=jowl, curve=curve)
         mm = t.Member
         for prop, coords in (("Start", m.start), ("End", m.end)):
@@ -756,6 +760,7 @@ def make_box_frame(doc=None, bays=1, braces="Straight", sills=True, values=None,
                 bind(mm, ".%s.%s" % (prop, axis), c)
         bind(mm, "Width", m.width)
         bind(mm, "Height", m.height)
+        bind(mm, "Roll", m.roll)
         if m.jowl:
             for k in ("Size", "Length", "Taper"):
                 bind(mm, "Jowl" + k, m.jowl[k])

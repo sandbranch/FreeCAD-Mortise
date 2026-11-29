@@ -78,8 +78,10 @@ def main():
             got = features.frame_of(timbers[m.name].Member)
             w = want[m.name]
             worst = max(worst, (got.start - w.start).length, (got.end - w.end).length,
-                        abs(got.width - w.width), abs(got.height - w.height))
-        ok &= chk(worst < 1e-6, "every Member where the layout puts it (worst %.2e)" % worst)
+                        abs(got.width - w.width), abs(got.height - w.height),
+                        (got.y - w.y).length * 1000.0)       # roll, incl. expressions
+        ok &= chk(worst < 1e-6, "every Member where the layout puts it, rolled as it "
+                  "(worst %.2e)" % worst)
         ts = list(timbers.values())
         bad = [t.Label for t in ts if not (t.Shape.isValid() and len(t.Shape.Solids) == 1)]
         ok &= chk(bad == [], "every timber a valid single solid %s" % bad)
@@ -220,6 +222,36 @@ def main():
         % math.degrees(math.asin(r.x.z)))
     mdoc.saveAs(os.path.join(fc.OUT, "frame_m.FCStd"))
     App.closeDocument(mdoc.Name)
+
+    # ------------------------------------------------------------ P
+    log("\n== P: two bays, principal trusses, trenched purlins, ridge, wind braces")
+    pdoc = App.newDocument("FrameP")
+    roof = "Principal trusses"
+    _g, psheet, ptimbers, pmade = features.make_box_frame(pdoc, bays=2, roof=roof)
+    names = sorted(ptimbers)
+    cnt = {k: len([n for n in names if n.startswith(k)])
+           for k in ("Principal", "TrussCollar", "Purlin", "Ridge", "WindBrace", "Rafter")}
+    trench = [j for j in pmade if j.JointType == "Trench"]
+    chk(cnt["Principal"] == 6 and cnt["TrussCollar"] == 3 and cnt["WindBrace"] == 8
+        and cnt["Purlin"] == 4 and cnt["Ridge"] == 2 and cnt["Rafter"] == 20
+        and len(trench) == 6,
+        "3 trusses (6 principals, 3 collars), purlins and ridge in scarfed pieces, 8 wind "
+        "braces, 20 common rafters, 6 trenches %s" % cnt)
+    check_frame("P1 defaults", pdoc, psheet, ptimbers, 2, "Straight", True, roof=roof)
+    hd = [features.result_of(j).results["HousingDepth"] for j in trench]
+    chk(all(abs(h - frames.DEFAULTS["PurlinTrench"]) < 1e-6 for h in hd),
+        "every trench %.1f deep (PurlinTrench)" % hd[0])
+    longest = max(r["Length (mm)"] for r in features.cut_list(pdoc)
+                  if r["Kind"] == "Timber" and r["Name"].startswith(("Purlin", "Ridge")))
+    chk(longest <= frames.DEFAULTS["MaxPieceLength"] + 0.1,
+        "every purlin and ridge piece within 6 m (longest %.1f)" % longest)
+    for name, value in (("RoofPitch", 50), ("Span", 5200), ("PurlinLevel", 0.4),
+                        ("PurlinTrench", 60), ("WindBraceReach", 800)):
+        set_param(pdoc, psheet, name, value)
+        check_frame("P %s = %g" % (name, value), pdoc, psheet, ptimbers, 2, "Straight", True,
+                    roof=roof, books=name in ("RoofPitch", "PurlinTrench"))
+    pdoc.saveAs(os.path.join(fc.OUT, "frame_p.FCStd"))
+    App.closeDocument(pdoc.Name)
 
     # ------------------------------------------------------------ R
     log("\n== R: save, reopen, undo, redo")

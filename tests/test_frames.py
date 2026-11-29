@@ -241,3 +241,94 @@ def test_scarf_moves_past_a_brace_that_leaves_no_room():
     for n, items in cuts.items():
         plan = core.plan_cuts(F[n], items)
         assert plan.errors == [] and plan.warnings == [], (n, plan.errors, plan.warnings)
+
+
+TRUSS = "Principal trusses"
+
+
+@pytest.mark.parametrize("bays,braces,sills,values", [
+    (1, "Straight", True, None), (2, "Straight", True, None), (3, "Straight", True, None),
+    (2, "Curved", True, None), (2, "None", False, None),
+    (1, "Straight", True, {"RoofPitch": 50}), (1, "Straight", True, {"RoofPitch": 40}),
+    (2, "Straight", True, {"Span": 5600, "PurlinLevel": 0.4, "CollarLevel": 0.7}),
+    (2, "Straight", True, {"BayLength": 4200, "PurlinTrench": 60}),
+])
+def test_principal_roof_lays_out_clean(bays, braces, sills, values):
+    F, cuts, res = lay_out(bays, braces, sills, values, TRUSS)
+    for n, items in cuts.items():
+        plan = core.plan_cuts(F[n], items)
+        assert plan.errors == [] and plan.warnings == [], (n, plan.errors, plan.warnings)
+    assert sum(1 for n in F if n.startswith("Principal")) == 2 * (bays + 1)
+    assert sum(1 for n in F if n.startswith("WindBrace")) == 2 * 2 * bays
+    kinds = {k: r.kind for k, r in res.items()}
+    assert all(kinds[k] == core.CORNER for k in res if k.startswith("TrussApex"))
+    assert all(res[k].type_name == "Trench" for k in res if k.startswith("Trench"))
+    assert all(res[k].type_name == "CompoundBrace" for k in res if k.startswith("WindBrace"))
+    assert all(res[k].type_name == "Birdsmouth" for k in res if k.endswith("Ridge"))
+
+
+def test_principal_roof_geometry():
+    """The purlin sits on the principal's back by the trench depth, its top
+    face carrying the common rafters; the ridge rests on the principals'
+    apex with its top at the common rafters' apex underside; wind braces lie
+    between the principal's back plane and the purlin's underside, their
+    thickness square to the slope; the principal's foot is on the tie top."""
+    import math
+    v = dict(frames.DEFAULTS)
+    F, cuts, res = lay_out(2, "Straight", True, None, TRUSS)
+    th = math.radians(v["RoofPitch"])
+    n_a = core.Vec(0, -math.sin(th), math.cos(th))
+    pr, pu, raf = F["Principal1A"], F["PurlinA1"] if "PurlinA1" in F else F["PurlinA"], \
+        F["Rafter0_1A"]
+    assert abs(pu.z.dot(n_a) - 1) < 1e-9 and abs(pr.z.dot(n_a) - 1) < 1e-9
+    back = pr.start.dot(n_a) + v["PrincipalDepth"] / 2
+    pu_bottom = pu.start.dot(n_a) - v["PurlinDepth"] / 2
+    pu_top = pu.start.dot(n_a) + v["PurlinDepth"] / 2
+    raf_under = raf.start.dot(n_a) - v["RafterDepth"] / 2
+    assert abs(back - pu_bottom - v["PurlinTrench"]) < 1e-6
+    assert abs(pu_top - raf_under) < 1e-6
+    for k in ("TrenchA1", "TrenchB0"):
+        assert abs(res[k].results["HousingDepth"] - v["PurlinTrench"]) < 1e-6
+    # ridge
+    ri = F["Ridge"] if "Ridge" in F else F["Ridge1"]
+    apex_top = F["Principal0A"].end.z + (v["PrincipalDepth"] / 2) / math.cos(th)
+    assert abs(ri.start.z - ri.height / 2 - apex_top) < 1e-6
+    zt = v["PostHeight"] + v["PlateHeight"]
+    common_apex = zt - v["BirdsmouthDepth"] + (v["Span"] / 2 + v["PlateWidth"] / 2) * math.tan(th)
+    assert abs(ri.start.z + ri.height / 2 - common_apex) < 1e-6
+    r = res["Rafter0_1ARidge"].results["BirdsmouthCut"]
+    assert abs(r - v["RidgeWidth"] / 2 * math.tan(th) * math.cos(th)) < 1e-6
+    # wind braces
+    for nm in ("WindBraceA0R", "WindBraceA1L", "WindBraceB1R", "WindBraceB2L"):
+        b = F[nm]
+        n = n_a if nm[9] == "A" else core.Vec(0, math.sin(th), math.cos(th))
+        assert abs(abs(b.y.dot(n)) - 1) < 1e-9 and abs(b.x.dot(n)) < 1e-9, nm
+        p_ = F["Principal%s%s" % (nm[10], nm[9])]
+        top = p_.start.dot(n) + v["PrincipalDepth"] / 2
+        assert abs(b.start.dot(n) + v["PurlinTrench"] / 2 - top) < 1e-6, nm
+    # foot on the tie top
+    tie_top = zt - v["TieDrop"] + v["TieHeight"]
+    assert abs(pr.start.z - tie_top) < 1e-6
+
+
+def test_trench_depth_and_errors():
+    """A purlin let into a principal's back: depth measured from the back,
+    over half warned, not reaching refused, right through refused."""
+    import math
+    pr = core.member_frame((0, 0, 0), (0, 1000, 1000), 150, 200)
+
+    def purlin(into, depth=175):
+        mid = core.Vec(0, 500, 500) + pr.z * (100 + depth / 2 - into)
+        return core.member_frame((mid.x - 800, mid.y, mid.z), (mid.x + 800, mid.y, mid.z),
+                                 150, depth, 45)
+    r = joints.layout("Trench", pr, purlin(50))
+    assert abs(r.results["HousingDepth"] - 50) < 1e-9 and not r.warnings
+    assert abs(r.expected["housing"] - 150 * 150 * 50) < 1e-6      # square crossing
+    assert joints.layout("Trench", pr, purlin(120)).warnings          # over half
+    with pytest.raises(ValueError):
+        joints.layout("Trench", pr, purlin(-10))                       # does not reach
+    with pytest.raises(ValueError):
+        joints.layout("Trench", pr, purlin(230, 260))                  # right through
+    # from the other face: housed from the principal's underside
+    assert abs(joints.layout("Trench", pr, purlin(260)).results["HousingDepth"] - 115) < 1e-9
+    assert math.isfinite(r.results["HousingDepth"])
