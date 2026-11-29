@@ -30,7 +30,7 @@ def test_by_axis_without_role():
 
 def test_every_frame_role_has_a_class():
     roles = set()
-    for roof in ("None", "Coupled rafters", "Principal trusses"):
+    for roof in frames.ROOFS:
         members, _j, _t = frames.box_frame(2, "Curved", True, roof, dict(frames.DEFAULTS))
         roles |= {m.role for m in members}
     assert roles and roles <= set(ifc.ROLE_CLASS), roles - set(ifc.ROLE_CLASS)

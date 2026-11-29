@@ -30,8 +30,11 @@ What the frame is (TRADA, Green oak in construction):
   birdsmouth);
 - ``roof="Principal trusses"``: a principal truss on each tie beam
   (principals tenoned into the tie, halved at the apex, a collar), purlins
-  trenched into the principals' backs, a ridge, common rafters on the
-  purlins and wind braces (p46, p52, p78, p116; ``_principal_roof``).
+  trenched into the principals' backs, a ridge seated in the apex, common
+  rafters on the purlins and wind braces, curved with curved braces (p46,
+  p52, p78, p116; ``_principal_roof``);
+- ``roof="King post trusses"`` (Fig 5.35, joints Fig 5.37a) and ``"Queen
+  post trusses"`` (Fig 5.36): the same roof on king or queen post trusses.
 
 Coordinates: the length (bays) runs along +X, the span along +Y, Z up;
 post rows at y = 0 and y = Span. Every default below is chosen (the book
@@ -99,10 +102,26 @@ PARAMS = (
     ("WindBraceDepth", 150.0, "wind brace depth, in the roof slope"),
     ("WindBraceReach", 900.0, "wind brace head along the purlin from the principal face"),
     ("WindBraceDrop", 700.0, "wind brace foot down the principal from the purlin"),
+    # seated ridge, curved wind braces, king and queen post trusses (TRADA
+    # p52 Figs 5.35-5.37, p116)
+    ("RidgeSeat", 30.0, "ridge let down into the principals' apex (or the king post head)"),
+    ("WindBraceRise", 50.0, "curved wind braces: how far the brace bows towards the corner"),
+    ("KingPostWidth", 200.0, "king and queen post size along the span (across it: the "
+                             "principal width)"),
+    ("StrutWidth", 100.0, "truss strut thickness"),
+    ("StrutDepth", 150.0, "truss strut depth"),
+    ("StrutFoot", 250.0, "strut foot above the tie top, on the king or queen post"),
+    ("StrutHead", 0.2, "queen post truss: strut head along the principal, foot 0 to apex 1"),
+    ("StrainingDepth", 200.0, "queen post truss: straining beam depth"),
+    ("StrainingDrop", 300.0, "queen post truss: straining beam top below the principal's "
+                             "underside at the queen post"),
 )
 DEFAULTS = {k: v for k, v, _ in PARAMS}
 BRACES = ("Straight", "Curved", "None")
-ROOFS = ("None", "Coupled rafters", "Principal trusses")
+ROOFS = ("None", "Coupled rafters", "Principal trusses", "King post trusses",
+         "Queen post trusses")
+TRUSSES = {"Principal trusses": "collar", "King post trusses": "king",
+           "Queen post trusses": "queen"}
 
 
 def p(name):
@@ -365,8 +384,9 @@ def box_frame(bays=1, braces="Straight", sills=True, roof="None", values=None):
             joints.append(JointDef(nm + "Tie", nm, "Tie%d" % i, dict(brace_kw)))
     if roof == "Coupled rafters":
         _coupled_roof(bays, vals, members, joints, piece)
-    elif roof == "Principal trusses":
-        _principal_roof(bays, vals, members, joints, piece, split_runs)
+    elif roof in TRUSSES:
+        _principal_roof(bays, vals, members, joints, piece, split_runs, braces,
+                        TRUSSES[roof])
     return members, joints, tyings
 
 
@@ -426,7 +446,8 @@ def _coupled_roof(bays, vals, members, joints, piece):
             joints.append(JointDef(col + "B", col, rb, dict(lap)))
 
 
-def _principal_roof(bays, vals, members, joints, piece, split_runs):
+def _principal_roof(bays, vals, members, joints, piece, split_runs, braces="Straight",
+                    truss="collar"):
     """Principal trusses over the tie beams with trenched purlins, a ridge,
     common rafters and wind braces.
 
@@ -445,23 +466,41 @@ def _principal_roof(bays, vals, members, joints, piece, split_runs):
     wind braces give. No sizes, levels or trench depths are given: every
     value is chosen (PARAMS).
 
-    What is built at each tie beam: two principal rafters, each tenoned
-    (blind, one drawbored peg) into the tie's top, halved together at the
-    apex (HalfLap, Fig 5.33), and a collar tenoned into both (Example 1
-    draws a pegged collar; the queen post truss of Fig 5.36 is not built).
+    What is built at each tie beam, per ``truss``:
+    - "collar": two principal rafters, each tenoned (blind, one drawbored
+      peg) into the tie's top, halved together at the apex (HalfLap, Fig
+      5.33), and a collar tenoned into both (Example 1 draws a pegged
+      collar).
+    - "king" (Fig 5.35, joints Fig 5.37a): a king post from the tie top to
+      the ridge top, tenoned into the tie with a long double-pegged tenon
+      (p52), the principals tenoned into its sides (the tenon two thirds of
+      the principal's depth from its underside, clear of the head), the
+      ridge in a slot in its head (Trench, slot from the end), struts from
+      its foot to the principals' undersides under the purlins. The flared
+      head of Fig 5.37a is not modelled (the post is as deep as
+      KingPostWidth all the way).
+    - "queen" (Fig 5.36): queen posts on the tie under the purlins (the
+      queen post's axis through the principal's purlin point), tenoned into
+      the tie (double-pegged) and up into the principals' undersides, a
+      level straining beam tenoned between them StrainingDrop below the
+      principals, struts from their feet out to the principals at
+      StrutHead, the principals halved at the apex.
+    Halved apexes ("collar", "queen") take the ridge seated RidgeSeat into
+    them (Trench with SeatInLap on each principal).
     Along each slope a purlin, its faces square to the slope, let into the
     principals' backs by PurlinTrench (Trench); the purlins and the ridge
     are scarfed like the plates. Common rafters between the trusses lie on
     the purlins (their undersides on the purlins' tops, no joint), are
     birdsmouthed over the plates as in the coupled roof, halved at the apex,
     and birdsmouthed over the ridge, which sits in the angle under their
-    apex and rests on the principals' apex (its depth is chosen so its
-    underside touches it). Wind braces lie in the slope between each
+    apex, its depth chosen so its underside lies RidgeSeat below the
+    principals' apex. Wind braces lie in the slope between each
     principal and the purlin, towards each neighbouring bay, as thick as
     the trench so they sit between the principal's back plane and the
     purlin's underside, tenoned into the principal's side and the purlin's
-    lower face (CompoundBrace). Straight wind braces; the curved ones of
-    p116 are not built."""
+    lower face (CompoundBrace); with ``braces="Curved"`` they are curved
+    stock (p116) bowing in the slope into the corner between principal and
+    purlin by WindBraceRise (``WIND_BOW_FACE``)."""
     t = "tan(%s)" % p("RoofPitch")
     s_ = "sin(%s)" % p("RoofPitch")
     c = "cos(%s)" % p("RoofPitch")
@@ -505,7 +544,7 @@ def _principal_roof(bays, vals, members, joints, piece, split_runs):
     # ridge: top at the common rafters' apex underside, deep enough to rest
     # on the principals' apex
     z_ua = _sum(z_u0, "(%s + %s) * (%s)" % (half, hw, t))
-    rd = "(%s) / (%s)" % (g, c)
+    rd = _sum("(%s) / (%s)" % (g, c), p("RidgeSeat"))
     z_r = _sum(z_ua, "-(%s) / 2" % rd)
 
     def mirror(y):
@@ -526,21 +565,118 @@ def _principal_roof(bays, vals, members, joints, piece, split_runs):
     # wind brace tenons from both sides of an inner principal must not meet
     wb = {"JointType": "CompoundBrace", "Pegs": 1,
           "TenonDepth": "%s * 0.4" % p("PrincipalWidth")}
+    # underside of the principal at a point of its axis (side A): down the
+    # slope's normal by half its depth
+    def under(y, z):
+        return (_sum(y, "(%s) * %s / 2" % (s_, p("PrincipalDepth"))),
+                _sum(z, "-(%s) * %s / 2" % (c, p("PrincipalDepth"))))
+
+    def along(frac):    # point of principal A's axis, foot 0 to apex 1
+        return (_sum(y_f, "(%s) * ((%s) - (%s))" % (frac, half, y_f)),
+                _sum(z_tt, "(%s) * ((%s) - (%s))" % (frac, z_ap, z_tt)))
+
+    kw2 = "%s / 2" % p("KingPostWidth")
+    # posts into the tie: the tenon's long side along the tie, pegs across it
+    post_mt = {"JointType": "MortiseTenon", "Through": False, "Pegs": 2,
+               "TenonAlign": "Mortise member axis"}
+    # queen post heads into the principals' undersides, the same way round;
+    # they and the principal heads into a king post enter at the pitch off
+    # square (the feet at 90 - pitch), hence the peg depth
+    head_mt = dict(mt, TenonAlign="Mortise member axis",
+                   PegDistance="30 / cos(%s)" % p("RoofPitch"))
+    # principal heads into the king post: the tenon two thirds of the
+    # principal's depth, from its underside, so the sloping tenon stays
+    # clear of the ridge slot above
+    king_mt = dict(head_mt, TenonAlign="Member",
+                   TenonWidth="%s * 2 / 3" % p("PrincipalDepth"),
+                   WidthOffset="-%s / 6" % p("PrincipalDepth"))
+    strut_kw = {"JointType": "BraceTenon", "Pegs": 1, "TenonDepth": p("BraceTenonDepth")}
+    seat = {"JointType": "Trench", "SeatInLap": True}
     for i in range(bays + 1):
         x = _mul(i, p("BayLength"))
         xv = i * vals["BayLength"]
         pa, pb, col = "Principal%dA" % i, "Principal%dB" % i, "TrussCollar%d" % i
-        members.append(MemberDef(pa, (x, y_f, z_tt), (x, half, z_ap), p("PrincipalWidth"),
+        ridge = piece("Ridge", xv)
+        if truss == "king":
+            # principals stop at the king post's faces (Fig 5.35, 5.37a)
+            y_e = _sum(half, "-" + kw2)
+            end_a = (x, y_e, zp(y_e))
+            end_b = (x, mirror(y_e), zp(y_e))
+        else:
+            end_a = end_b = (x, half, z_ap)
+        members.append(MemberDef(pa, (x, y_f, z_tt), end_a, p("PrincipalWidth"),
                                  p("PrincipalDepth"), role="principal"))
-        members.append(MemberDef(pb, (x, mirror(y_f), z_tt), (x, half, z_ap),
+        members.append(MemberDef(pb, (x, mirror(y_f), z_tt), end_b,
                                  p("PrincipalWidth"), p("PrincipalDepth"), role="principal"))
-        members.append(MemberDef(col, (x, y_col, z_col), (x, mirror(y_col), z_col),
-                                 p("CollarWidth"), p("CollarDepth"), role="collar"))
         joints.append(JointDef(pa + "Foot", pa, "Tie%d" % i, dict(mt)))
         joints.append(JointDef(pb + "Foot", pb, "Tie%d" % i, dict(mt)))
-        joints.append(JointDef("TrussApex%d" % i, pa, pb, dict(lap)))
-        joints.append(JointDef(col + "A", col, pa, dict(mt)))
-        joints.append(JointDef(col + "B", col, pb, dict(mt)))
+        if truss == "collar":
+            members.append(MemberDef(col, (x, y_col, z_col), (x, mirror(y_col), z_col),
+                                     p("CollarWidth"), p("CollarDepth"), role="collar"))
+            joints.append(JointDef(col + "A", col, pa, dict(mt)))
+            joints.append(JointDef(col + "B", col, pb, dict(mt)))
+        if truss in ("collar", "queen"):
+            # principals halved at the apex (Fig 5.33), the ridge seated in it
+            joints.append(JointDef("TrussApex%d" % i, pa, pb, dict(lap)))
+            if vals["RidgeSeat"] > 0:    # 0: the ridge just rests on the apex
+                joints.append(JointDef("RidgeSeat%dA" % i, pa, ridge, dict(seat)))
+                joints.append(JointDef("RidgeSeat%dB" % i, pb, ridge, dict(seat)))
+        if truss == "king":
+            # king post from the tie to the ridge top: long double-pegged
+            # tenon into the tie (p52), principals tenoned into its sides,
+            # the ridge in a slot in its head (Fig 5.37a), struts from its
+            # foot to the principals under the purlins (Fig 5.35)
+            kp = "KingPost%d" % i
+            members.append(MemberDef(kp, (x, half, z_tt), (x, half, z_ua),
+                                     p("KingPostWidth"), p("PrincipalWidth"), role="kingpost"))
+            joints.append(JointDef(kp + "Foot", kp, "Tie%d" % i, dict(post_mt)))
+            joints.append(JointDef(pa + "Head", pa, kp, dict(king_mt)))
+            joints.append(JointDef(pb + "Head", pb, kp, dict(king_mt)))
+            joints.append(JointDef(kp + "Ridge", kp, ridge, {"JointType": "Trench"}))
+            hy, hz = under(y_pa, z_pa)
+            fz = _sum(z_tt, p("StrutFoot"))
+            for sn, my, post_y in (("A", lambda y: y, _sum(half, "-" + kw2)),
+                                   ("B", mirror, _sum(half, "-" + kw2))):
+                st = "Strut%d%s" % (i, sn)
+                members.append(MemberDef(st, (x, my(hy), hz), (x, my(post_y), fz),
+                                         p("StrutWidth"), p("StrutDepth"), role="strut"))
+                joints.append(JointDef(st + "Post", st, kp, dict(strut_kw)))
+                joints.append(JointDef(st + "Principal", st, pa if sn == "A" else pb,
+                                       dict(strut_kw)))
+        if truss == "queen":
+            # queen posts under the purlins, tenoned into the tie and up into
+            # the principals; a straining beam between their heads; struts
+            # from their feet out to the principals (Fig 5.36)
+            yq = y_pa
+
+            def under_at(y):    # principal A's underside height at y
+                return _sum(zp(y), "-(%s / 2) / (%s)" % (p("PrincipalDepth"), c))
+            zq_top = under_at(yq)
+            yi = _sum(yq, kw2)                       # inner face
+            zi = under_at(yi)
+            z_sb = _sum(zi, "-" + p("StrainingDrop"), "-%s / 2" % p("StrainingDepth"))
+            sb = "StrainingBeam%d" % i
+            members.append(MemberDef(sb, (x, yi, z_sb), (x, mirror(yi), z_sb),
+                                     p("PrincipalWidth"), p("StrainingDepth"),
+                                     role="straining"))
+            sy, sz = along(p("StrutHead"))
+            hy, hz = under(sy, sz)
+            fz = _sum(z_tt, p("StrutFoot"))
+            for sn, my in (("A", lambda y: y), ("B", mirror)):
+                qp = "QueenPost%d%s" % (i, sn)
+                prin = pa if sn == "A" else pb
+                members.append(MemberDef(qp, (x, my(yq), z_tt), (x, my(yq), zq_top),
+                                         p("KingPostWidth"), p("PrincipalWidth"),
+                                         role="queenpost"))
+                joints.append(JointDef(qp + "Foot", qp, "Tie%d" % i, dict(post_mt)))
+                joints.append(JointDef(qp + "Head", qp, prin, dict(head_mt)))
+                joints.append(JointDef(sb + sn, sb, qp, dict(mt)))
+                st = "Strut%d%s" % (i, sn)
+                members.append(MemberDef(st, (x, my(hy), hz),
+                                         (x, my(_sum(yq, "-" + kw2)), fz),
+                                         p("StrutWidth"), p("StrutDepth"), role="strut"))
+                joints.append(JointDef(st + "Post", st, qp, dict(strut_kw)))
+                joints.append(JointDef(st + "Principal", st, prin, dict(strut_kw)))
         for sn, my, sg in sides:
             prin = pa if sn == "A" else pb
             joints.append(JointDef("Trench%s%d" % (sn, i), prin, piece("Purlin" + sn, xv),
@@ -571,9 +707,16 @@ def _principal_roof(bays, vals, members, joints, piece, split_runs):
                 # (FreeCAD needs the unit: atan gives an angle, 90 alone is a
                 # number; verified on 1.1.4, "90 + atan(1)" is invalid)
                 roll = "90 deg %s atan((%s) * (%s))" % ("+" if sg > 0 else "-", ux, t)
+                wcurve = None
+                if braces == "Curved":
+                    # curved wind braces (p116), bowing in the slope into the
+                    # corner between principal and purlin
+                    wcurve = {"Curve": core.ARCHED_AXIS, "Rise": p("WindBraceRise"),
+                              "StraightEnds": p("BraceStraightEnds"),
+                              "CurveFace": WIND_BOW_FACE[(sn, d > 0)]}
                 members.append(MemberDef(nm, (hx, my(hy), hz), (face, my(fy), fz),
                                          p("PurlinTrench"), p("WindBraceDepth"), roll,
-                                         role="windbrace"))
+                                         curve=wcurve, role="windbrace"))
                 joints.append(JointDef(nm + "Principal", nm, prin, dict(wb)))
                 hxv = xv + d * (vals["PrincipalWidth"] / 2 + vals["WindBraceReach"])
                 joints.append(JointDef(nm + "Purlin", nm, piece("Purlin" + sn, hxv), dict(wb)))
@@ -616,6 +759,12 @@ def _principal_roof(bays, vals, members, joints, piece, split_runs):
 # upwards) leans towards the corner between beam and post: a curved brace
 # bowing to +z bows into that corner, as arch braces do (Figs 5.16, 5.19).
 BOW_FACE = "+z"
+# Wind braces lie in the slope with their depth (member z) in it too; which
+# way +z points there depends on the side and the direction, so the face is
+# per (side, towards +X) (checked by tests/test_frames.py: the arc's middle
+# lies nearer the corner between principal and purlin than the chord's).
+WIND_BOW_FACE = {("A", True): "+z", ("A", False): "-z", ("B", True): "-z",
+                 ("B", False): "+z"}
 
 
 # ------------------------------------------------------------ evaluation

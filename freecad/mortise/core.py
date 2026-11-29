@@ -1131,6 +1131,8 @@ class MemberCut:
     add_noun: str = "tenon"      # words for conflict messages
     cut_noun: str = "mortise"
     warnings: list = field(default_factory=list)
+    shares: tuple = ()           # cut nouns of other joints this cut may overlap
+                                 # (a ridge seat in a halved apex: ("lap",))
 
 
 @dataclass
@@ -1206,9 +1208,14 @@ def cut_conflicts(items):
     - removed regions of two joints intersect
     - a region removed by one joint cuts into a solid another joint adds"""
     out = []
+
+    def shared(a, b):
+        return b.cut_noun in a.shares or a.cut_noun in b.shares
     for i in range(len(items)):
         for k in range(i + 1, len(items)):
             (na, a), (nb, b) = items[i], items[k]
+            if shared(a, b):
+                continue
             if _any_overlap(a.intrusions, b.intrusions):
                 if a.add_noun == b.add_noun:
                     out.append("%s of %s and %s collide inside this member"
@@ -1226,7 +1233,7 @@ def cut_conflicts(items):
                                % (a.cut_noun, na, b.cut_noun, nb))
     for nm, a in items:
         for nt, b in items:
-            if a is b:
+            if a is b or b.add_noun in a.shares or a.cut_noun in b.shares:
                 continue
             if _any_overlap(a.regions, b.adds):
                 out.append("%s of %s cuts into the %s of %s"

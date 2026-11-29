@@ -46,6 +46,8 @@ TRADA's *Green oak in construction* (2007). Tested on FreeCAD 1.1.4
 | ![One bay box frame: four jowl posts on sills, wall plates, two tie beams, opposing wall braces and tie braces](docs/images/frame_box_1bay.png) | ![Two bay box frame with curved braces](docs/images/frame_box_2bay_curved.png) |
 | **Principal trusses, trenched purlins, ridge, common rafters** | **The same without the common rafters: wind braces between principals and purlins** |
 | ![Two bay frame with a principal truss on each tie beam, purlins on the principals' backs, a ridge, common rafters between the trusses](docs/images/frame_principal_trusses.png) | ![Trusses with collars, purlins scarfed near the middle truss, ridge, thin wind braces in the slope from each principal to the purlin](docs/images/frame_trusses_purlins.png) |
+| **King post trusses, curved wind braces** | **Queen post trusses** |
+| ![Two bay frame with king post trusses: king posts from tie to ridge, struts to the principals, purlins, curved wind braces](docs/images/frame_king_trusses.png) | ![Two bay frame with queen post trusses: two queen posts per tie, straining beams, struts, purlins over the queen posts](docs/images/frame_queen_trusses.png) |
 | **One truss seen along the building** | **Purlin trenched into a principal, wind braces** |
 | ![Section: principals tenoned into the tie top, collar, purlins sitting in the principals' backs, ridge on the apex, wind braces edge on](docs/images/roof_truss_section.png) | ![Close up from below: the principal's back housed for the purlin, wind braces from the principal's side to the purlin's lower face](docs/images/roof_trench_windbrace.png) |
 | **Two bays, coupled rafter roof, scarfed plates and sills** | **Plate scarf beside the tying joint, rafters on the plate** |
@@ -198,11 +200,19 @@ principal rafters tenoned and pegged into the tie's top, halved at the
 apex, a pegged collar; along each slope a purlin, faces square to the
 slope, let into the principals' backs (new joint type **Trench**, trenched
 housing: the housed member loses exactly the crossing member's volume,
-depth reported, warned past half the member); a ridge resting on the
-principals' apex; common rafters between the trusses lying on the purlins,
-birdsmouthed over plate and ridge and halved at the apex; straight wind
-braces in the slope between each principal and purlin, as thick as the
-trench (compound brace tenons at both ends). Purlins and ridge are scarfed
+depth reported, warned past half the member); a ridge seated `RidgeSeat`
+into the principals' halved apex; common rafters between the trusses lying
+on the purlins, birdsmouthed over plate and ridge and halved at the apex;
+wind braces in the slope between each principal and purlin, as thick as the
+trench (compound brace tenons at both ends), curved stock bowing into the
+corner when the frame has curved braces (p116). `roof="King post
+trusses"` (TRADA Fig 5.35, joints Fig 5.37a) puts a king post on each tie,
+from the tie to the ridge top, with a long double-pegged tenon into the
+tie, the principals tenoned into its sides, the ridge in a slot in its
+head and struts from its foot to the principals under the purlins;
+`roof="Queen post trusses"` (Fig 5.36) two queen posts under the purlins,
+tenoned into the tie and the principals, a straining beam between them and
+struts out to the principals. Purlins and ridge are scarfed
 like the plates. Principal, purlin and ridge sizes, purlin level and
 trench, wind brace reach and drop are sheet cells; every value is chosen
 (the book gives none). Where scarfs go and how many rafters a bay gets are

@@ -797,7 +797,8 @@ def make_box_frame(doc=None, bays=1, braces="Straight", sills=True, values=None,
     sheet moves the whole frame and every joint follows. values: parameter
     overrides ({alias: mm}). roof: "None", "Coupled rafters" (common
     rafters birdsmouthed over the plates, halved at the apex, collars) or
-    "Principal trusses" (frames._principal_roof).
+    "Principal trusses", "King post trusses" or "Queen post trusses"
+    (frames._principal_roof).
     Plates and sills longer than MaxPieceLength are scarfed. Where the
     scarfs go and how many rafters a bay gets are fixed when the frame is
     made (from these values); every position stays live in the sheet.

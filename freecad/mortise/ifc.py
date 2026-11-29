@@ -15,7 +15,8 @@ What goes in the file
     IfcProject (millimetres) > IfcSite > IfcBuilding > IfcBuildingStorey.
     Each Timber: IfcColumn (posts), IfcBeam (plates, sills, ties, girts,
     ridge) or IfcMember (braces, wind braces, rafters, principals,
-    collars, purlins) with a predefined type (``classify``), placed in its
+    collars, purlins, king and queen posts, struts, straining beams) with
+    a predefined type (``classify``), placed in its
     member frame (origin at Start, x along the axis, z the section's
     height direction), with a Body (B-rep) and, for straight members, an
     Axis representation; material through an IfcMaterialProfileSetUsage
@@ -55,6 +56,10 @@ ROLE_CLASS = {
     "principal": ("IfcMember", "RAFTER"),
     "collar": ("IfcMember", "COLLAR"),
     "purlin": ("IfcMember", "PURLIN"),
+    "kingpost": ("IfcMember", "POST"),
+    "queenpost": ("IfcMember", "POST"),
+    "strut": ("IfcMember", "STRUT"),
+    "straining": ("IfcMember", "STRUT"),
 }
 
 WOOD = {"TRADA green oak (UK)": "Oak (green, TRADA)"}

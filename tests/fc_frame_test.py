@@ -16,6 +16,13 @@ Sections
      scarfed pieces, rafters birdsmouthed over the plates, apex laps,
      collars; same checks, stock lengths within MaxPieceLength, edits of
      pitch, span, collar level and birdsmouth depth
+  P  two bays, principal trusses with collars, trenched purlins, the ridge
+     seated in the halved apex, wind braces; edits
+  K  one bay, king post trusses, curved wind braces: the ridge in a slot in
+     each king post head, measured on the OCCT post; edits of pitch, span,
+     king post size, ridge seat and wind brace rise
+  Q  two bays, queen post trusses: queen posts, straining beams, struts,
+     the ridge seat measured on every OCCT principal; edits
   R  save, reopen, forced full recompute, undo and redo of a sheet edit
 """
 import os
@@ -231,7 +238,7 @@ def main():
     names = sorted(ptimbers)
     cnt = {k: len([n for n in names if n.startswith(k)])
            for k in ("Principal", "TrussCollar", "Purlin", "Ridge", "WindBrace", "Rafter")}
-    trench = [j for j in pmade if j.JointType == "Trench"]
+    trench = [j for j in pmade if j.JointType == "Trench" and j.Label.startswith("Trench")]
     chk(cnt["Principal"] == 6 and cnt["TrussCollar"] == 3 and cnt["WindBrace"] == 8
         and cnt["Purlin"] == 4 and cnt["Ridge"] == 2 and cnt["Rafter"] == 20
         and len(trench) == 6,
@@ -252,6 +259,82 @@ def main():
                     roof=roof, books=name in ("RoofPitch", "PurlinTrench"))
     pdoc.saveAs(os.path.join(fc.OUT, "frame_p.FCStd"))
     App.closeDocument(pdoc.Name)
+
+    # ------------------------------------------------------------ K
+    log("\n== K: one bay, king post trusses (Figs 5.35, 5.37a), curved wind braces")
+    kdoc = App.newDocument("FrameK")
+    roof = "King post trusses"
+    _g, ksheet, ktimbers, kmade = features.make_box_frame(kdoc, bays=1, braces="Curved",
+                                                          roof=roof)
+    kn = sorted(ktimbers)
+    chk(len([n for n in kn if n.startswith("KingPost")]) == 2
+        and len([n for n in kn if n.startswith("Strut")]) == 4
+        and not [n for n in kn if n.startswith("TrussCollar")],
+        "two king posts, four struts, no collars")
+    wb = [ktimbers[n] for n in kn if n.startswith("WindBrace")]
+    chk(len(wb) == 4 and all(t.Member.Curve == "Arched axis" for t in wb),
+        "four curved wind braces")
+    check_frame("K1 defaults", kdoc, ksheet, ktimbers, 1, "Curved", True, roof=roof)
+    slots = [j for j in kmade if j.Label.endswith("Ridge") and j.JointType == "Trench"]
+    ridge = ktimbers["Ridge"].Member
+    chk(len(slots) == 2 and all(j.Summary.startswith("Slot in the end") for j in slots)
+        and all(abs(j.HousingDepth.Value - ridge.Height.Value) < 1e-6 for j in slots),
+        "the ridge sits in a slot in each king post head, as deep as the ridge (%.1f)"
+        % ridge.Height.Value)
+    # the slot measured on the OCCT king post: what the ridge's box takes
+    # out of the plain king post is exactly the ridge's section x the post
+    # width, and the final post and ridge do not overlap
+    kp = ktimbers["KingPost0"]
+    plain = shapes.member_solid(features.frame_of(kp.Member))
+    rbox = shapes.member_box(features.frame_of(ridge))
+    taken = plain.common(rbox).Volume - kp.Shape.common(rbox).Volume
+    want = ridge.Width.Value * ridge.Height.Value * frames.DEFAULTS["PrincipalWidth"]
+    chk(abs(taken - want) < 1e-3, "slot in the OCCT king post %.1f == %.1f mm^3"
+        % (taken, want))
+    for name, value in (("RoofPitch", 50), ("Span", 5200), ("KingPostWidth", 225),
+                        ("RidgeSeat", 40), ("WindBraceRise", 70)):
+        set_param(kdoc, ksheet, name, value)
+        check_frame("K %s = %g" % (name, value), kdoc, ksheet, ktimbers, 1, "Curved", True,
+                    roof=roof, books=name in ("RoofPitch", "RidgeSeat"))
+    kdoc.saveAs(os.path.join(fc.OUT, "frame_k.FCStd"))
+    App.closeDocument(kdoc.Name)
+
+    # ------------------------------------------------------------ Q
+    log("\n== Q: two bays, queen post trusses (Fig 5.36), ridge seated in the apex")
+    qdoc = App.newDocument("FrameQ")
+    roof = "Queen post trusses"
+    _g, qsheet, qtimbers, qmade = features.make_box_frame(qdoc, bays=2, roof=roof)
+    qn = sorted(qtimbers)
+    chk(len([n for n in qn if n.startswith("QueenPost")]) == 6
+        and len([n for n in qn if n.startswith("StrainingBeam")]) == 3
+        and len([n for n in qn if n.startswith("Strut")]) == 6,
+        "six queen posts, three straining beams, six struts")
+    check_frame("Q1 defaults", qdoc, qsheet, qtimbers, 2, "Straight", True, roof=roof)
+    seats = [j for j in qmade if j.Label.startswith("RidgeSeat")]
+    chk(len(seats) == 6 and all("seated" in j.Summary for j in seats),
+        "the ridge seated in all three halved apexes (%d joints)" % len(seats))
+    # the seat on the OCCT shapes: each seat joint removes a region of its
+    # principal (pure volume), and nothing of the ridge's box is left in
+    # the final principal (the plain principal's square end stops short of
+    # the apex, so the region lies in the lap's extension past it)
+    rname = [n for n in qn if n.startswith("Ridge")]
+    boxes = [shapes.member_box(features.frame_of(qtimbers[n].Member)) for n in rname]
+    for i in range(3):
+        for sn in "AB":
+            pr = qtimbers["Principal%d%s" % (i, sn)]
+            j = [j for j in seats if j.Label == "RidgeSeat%d%s" % (i, sn)][0]
+            cut = features.result_of(j).expected["housing"]
+            left = sum(pr.Shape.common(b).Volume for b in boxes)
+            chk(cut > 1000 and left < 1e-6,
+                "Principal%d%s: the ridge seat takes %.0f mm^3, nothing of the ridge's box "
+                "is left (%.2g)" % (i, sn, cut, left))
+    for name, value in (("RoofPitch", 40), ("StrainingDrop", 250), ("StrutHead", 0.3),
+                        ("PurlinLevel", 0.45), ("RidgeSeat", 20)):
+        set_param(qdoc, qsheet, name, value)
+        check_frame("Q %s = %g" % (name, value), qdoc, qsheet, qtimbers, 2, "Straight", True,
+                    roof=roof, books=name in ("RoofPitch", "PurlinLevel"))
+    qdoc.saveAs(os.path.join(fc.OUT, "frame_q.FCStd"))
+    App.closeDocument(qdoc.Name)
 
     # ------------------------------------------------------------ R
     log("\n== R: save, reopen, undo, redo")

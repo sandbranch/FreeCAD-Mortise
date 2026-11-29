@@ -1969,3 +1969,139 @@ USERDEFINED fastener of the wedge's volume, loose timbers in the storey,
 classed by axis. GUI: the Export IFC command writes the file with an
 element per timber. Legacy and frame suites unchanged (the new Role
 property has no effect on geometry).
+
+### Step 4, piece 16 (2026-11-29): king and queen post trusses, curved wind braces, seated ridge
+
+**Book (rendered PDF pages 53, 54, 117):** p52 king post truss (Fig 5.35:
+king post from the tie to the apex, the principals into its head, struts
+from its foot to the principals at the purlins, the post in tension, its
+foot tenon into the tie originally long and double-pegged or through) and
+queen post truss (Fig 5.36: two posts on the tie, a straining beam between
+their heads, struts, purlins over the posts, principals halved at the
+apex); Fig 5.37a: members in one plane, pegged M&Ts, the king post head
+flared to take the principals and the ridge in a slot in its top. p116:
+curved wind braces above the principal rafters, all braces of curved stock
+(Fig 9.4.8 shows them arching under the purlins between the trusses). No
+dimensions: every size, level and depth below is chosen.
+
+**Built** (`frames._principal_roof(..., braces, truss)`, `ROOFS` gained
+"King post trusses" and "Queen post trusses", `TRUSSES` maps them; new
+sheet cells `RidgeSeat` 30, `WindBraceRise` 50, `KingPostWidth` 200,
+`StrutWidth` 100, `StrutDepth` 150, `StrutFoot` 250, `StrutHead` 0.2,
+`StrainingDepth` 200, `StrainingDrop` 300):
+- king: king post (Role kingpost) from the tie top to the ridge top, foot
+  M&T blind with 2 pegs turned along the tie; principals end at its faces,
+  M&T into its sides with the tenon two thirds of the principal's depth
+  from the underside (WidthOffset -depth / 6; a full-depth sloping tenon
+  rose into the ridge slot at 40 deg pitch, the conflict check caught it)
+  and PegDistance 30 / cos(pitch) (they enter at the pitch off square; at
+  50 deg 30 / sin left 15.7 mm of edge); the ridge in a slot in the king
+  post head (`Trench` gained the end slot: a crossing member through the
+  section but short along the axis, depth from the end); struts (BraceTenon
+  both ends) from the king post 250 above the tie to the principal's
+  underside under the purlin point. The flared head is not modelled.
+- queen: queen posts with their axis through the principal's purlin point,
+  foot M&T (2 pegs, turned), head M&T up into the principal's underside
+  (turned, 30 / cos peg depth), a level straining beam tenoned between the
+  inner faces StrainingDrop below the underside there, struts from the
+  posts' outer faces out to the principal at StrutHead of its length
+  (0.25 put the strut tenon into the wind brace's tenon at 50 deg; a sweep
+  of 0.15 to 0.35 over five parameter sets left 0.15, 0.2 and 0.3 clean).
+- seated ridge (collar and queen trusses, halved apexes): the ridge's
+  depth grows by RidgeSeat so its underside is RidgeSeat below the
+  principals' apex, and a `Trench` per principal with the new joint
+  property `SeatInLap` houses it. That housing necessarily overlaps the
+  apex half lap's removal inside each principal (both cut the top of the
+  overlap zone), so `MemberCut.shares` = ("lap",) tells
+  `core.cut_conflicts` to leave that pair alone; the frame suite's OCCT
+  interference and bookkeeping checks cover the real geometry. RidgeSeat 0
+  makes no seat joints (the ridge rests on the apex, as before).
+- curved wind braces: with `braces="Curved"` every wind brace is an arched
+  axis member bowing WindBraceRise in the slope into the corner between
+  principal and purlin; the CurveFace per (side, direction) is
+  `WIND_BOW_FACE`, found numerically (the arc's middle nearer the corner
+  than the chord's) and checked by the tests.
+- IFC roles: king and queen posts IfcMember POST, struts and straining
+  beams STRUT.
+
+**Old files and the snapshot reminder:** `SeatInLap` is a new joint
+property (default False = the old Trench), so `tests/test_legacy.py`
+failed as designed; decided: no legacy step (the default keeps old trenches
+as they were, and the end slot only builds joints the old code refused),
+snapshot updated. The legacy suite still rebuilds all 22 fixtures equal.
+
+**Verification (Flatpak 1.1.4):** pytest (`test_frames.py`: 18 king and
+queen layouts (1-3 bays, straight, curved and no braces, pitch 40 and 50,
+span 5600 with purlin level 0.45, bay 4200 with king post 225 and strut
+foot 300, RidgeSeat 0) with zero plan errors and warnings on every member;
+king post geometry (tie top to ridge top, slot as deep as the ridge,
+region == ridge section x post width, principals ending at its faces,
+struts on the post face and the principal underside, 2 foot pegs); queen
+post geometry (posts under the purlin point, heads on the underside,
+straining beam level between the inner faces, struts); collar truss ridge
+underside RidgeSeat below the apex, seats seated; curved wind braces bow
+WindBraceRise in the slope into the corner for all three trusses).
+`tests/run_freecad_tests.sh frame`: 0 failed, new K (one bay king post
+trusses, curved wind braces: build and five sheet edits (pitch 50, span
+5200, king post 225, ridge seat 40, wind brace rise 70), each with clean
+recompute, members where the layout puts them, valid single solids, zero
+interference between any two timbers, no warnings, frame bookkeeping; the
+slot measured on the OCCT king post: what the ridge's box takes from the
+plain post == ridge section x post width) and Q (two bays queen post
+trusses: 6 queen posts, 3 straining beams, 6 struts; seats in all six
+principals with nothing of the ridge's box left in the OCCT principals;
+five edits incl. pitch 40, StrutHead 0.3, RidgeSeat 20).
+pytest 187 passed. The full `tests/run_freecad_tests.sh` run with this
+code: headless, joints, step 3, tying, step 4, frame, cut list, BTLx,
+legacy, IFC and GUI suites all with their markers; drawings 0 failed when
+re-run on its own (its one failure in the full run came from the
+unfinished piece 17 test, now stashed). Screenshots (`tests/shots_trusses.py`,
+looked at): `docs/images/frame_king_trusses.png`, `frame_queen_trusses.png`,
+`roof_king_section.png` (king post from the tie to above the apex with
+the ridge slot in its head, principals into its sides, struts from its
+foot to the principals under the purlins, purlins in the backs, as Fig
+5.35), `roof_queen_section.png` (two queen posts under the purlins,
+straining beam between them, struts out to the principals, ridge above
+the halved apex, as Fig 5.36), `roof_curved_windbraces.png` (pairs of
+curved wind braces arching under the purlin between the principals, as
+in Fig 9.4.8), `roof_ridge_seat.png`, `roof_king_head.png`.
+
+### Step 4, piece 17 (2026-11-29): joint detail pages (started, stashed, not committed)
+
+Stopped at a clean point when the session was wound down; the work is in
+`git stash` ("piece 4 joint detail pages (WIP)": `freecad/mortise/details.py`,
+`tests/test_details.py`, `drawings.make_joint_details` appended to
+`drawings.py`, section J of `tests/fc_drawings_test.py`). `git stash pop`
+restores it.
+
+**Convention, sourced:** Beemer, *Learn to Timber Frame* (Storey 2016,
+David's copy in Library/Books/Architecture/Timber Frame), p34: the
+shoulder-to-shoulder length of a tenoned piece is the critical dimension
+that decides the building's size, the tenon length matters much less; the
+same book lays joints out from reference faces (pp36, 55). So a detail
+dimensions each joint from its shoulder: on the tenoned member from the
+shoulder (axis meets the joint's end plane) to the tenon end and peg
+centres; on the mortised member from the shoulder line (near edge of the
+partner's shoulder footprint) to the mortise ends, peg centres and the
+footprint's far edge; laps and housings from the near end of the region.
+(Web search was unavailable this session; the local book was read.)
+
+**State:** `details.marks` / `best_face` (pure) pass 3 pytest cases (Fig
+AIII.1 beam: peg centre 25.5 and tenon end 89 from the shoulder; its post:
+mortise 150 from the shoulder line, peg at 75; a cross lap from the region
+end). `make_joint_details(timber)` makes a page with small base views of
+the faces used and one TechDraw DrawViewDetail per joint (up to eight,
+grid 4 x 2), finds the detail's x offset by matching the joint's positions
+to the detail view's vertices, and writes the dimensions into the same SVG
+overlay as the shop drawings (so `page_dims` / `remeasure` work). Measured
+in the one full run that included it: on the Fig AIII.1 beam and post
+every detail value equals the joint's own distance from the shoulder
+(worst 0), remeasure 0, no label overlap, DXF written; on the frame's jowl
+post every value matched too but some labels fell outside the drawing
+frame (the one failing check). **Left:** fit the detail grid and the label
+rows inside the frame for dense posts (scale per detail, fewer rows),
+a command and GUI test, docs and screenshots; DrawViewDetail's AnchorPoint
+convention was not probed separately (the anchor is computed from the base
+view's projected vertices).
+
+**Not started:** BTLx FreeContour reader/export (task 5).

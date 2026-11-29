@@ -137,6 +137,11 @@
    ],
    "kind": "enum"
   },
+  "SeatInLap": {
+   "default": false,
+   "enum": null,
+   "kind": "bool"
+  },
   "ShoulderDepth": {
    "default": null,
    "enum": null,

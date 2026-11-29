@@ -269,8 +269,8 @@ def test_principal_roof_lays_out_clean(bays, braces, sills, values):
 
 def test_principal_roof_geometry():
     """The purlin sits on the principal's back by the trench depth, its top
-    face carrying the common rafters; the ridge rests on the principals'
-    apex with its top at the common rafters' apex underside; wind braces lie
+    face carrying the common rafters; the ridge is seated RidgeSeat into the
+    principals' halved apex with its top at the common rafters' apex underside; wind braces lie
     between the principal's back plane and the purlin's underside, their
     thickness square to the slope; the principal's foot is on the tie top."""
     import math
@@ -292,7 +292,10 @@ def test_principal_roof_geometry():
     # ridge
     ri = F["Ridge"] if "Ridge" in F else F["Ridge1"]
     apex_top = F["Principal0A"].end.z + (v["PrincipalDepth"] / 2) / math.cos(th)
-    assert abs(ri.start.z - ri.height / 2 - apex_top) < 1e-6
+    assert abs(ri.start.z - ri.height / 2 - (apex_top - v["RidgeSeat"])) < 1e-6
+    for k in ("RidgeSeat0A", "RidgeSeat1B"):
+        assert res[k].type_name == "Trench" and "seated" in res[k].summary
+        assert 0 < res[k].results["HousingDepth"] < v["PrincipalDepth"] / 2
     zt = v["PostHeight"] + v["PlateHeight"]
     common_apex = zt - v["BirdsmouthDepth"] + (v["Span"] / 2 + v["PlateWidth"] / 2) * math.tan(th)
     assert abs(ri.start.z + ri.height / 2 - common_apex) < 1e-6
@@ -332,3 +335,124 @@ def test_trench_depth_and_errors():
     # from the other face: housed from the principal's underside
     assert abs(joints.layout("Trench", pr, purlin(260)).results["HousingDepth"] - 115) < 1e-9
     assert math.isfinite(r.results["HousingDepth"])
+
+
+KING, QUEEN = "King post trusses", "Queen post trusses"
+
+
+@pytest.mark.parametrize("roof", [KING, QUEEN])
+@pytest.mark.parametrize("bays,braces,values", [
+    (1, "Straight", None), (2, "Curved", None), (3, "Straight", None), (2, "None", None),
+    (1, "Straight", {"RoofPitch": 50}), (1, "Straight", {"RoofPitch": 40}),
+    (2, "Curved", {"Span": 5600, "PurlinLevel": 0.45}),
+    (2, "Straight", {"BayLength": 4200, "KingPostWidth": 225, "StrutFoot": 300}),
+    (1, "Straight", {"RidgeSeat": 0}),
+])
+def test_king_queen_trusses_lay_out_clean(roof, bays, braces, values):
+    F, cuts, res = lay_out(bays, braces, True, values, roof)
+    for n, items in cuts.items():
+        plan = core.plan_cuts(F[n], items)
+        assert plan.errors == [] and plan.warnings == [], (n, plan.errors, plan.warnings)
+    n_posts = sum(1 for n in F if n.startswith("KingPost" if roof == KING else "QueenPost"))
+    assert n_posts == (1 if roof == KING else 2) * (bays + 1)
+    assert sum(1 for n in F if n.startswith("Strut")) == 2 * (bays + 1)
+    assert not any(n.startswith("TrussCollar") for n in F)
+    assert sum(1 for n in F if n.startswith("StrainingBeam")) == \
+        (bays + 1 if roof == QUEEN else 0)
+
+
+def test_king_post_geometry():
+    """King post (Figs 5.35, 5.37a): from the tie top to the ridge top, the
+    ridge in a slot in its head as deep as the ridge, the principals ending
+    at its faces, struts from its foot to the principals' undersides under
+    the purlins, the foot a double-pegged tenon."""
+    import math
+    v = dict(frames.DEFAULTS)
+    F, cuts, res = lay_out(1, "Straight", True, None, KING)
+    th = math.radians(v["RoofPitch"])
+    kp, ri = F["KingPost0"], F["Ridge"]
+    zt = v["PostHeight"] + v["PlateHeight"]
+    tie_top = zt - v["TieDrop"] + v["TieHeight"]
+    assert abs(kp.start.z - tie_top) < 1e-6
+    assert abs(kp.end.z - (ri.start.z + ri.height / 2)) < 1e-6
+    assert abs(kp.start.y - v["Span"] / 2) < 1e-9 and abs(kp.x.z - 1) < 1e-12
+    slot = res["KingPost0Ridge"]
+    assert slot.summary.startswith("Slot in the end")
+    assert abs(slot.results["HousingDepth"] - ri.height) < 1e-6
+    # the slot region is the ridge's section across the post's width
+    assert abs(slot.expected["housing"] - ri.width * ri.height * v["PrincipalWidth"]) < 1e-3
+    for sn, sgn in (("A", -1), ("B", 1)):
+        pr = F["Principal0" + sn]
+        assert abs(pr.end.y - (v["Span"] / 2 + sgn * v["KingPostWidth"] / 2)) < 1e-6
+        st = F["Strut0" + sn]
+        assert abs(abs(st.end.y - v["Span"] / 2) - v["KingPostWidth"] / 2) < 1e-6
+        assert abs(st.end.z - (tie_top + v["StrutFoot"])) < 1e-6
+        # strut head on the principal's underside
+        n = core.Vec(0, sgn * math.sin(th), math.cos(th))
+        under = pr.start.dot(n) - v["PrincipalDepth"] / 2
+        assert abs(st.start.dot(n) - under) < 1e-6
+        assert res["Strut0%sPost" % sn].type_name == "BraceTenon"
+    assert len(res["KingPost0Foot"].loose) == 2
+
+
+def test_queen_post_geometry():
+    """Queen post truss (Fig 5.36): queen posts under the purlins, tenoned
+    into the tie and up into the principals' undersides, a level straining
+    beam between them StrainingDrop below the principals, struts from their
+    feet out to the principals, the principals halved at the apex with the
+    ridge seated in it."""
+    import math
+    v = dict(frames.DEFAULTS)
+    F, cuts, res = lay_out(1, "Straight", True, None, QUEEN)
+    th = math.radians(v["RoofPitch"])
+    zt = v["PostHeight"] + v["PlateHeight"]
+    tie_top = zt - v["TieDrop"] + v["TieHeight"]
+    sb = F["StrainingBeam0"]
+    assert abs(sb.x.z) < 1e-12
+    for sn, sgn in (("A", -1), ("B", 1)):
+        qp, pr, pu = F["QueenPost0" + sn], F["Principal0" + sn], F["Purlin" + sn]
+        n = core.Vec(0, sgn * math.sin(th), math.cos(th))
+        assert abs(qp.start.z - tie_top) < 1e-6
+        under = pr.start.dot(n) - v["PrincipalDepth"] / 2
+        assert abs(qp.end.dot(n) - under) < 1e-6
+        # under the purlin: the purlin's axis lies on the queen post's line
+        # projected square to the slope
+        foot = pr.start + pr.x * (v["PurlinLevel"] * pr.length)
+        assert abs(foot.y - qp.start.y) < 1e-6
+        # straining beam between the inner faces
+        inner = qp.start.y - sgn * v["KingPostWidth"] / 2
+        assert min(abs(sb.start.y - inner), abs(sb.end.y - inner)) < 1e-6
+        assert res["StrainingBeam0" + sn].type_name == "MortiseTenon"
+        assert res["QueenPost0%sHead" % sn].kind == core.END_SIDE
+        st = F["Strut0" + sn]
+        assert abs(st.end.z - (tie_top + v["StrutFoot"])) < 1e-6
+        assert abs(st.start.dot(n) - under) < 1e-6
+        del pu
+    zi = F["Principal0A"].start.z + 0  # noqa: F841
+    assert res["TrussApex0"].kind == core.CORNER
+    assert all("seated" in res["RidgeSeat0" + s_].summary for s_ in "AB")
+
+
+def test_curved_wind_braces():
+    """Curved wind braces (p116) bow in the roof slope into the corner
+    between principal and purlin, by WindBraceRise."""
+    import math
+    v = dict(frames.DEFAULTS)
+    th = math.radians(v["RoofPitch"])
+    for roof in (TRUSS, KING, QUEEN):
+        ms, _js, _ts = frames.box_frame(2, "Curved", False, roof)
+        F = frames.member_frames(ms)
+        wb = [n for n in F if n.startswith("WindBrace")]
+        assert len(wb) == 8
+        for nm in wb:
+            f = F[nm]
+            assert f.curve is not None and f.curve.kind == core.ARCHED_AXIS
+            a = core.arc_of(f)
+            mid_c = f.start + f.x * (f.length / 2)
+            mid_a = a.point(a.phi)
+            dev = mid_a - mid_c
+            n = core.Vec(0, (-1 if nm[9] == "A" else 1) * math.sin(th), math.cos(th))
+            assert abs(dev.length - v["WindBraceRise"]) < 1e-6, nm
+            assert abs(dev.dot(n)) < 1e-6, nm                   # in the slope
+            corner = core.Vec(f.end.x, f.start.y, f.start.z)
+            assert (mid_a - corner).length < (mid_c - corner).length, nm

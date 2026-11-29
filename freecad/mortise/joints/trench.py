@@ -18,6 +18,16 @@ so its depth and seat follow from where the members are drawn. The housing
 must enter from one face and stop inside the member: a crossing member
 that runs right through is refused (that is a mortise or a lap), and a
 housing deeper than half the member is warned.
+
+A housing that runs through the member's section but stops short along
+its axis is a slot in the member's end (the ridge seated in a king post's
+head, TRADA Fig 5.37a: the head forks round the ridge); its depth is
+measured from the end. ``SeatInLap``: the housed member is halved over a
+third one at the same place (a ridge seated in the apex where two
+principal rafters are halved together, Fig 5.33's apex lap), so the
+housing overlaps that lap's removal by design; the conflict check then
+leaves that pair alone and the frame tests check the final shapes for
+interference instead.
 """
 
 from .. import core
@@ -30,9 +40,10 @@ class Trench(JointType):
     LABEL = "Trenched housing"
     KINDS = (core.CROSSING, core.END_SIDE, core.SIDE_END)
     ROLES = ("housed member", "crossing member")
-    USES = ()
+    USES = ("SeatInLap",)
     TOOLTIP = "A crossing member (a purlin) let into the face of another (a principal " \
-              "rafter's back), the crossing member uncut"
+              "rafter's back), or into its end (a ridge in a king post's head), the " \
+              "crossing member uncut"
 
     def layout(self, a, b, p, conn):
         if conn.kind not in self.KINDS:
@@ -61,6 +72,17 @@ class Trench(JointType):
                     d = max(depths)
                     if best is None or d < best[0]:
                         best = (d, 2 * half)
+        slot = None
+        if best is None or best[0] >= best[1] - core.TOL:
+            # through the section: a slot in an end, if it stops short along
+            # the axis and reaches past that end's face
+            along = [(v - a.start).dot(a.x) for v in region.vertices]
+            if max(along) >= a.length - core.TOL and min(along) > core.TOL:
+                slot = "End"
+                best = (a.length - min(along), a.length)
+            elif min(along) <= core.TOL and max(along) < a.length - core.TOL:
+                slot = "Start"
+                best = (max(along), a.length)
         if best is None:
             raise ValueError("the crossing member lies inside the housed one without "
                              "reaching a face")
@@ -70,15 +92,23 @@ class Trench(JointType):
                              "(%.1f of %.1f mm): that is a lap or a mortise, not a "
                              "housing" % (depth, size))
         warns = []
-        if depth > size / 2 + core.TOL:
+        if slot is None and depth > size / 2 + core.TOL:
             warns.append("housing takes %.1f of the %.1f mm member, more than half"
                          % (depth, size))
         tool = _clip(prism, _long_faces(a, TOOL))
+        if slot is not None:
+            # the region stops at the end face (the tool runs out past it)
+            endp = a.end if slot == "End" else a.start
+            region = core.clip_convex(region, core.Plane(endp, a.x), c)
+        shares = ("lap",) if p.get("SeatInLap") else ()
         cut_a = core.MemberCut(subs=[tool], regions=[region], intrusions=[region],
                                add_noun="housing", cut_noun="housing",
-                               warnings=list(warns))
+                               warnings=list(warns), shares=shares)
         cut_b = core.MemberCut(add_noun="seat", cut_noun="seat")
-        summary = "Trenched housing %.1f deep" % depth
+        summary = ("Slot in the %s end, %.1f deep" % (slot.lower(), depth) if slot
+                   else "Trenched housing %.1f deep" % depth)
+        if shares:
+            summary += ", seated in the halved apex"
         return JointResult(self.NAME, conn.kind, (cut_a, cut_b), summary=summary,
                            results={"HousingDepth": depth}, warnings=warns,
                            expected={"housing": region.volume()})

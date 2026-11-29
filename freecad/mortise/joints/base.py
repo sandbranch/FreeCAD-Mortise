@@ -180,6 +180,10 @@ PROPS = (
     Prop("TenonDepth", "length", "Brace",
          "Brace tenon depth into the mortise member, normal to its face; 0 = auto "
          "(from the tradition)"),
+    Prop("SeatInLap", "bool", "Housing",
+         "Trenched housing: the housed member is halved over another one here "
+         "(a ridge seated in the apex of halved principal rafters), so the "
+         "housing may overlap that half lap; the overlap is not reported", False),
 )
 PROP = {p.name: p for p in PROPS}
 
