@@ -44,6 +44,8 @@ TRADA's *Green oak in construction* (2007). Tested on FreeCAD 1.1.4
 | ![Brace skewed in plan, housed 15 mm, its tenon cheeks square to the post face, two pegs; apart below](docs/images/joint_compound_brace.png) | ![Wind brace in a 40 deg roof plane tenoned into the vertical face of a purlin, one peg](docs/images/joint_compound_wind_brace.png) |
 | **Box frame generator, one bay** | **Two bays, curved braces** |
 | ![One bay box frame: four jowl posts on sills, wall plates, two tie beams, opposing wall braces and tie braces](docs/images/frame_box_1bay.png) | ![Two bay box frame with curved braces](docs/images/frame_box_2bay_curved.png) |
+| **Two bays, coupled rafter roof, scarfed plates and sills** | **Plate scarf beside the tying joint, rafters on the plate** |
+| ![Two bay frame with common rafter pairs and collars between the tie beams; bridle scarfs in the plates and sills near the middle posts](docs/images/frame_2bay_roof.png) | ![Close up from inside: tie over the post head, the plate's bridle scarf with its pegs just past the tie, a wall brace, rafters birdsmouthed over the plate](docs/images/frame_scarf_birdsmouth.png) |
 | **Shop drawing (TechDraw page) of a girt** | **Shop drawing of a jowl post** |
 | ![TechDraw page: four faces and both ends of a girt, overall 1978, running dimensions from the start end to the tenon shoulders and peg holes, stepping out as a staircase where they are close](docs/images/shop_girt_techdraw.png) | ![Jowl post page at 1:20: two faces with running dimensions to the foot and head tenons, plate notch and brace mortises, in staircase rows](docs/images/shop_post_techdraw.png) |
 | **Shop drawing of a curved brace** | **Shop drawing of a tie beam** |
@@ -164,7 +166,7 @@ face; a shoulder landing on the curve itself is refused with advice. A
 curved member takes joints at its ends only.
 
 Box frame (**Mortise > Box frame...**, or `features.make_box_frame(doc,
-bays, braces, sills, values)`): a UK green oak box frame in one undo step:
+bays, braces, sills, values, roof=...)`): a UK green oak box frame in one undo step:
 jowl posts (jowl facing in), wall plates, a tie beam over each pair of
 posts joined by the English tying joint (post tenoned into the plate, tie
 cogged over it, jowl tenoned into the tie), opposing wall braces in each
@@ -173,8 +175,19 @@ tenoned into sills. Every Member coordinate and size and the brace tenon
 depth are expressions in a parameter spreadsheet (`FrameParams`: bay
 length, span, post height, sections, tie drop and overhang, jowl, brace
 drops, reaches, rise and straight ends, sills), so editing a cell moves
-the frame and every joint follows. Plates and sills are single timbers
-over all bays (no scarfs yet).
+the frame and every joint follows. Plates and sills longer than
+`MaxPieceLength` (6 m: TRADA says 6-7 m oak is easily obtained) are made
+of pieces joined by bridle scarfs, each just past a post: clear of the
+tying joint and short of the wall brace's head tenon when there is room
+(low bending near a brace support), else just past that tenon. With
+`roof="Coupled rafters"` (Roof in the panel) the frame gets common rafter
+pairs between the tie beams, at most `RafterSpacing` apart, birdsmouthed
+over the plates (new joint type **Birdsmouth**: the notch is exactly where
+the rafter passes through the plate, warned past a third of the rafter
+depth), halved together at the apex and coupled by a collar lapped to
+both; pitch, rafter and collar sections, collar level, birdsmouth depth
+and eaves overhang are sheet cells. Where scarfs go and how many rafters
+a bay gets are decided when the frame is made.
 
 Cut list (**Mortise > Cut list**, or `features.cut_list(doc)`,
 `make_cut_list_sheet(doc)`, `write_cut_list_csv(doc, path)`): one line per

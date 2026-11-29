@@ -1394,3 +1394,100 @@ jowls, curved parts.
   document of 13 parts (7 Laps, 3 Tenons, 3 Mortises, 8 Drillings; only
   the skewed girt's tenon and mortise listed), one bay frame (12 Laps for
   the four cogs, 80 Drillings, 12 Mortises, 8 Tenons).
+
+### Step 4, piece 8 (2026-11-29): multi-bay frames with scarfs, coupled rafter roof
+
+**Book re-read for this round** (rendered p46 and p51): p17 oak pieces up
+to 300 x 300 x 6-7 m long are easily obtained (sourced default
+`MaxPieceLength` 6000); p50 scarfs at points of low bending stress, e.g.
+close to a brace support, mainly in shear there, bridle or side-halved
+scarf; p115 the top plate splice near the tying joint but not in it; Fig
+5.33 (p51, after Harris) a bridle scarf in the wall plate, rafters halved
+over each other at the apex, a lap joint between collar and rafter, the
+rafter foot at the tie; p46 roof forms from close-coupled common rafters
+(Fig 5.17) to principal trusses with purlins, crown post, arch-braced
+collar truss (tension in the brace pegs, modern framers add bolts), post
+and beam; longitudinal stability needs attention; p116 common rafters
+birdsmouthed (nailed) over the aisle wall plate, trenched purlins, curved
+wind braces; p54 the ridge drops with shrinkage. No pitch, rafter spacing,
+rafter or collar size, collar height or birdsmouth depth anywhere in the
+book: those are chosen. Birdsmouth depth rule from outside the book:
+Wikipedia "Birdsmouth joint" (no more than a third of the rafter depth as
+the general rule) and the RMIT build right notes citing AS 1684 (a third);
+the US IRC allows a quarter (R802.7.1 as quoted by JLC; the code text was
+not checked).
+
+**Scarfs** (`frames.scarf_offset`, `_scarf_clear`, `_pieces`): pieces are
+cut greedily so each, scarf included, stays within `MaxPieceLength`; each
+split sits just past a post. Plates: past the tie and its cog housing,
+`TieWidth / 2 + ScarfGap + ScarfLength / 2 + PlateHeight / 4` (the bridle
+scarf reaches L / 2 + depth / 4 each way: its abutments lean 1 in 2 over
+half the depth, measured on the layout), when that is clear of the teazle
+mortise and the wall brace's head tenon; otherwise just past the brace
+tenon (still near a brace support). Clear is decided by laying out the
+real joints (BridleScarf, the post-plate M&T with NotchAround, BraceTenon)
+on stand-in members and running `core.plan_cuts`' conflict checks, not by
+an estimate: with the defaults the scarf fits before the brace
+(120..720 from the post axis, brace head at 800), with
+`WallBraceReach` 600 it moves past the brace. Sills: just past the post.
+Joints on plates and sills go to the piece under them.
+
+**Roof** (`frames._coupled_roof`, `roof="Coupled rafters"`): rafter pairs
+between the tie beams (k / n of each bay, n = ceil(BayLength /
+RafterSpacing)); the rafter underside meets the plate's outer face
+`BirdsmouthDepth` below its top, so the birdsmouth comes out of the
+geometry; rafters run from the eaves (`RafterOverhang` beyond the plate,
+level) to the apex at mid span; apex: HalfLap end lap (corner), collar:
+HalfLap tee lap at both ends (Fig 5.33's lap), at `CollarLevel` of the
+rise. The tie beams' frames carry no rafters: a principal truss over each
+tie (rafters tenoned into the tie, Fig 5.33) is not modelled, and neither
+are a ridge, purlins or wind braces. Pitch etc. use FreeCAD expression
+trig, which takes plain numbers as degrees (verified: tan(45) = 1);
+`frames.evaluate` does the same.
+
+**Birdsmouth** (`joints/birdsmouth.py`, appended to the registry): the
+notch is the plate's section prism over the rafter's footprint clipped by
+the rafter's four long faces (a convex solid, exact), so seat and plumb
+cut are where the rafter passes through the plate, and a rafter landing
+where two scarfed pieces meet is notched over both. Refused when the
+rafter does not reach into the plate or cuts through its bottom; warned
+past a third of the rafter depth. Result `BirdsmouthCut` (a new Joint
+result property).
+
+**Verification (2026-11-29):**
+- `python3 -m pytest tests`: 133 passed (`tests/test_frames.py` +9: roof
+  and scarfs lay out with zero plan errors and warnings for 1, 2, 3 bays,
+  curved braces, pitch 50 and 35, spacing 500, collar level 0.5, bay 4200;
+  apex laps are corners, collar laps end-to-side; scarf placement: every
+  piece's stock length within 6 m for 2, 3, 5 bays, each scarf past the
+  tie and short of the brace head; reach 600 moves the scarf past the
+  brace and still lays out clean; roof geometry: pitch, underside through
+  the plate's outer edge 45 below its top, apex at mid span, notch
+  45 cos 45 deep, collar between plate and apex; birdsmouth refusals and
+  the third-depth warning; joint offers now include Birdsmouth).
+- `tests/run_freecad_tests.sh frame`: 0 failed. T (two bays, curved
+  braces, no sills) now has 27 timbers (plates in scarfed pieces), the
+  frame bookkeeping holds with scarfs (plain bodies now include what a
+  joint adds past its trim, i.e. the scarf halves; scarf peg holes counted
+  from their tools since scarf pegs are not drawbored). New M: two bays
+  with sills and the roof, 61 timbers, 106 joints: 20 rafters, 10
+  collars, 4 bridle scarfs, 20 birdsmouths; clean recompute (about 4 s),
+  every timber a valid single solid, zero interference between any two
+  timbers, no warnings, union of the plain timbers == timbers +
+  clearances + peg holes, every plate and sill piece within 6 m (cut list),
+  birdsmouths within a third; then pitch 50, span 5200, collar level 0.5,
+  birdsmouth depth 40 through the sheet, the same checks after each.
+- GUI suite 0 failed (offers updated; the Box frame panel has Roof and
+  RoofPitch).
+- Screenshots looked at: `docs/images/frame_2bay_roof.png` (rafter pairs
+  and collars between the ties, scarfs visible in the plate and the sill
+  near the middle posts), `frame_scarf_birdsmouth.png` (clipped close up
+  from inside: the tie over the post head, the plate's bridle scarf and
+  its pegs just past the tie, a wall brace, rafters on the plate).
+
+**Open questions:** no principal trusses over the ties, no ridge,
+purlins or wind braces (TRADA p46 asks for longitudinal stability; a
+coupled rafter roof relies on the gables or sheathing); BTLx does not map
+the birdsmouth (BTLx has a BirdsMouth processing, no reader written) nor
+the bridle scarf; drawings and cut list cover the new members as any
+other timber (not separately checked beyond the frame test's cut list).

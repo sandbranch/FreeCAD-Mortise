@@ -527,9 +527,17 @@ class FramePanel:
         self.sills = QtGui.QCheckBox("Posts tenoned into sills")
         self.sills.setChecked(True)
         lay.addRow(self.sills)
+        self.roof = QtGui.QComboBox()
+        self.roof.addItems(list(frames.ROOFS))
+        lay.addRow("Roof", self.roof)
+        self.pitch = _spin(frames.DEFAULTS["RoofPitch"], 1.0)
+        lay.addRow("RoofPitch", self.pitch)
+        self.fields["RoofPitch"] = self.pitch
         note = QtGui.QLabel("Jowl posts, wall plates, tie beams with English tying "
-                            "joints, brace tenons (TRADA green oak). All sizes stay "
-                            "editable in the frame's parameter spreadsheet.")
+                            "joints, brace tenons (TRADA green oak); plates and sills "
+                            "over 6 m are bridle scarfed near a post; the roof: common "
+                            "rafters birdsmouthed over the plates with collars. All "
+                            "sizes stay editable in the frame's parameter spreadsheet.")
         note.setWordWrap(True)
         lay.addRow(note)
         self.result = None
@@ -544,7 +552,7 @@ class FramePanel:
         try:
             self.result = features.make_box_frame(
                 self.doc, self.bays.value(), self.braces.currentText(),
-                self.sills.isChecked(), vals)
+                self.sills.isChecked(), vals, roof=self.roof.currentText())
         except ValueError as e:
             self.doc.abortTransaction()
             App.Console.PrintWarning("Mortise: %s\n" % e)

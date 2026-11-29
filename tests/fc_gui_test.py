@@ -349,7 +349,8 @@ def run_joints(chk):
     p = taskpanels.ACTIVE
     j = p.joint
     chk(p.type_names() == ["MortiseTenon", "TuskTenon", "HalfLap", "BraceTenon",
-                           "Cog", "LappedDovetail", "NotchedLap", "CompoundBrace"],
+                           "Cog", "LappedDovetail", "NotchedLap", "CompoundBrace",
+                           "Birdsmouth"],
         "end to side offers %s" % p.type_names())
     chk(j.TenonMember == beam.Member, "the beam (end) was made the tenon member")
     chk("end to side" in p.kind.text(), "panel names the topology: %s" % p.kind.text())
@@ -385,7 +386,7 @@ def run_joints(chk):
     select(xa, xb)
     Gui.runCommand("Mortise_Joint")
     p = taskpanels.ACTIVE
-    chk(p.type_names() == ["HalfLap", "Cog", "LappedDovetail"]
+    chk(p.type_names() == ["HalfLap", "Cog", "LappedDovetail", "Birdsmouth"]
         and p.joint.JointType == "HalfLap",
         "crossing offers %s, a level crossing picks the half lap" % p.type_names())
     chk("cross lap" in p.status.text().lower(), "status: %s" % p.status.text())

@@ -12,6 +12,10 @@ Sections
      length, span, post height, post size, brace drop, jowl) with the same
      checks after each, a bad value refused and recovered
   T  two bays, curved braces, no sills: the same checks, a bay length edit
+  M  two bays with sills and a coupled rafter roof: plates and sills in
+     scarfed pieces, rafters birdsmouthed over the plates, apex laps,
+     collars; same checks, stock lengths within MaxPieceLength, edits of
+     pitch, span, collar level and birdsmouth depth
   R  save, reopen, forced full recompute, undo and redo of a sheet edit
 """
 import os
@@ -42,23 +46,32 @@ def main():
         sheet.set("B%d" % row, repr(float(value)))
 
     def plain_body(timber):
+        """The timber's body between its joints' end planes, plus what its
+        joints add past them where no partner body is (a scarf's tongue or
+        half fills the gap between the two trimmed pieces; a tenon lies in
+        its partner's body and changes nothing in the union)."""
         m = timber.Member
         sp = ep = None
+        adds = []
         for j in features.joints_on(m):
             cut = features.result_of(j).cuts[0 if j.TenonMember == m else 1]
             if cut.end is True:
                 ep = cut.end_plane
             elif cut.end is False:
                 sp = cut.end_plane
-        return shapes.member_solid(features.frame_of(m), sp, ep)
+            adds += [shapes.solid(x) for x in cut.adds]
+        body = shapes.member_solid(features.frame_of(m), sp, ep)
+        return body.fuse(adds) if adds else body
 
-    def check_frame(label, doc, sheet, timbers, bays, braces, sills, books=True):
+    def check_frame(label, doc, sheet, timbers, bays, braces, sills, books=True,
+                    roof="None", topo=None):
         log("\n-- " + label)
         t0 = time.time()
         ok = chk(fc.recompute(log, doc, label), "recompute clean")
         log("   recompute %.1f s" % (time.time() - t0))
         vals = sheet_values(sheet)
-        ms, _js, _ts = frames.box_frame(bays, braces, sills)
+        # topology from the values the frame was made with, positions now
+        ms, _js, _ts = frames.box_frame(bays, braces, sills, roof, topo)
         want = frames.member_frames(ms, vals)
         worst = 0.0
         for m in ms:
@@ -97,6 +110,13 @@ def main():
             holes = []
             for j in js:
                 ct, cm = features.result_of(j).cuts
+                if j.JointType in ("BridleScarf", "HalvedScarf", "Scarf"):
+                    # scarf pegs are not drawbored: each hole runs straight
+                    # through both pieces, empty (their tools: the union clips
+                    # the 1 mm overshoot)
+                    holes += [shapes.solid(x) for c in (ct, cm) for x in c.subs
+                              if isinstance(x, core.Cyl)]
+                    continue
                 intr = [shapes.solid(x) for x in cm.intrusions]
                 adds = [shapes.solid(x) for x in ct.adds]
                 for x in cm.regions:
@@ -150,7 +170,8 @@ def main():
     tdoc = App.newDocument("FrameT")
     _g, tsheet, ttimbers, tmade = features.make_box_frame(tdoc, bays=2, braces="Curved",
                                                           sills=False)
-    chk(len(ttimbers) == 25, "25 timbers (%d)" % len(ttimbers))
+    chk(len(ttimbers) == 27, "27 timbers: both 7.8 m plates in two scarfed pieces (%d)"
+        % len(ttimbers))
     curved = [t for t in ttimbers.values() if t.Member.Curve == "Arched axis"]
     chk(len(curved) == 14, "14 curved braces (%d)" % len(curved))
     check_frame("T1 defaults", tdoc, tsheet, ttimbers, 2, "Curved", False)
@@ -164,6 +185,41 @@ def main():
     set_param(tdoc, tsheet, "BraceStraightEnds", 250)
     check_frame("T2 bay 3300, rise 90, straight ends 250", tdoc, tsheet, ttimbers, 2,
                 "Curved", False)
+
+    # ------------------------------------------------------------ M
+    log("\n== M: two bays, sills, scarfed plates and sills, coupled rafter roof")
+    mdoc = App.newDocument("FrameM")
+    roof = "Coupled rafters"
+    _g, msheet, mtimbers, mmade = features.make_box_frame(mdoc, bays=2, roof=roof)
+    names = sorted(mtimbers)
+    rafters = [n for n in names if n.startswith("Rafter")]
+    collars = [n for n in names if n.startswith("Collar")]
+    scarfs = [j for j in mmade if j.JointType == "BridleScarf"]
+    seats = [j for j in mmade if j.JointType == "Birdsmouth"]
+    chk(len(rafters) == 20 and len(collars) == 10 and len(scarfs) == 4 and len(seats) == 20,
+        "10 rafter pairs with collars, 4 bridle scarfs (plates and sills), 20 birdsmouths "
+        "(%d, %d, %d, %d)" % (len(rafters), len(collars), len(scarfs), len(seats)))
+    check_frame("M1 defaults", mdoc, msheet, mtimbers, 2, "Straight", True, roof=roof)
+    from freecad.mortise import cutlist
+    longest = max(r["Length (mm)"] for r in features.cut_list(mdoc)
+                  if r["Kind"] == "Timber" and r["Name"].startswith(("Plate", "Sill")))
+    chk(longest <= frames.DEFAULTS["MaxPieceLength"] + 0.1,
+        "every plate and sill piece within 6 m of stock, scarf included (longest %.1f)"
+        % longest)
+    depth = [features.result_of(j).results["BirdsmouthCut"] for j in seats]
+    chk(max(depth) <= frames.DEFAULTS["RafterDepth"] / 3,
+        "birdsmouths within a third of the rafter depth (%.1f)" % max(depth))
+    for name, value in (("RoofPitch", 50), ("Span", 5200), ("CollarLevel", 0.5),
+                        ("BirdsmouthDepth", 40)):
+        set_param(mdoc, msheet, name, value)
+        check_frame("M %s = %g" % (name, value), mdoc, msheet, mtimbers, 2, "Straight", True,
+                    roof=roof, books=name == "RoofPitch")
+    r = features.frame_of(mtimbers["Rafter0_1A"].Member)
+    import math
+    chk(abs(math.degrees(math.asin(r.x.z)) - 50) < 1e-6, "rafters follow the pitch (%.4f)"
+        % math.degrees(math.asin(r.x.z)))
+    mdoc.saveAs(os.path.join(fc.OUT, "frame_m.FCStd"))
+    App.closeDocument(mdoc.Name)
 
     # ------------------------------------------------------------ R
     log("\n== R: save, reopen, undo, redo")

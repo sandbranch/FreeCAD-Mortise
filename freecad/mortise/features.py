@@ -227,6 +227,8 @@ RESULTS = (
     ("LooseParts", "App::PropertyInteger", "Number of pegs and wedges"),
     ("Drying", "App::PropertyString",
      "Green oak drying notes from the tradition (shrinkage across the grain)"),
+    ("BirdsmouthCut", "App::PropertyLength",
+     "Birdsmouth: depth of the notch in the rafter, square to it"),
 )
 TENON_RESULTS = ("ActualThickness", "ActualTenonWidth", "ActualTenonLength",
                  "EntryAngle", "TenonEnd", "Face")
@@ -291,6 +293,7 @@ class Joint(_Proxy):
                     Summary=res.summary, LooseParts=len(res.loose))
         vals.setdefault("Variant", "")
         vals.setdefault("Drying", "")
+        vals.setdefault("BirdsmouthCut", 0.0)
         for prop in TENON_RESULTS:
             vals.setdefault(prop, "" if prop in ("TenonEnd", "Face") else 0.0)
         for k, v in vals.items():
@@ -691,13 +694,18 @@ def make_tying_joint(t1, t2, t3, lap="Cog", label="Tying", doc=None, pegs=1):
 
 # ----------------------------------------------------------- frame generator
 def make_box_frame(doc=None, bays=1, braces="Straight", sills=True, values=None,
-                   label="Frame"):
+                   label="Frame", roof="None"):
     """Build a UK green oak box frame (frames.box_frame: jowl posts, wall
     plates, tie beams, English tying joints, brace tenons, optional sills)
     driven by a Spreadsheet: every Member coordinate and size, and the brace
     tenon depth, is an expression in the sheet's aliases, so editing the
     sheet moves the whole frame and every joint follows. values: parameter
-    overrides ({alias: mm}). Returns (group, sheet, timbers by name, joints).
+    overrides ({alias: mm}). roof: "None" or "Coupled rafters" (common
+    rafters birdsmouthed over the plates, halved at the apex, collars).
+    Plates and sills longer than MaxPieceLength are scarfed. Where the
+    scarfs go and how many rafters a bay gets are fixed when the frame is
+    made (from these values); every position stays live in the sheet.
+    Returns (group, sheet, timbers by name, joints).
     """
     from . import frames
     doc = doc or App.ActiveDocument or App.newDocument()
@@ -706,7 +714,7 @@ def make_box_frame(doc=None, bays=1, braces="Straight", sills=True, values=None,
     unknown = set(values or {}) - set(frames.DEFAULTS)
     if unknown:
         raise ValueError("unknown frame parameters: %s" % ", ".join(sorted(unknown)))
-    members, jdefs, tdefs = frames.box_frame(bays, braces, sills)
+    members, jdefs, tdefs = frames.box_frame(bays, braces, sills, roof, vals)
     frames.member_frames(members, vals)          # raises before anything is made
     sheet = doc.addObject("Spreadsheet::Sheet", frames.SHEET)
     sheet.Label = label + " parameters"
