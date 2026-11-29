@@ -1,0 +1,323 @@
+{
+ "format": 1,
+ "joint_props": {
+  "AbutmentSlope": {
+   "default": null,
+   "enum": null,
+   "kind": "length"
+  },
+  "BladeLength": {
+   "default": null,
+   "enum": null,
+   "kind": "length"
+  },
+  "BladeThickness": {
+   "default": null,
+   "enum": null,
+   "kind": "length"
+  },
+  "ButtDepth": {
+   "default": null,
+   "enum": null,
+   "kind": "length"
+  },
+  "CogOffset": {
+   "default": null,
+   "enum": null,
+   "kind": "distance"
+  },
+  "CogWidth": {
+   "default": null,
+   "enum": null,
+   "kind": "length"
+  },
+  "DovetailSides": {
+   "default": "Both",
+   "enum": [
+    "Both",
+    "One"
+   ],
+   "kind": "enum"
+  },
+  "DovetailSlope": {
+   "default": null,
+   "enum": null,
+   "kind": "length"
+  },
+  "DovetailWidth": {
+   "default": null,
+   "enum": null,
+   "kind": "length"
+  },
+  "DrawboreOffset": {
+   "default": null,
+   "enum": null,
+   "kind": "length"
+  },
+  "LapDepth": {
+   "default": null,
+   "enum": null,
+   "kind": "length"
+  },
+  "LapFlip": {
+   "default": false,
+   "enum": null,
+   "kind": "bool"
+  },
+  "MortiseClearance": {
+   "default": null,
+   "enum": null,
+   "kind": "length"
+  },
+  "NotchAround": {
+   "default": false,
+   "enum": null,
+   "kind": "bool"
+  },
+  "NotchDepth": {
+   "default": null,
+   "enum": null,
+   "kind": "length"
+  },
+  "NotchReach": {
+   "default": null,
+   "enum": null,
+   "kind": "length"
+  },
+  "PegDiameter": {
+   "default": null,
+   "enum": null,
+   "kind": "length"
+  },
+  "PegDistance": {
+   "default": null,
+   "enum": null,
+   "kind": "length"
+  },
+  "Pegs": {
+   "default": 0,
+   "enum": null,
+   "kind": "int"
+  },
+  "PlainPinned": {
+   "default": false,
+   "enum": null,
+   "kind": "bool"
+  },
+  "ScarfEnds": {
+   "default": "Auto",
+   "enum": [
+    "Auto",
+    "Bladed",
+    "Bridled",
+    "Plain"
+   ],
+   "kind": "enum"
+  },
+  "ScarfFlip": {
+   "default": false,
+   "enum": null,
+   "kind": "bool"
+  },
+  "ScarfLength": {
+   "default": null,
+   "enum": null,
+   "kind": "length"
+  },
+  "ScarfOffset": {
+   "default": null,
+   "enum": null,
+   "kind": "distance"
+  },
+  "ScarfPlane": {
+   "default": "Height",
+   "enum": [
+    "Height",
+    "Width"
+   ],
+   "kind": "enum"
+  },
+  "ShoulderDepth": {
+   "default": null,
+   "enum": null,
+   "kind": "length"
+  },
+  "SquareAbutments": {
+   "default": false,
+   "enum": null,
+   "kind": "bool"
+  },
+  "TenonAlign": {
+   "default": "Member",
+   "enum": [
+    "Member",
+    "Mortise member axis"
+   ],
+   "kind": "enum"
+  },
+  "TenonDepth": {
+   "default": null,
+   "enum": null,
+   "kind": "length"
+  },
+  "TenonFace": {
+   "default": "Centred",
+   "enum": [
+    "Centred",
+    "+y face",
+    "-y face",
+    "Jowl"
+   ],
+   "kind": "enum"
+  },
+  "TenonLength": {
+   "default": null,
+   "enum": null,
+   "kind": "length"
+  },
+  "TenonWidth": {
+   "default": null,
+   "enum": null,
+   "kind": "length"
+  },
+  "Thickness": {
+   "default": null,
+   "enum": null,
+   "kind": "length"
+  },
+  "ThicknessOffset": {
+   "default": null,
+   "enum": null,
+   "kind": "distance"
+  },
+  "Through": {
+   "default": true,
+   "enum": null,
+   "kind": "bool"
+  },
+  "Tradition": {
+   "default": "TRADA green oak (UK)",
+   "enum": [
+    "TRADA green oak (UK)",
+    "Placeholder (step 2)"
+   ],
+   "kind": "enum"
+  },
+  "TuskProjection": {
+   "default": null,
+   "enum": null,
+   "kind": "length"
+  },
+  "WedgeDraw": {
+   "default": null,
+   "enum": null,
+   "kind": "length"
+  },
+  "WedgeHoleLength": {
+   "default": null,
+   "enum": null,
+   "kind": "length"
+  },
+  "WedgeHoleWidth": {
+   "default": null,
+   "enum": null,
+   "kind": "length"
+  },
+  "WedgeSlope": {
+   "default": null,
+   "enum": null,
+   "kind": "length"
+  },
+  "WedgeThrough": {
+   "default": "Thickness",
+   "enum": [
+    "Thickness",
+    "Width"
+   ],
+   "kind": "enum"
+  },
+  "WidthOffset": {
+   "default": null,
+   "enum": null,
+   "kind": "distance"
+  }
+ },
+ "rules": {
+  "Placeholder (step 2)": {
+   "blade_length": 50.0,
+   "blade_thickness": 50.0,
+   "blind_length": 80.0,
+   "bridle_abutment_slope": 2.0,
+   "bridle_scarf_length": 500.0,
+   "bridle_tongue_thickness": 50.0,
+   "cog_width": 66.666666667,
+   "cross_grain_shrinkage": null,
+   "dovetail_slope": 6.0,
+   "dovetail_width": 150.0,
+   "drawbore_offset": 3.175,
+   "halved_scarf_ends": "Bladed",
+   "halved_scarf_length": 800.0,
+   "mortise_clearance": 0.0,
+   "notch_depth": 100.0,
+   "notch_reach": 100.0,
+   "peg_diameter": 19.0,
+   "peg_distance": 47.5,
+   "peg_edge_min": null,
+   "peg_line_note": null,
+   "peg_relish_min": 38.0,
+   "peg_spacing_min": 47.5,
+   "preferred_scarf": "Scarf",
+   "preferred_tie_lap": "Cog",
+   "scarf_butt": 38.1,
+   "scarf_length": 800.0,
+   "scarf_peg_diameter": 25.4,
+   "tenon_face_distance": 56.0,
+   "tenon_thickness": 50.0,
+   "tenon_width": 146.666666667,
+   "tusk_projection": 95.0,
+   "tusk_relish_min": 12.7,
+   "wedge_draw": 1.5875,
+   "wedge_hole_length": 41.8,
+   "wedge_hole_width": 50.0,
+   "wedge_slope": 12.0
+  },
+  "TRADA green oak (UK)": {
+   "blade_length": 50.0,
+   "blade_thickness": 50.0,
+   "blind_length": 72.0,
+   "bridle_abutment_slope": 2.0,
+   "bridle_scarf_length": 500.0,
+   "bridle_tongue_thickness": 50.0,
+   "cog_width": 66.666666667,
+   "cross_grain_shrinkage": 0.04,
+   "dovetail_slope": 6.0,
+   "dovetail_width": 150.0,
+   "drawbore_offset": 3.0,
+   "halved_scarf_ends": "Bladed",
+   "halved_scarf_length": 800.0,
+   "mortise_clearance": 12.5,
+   "notch_depth": 100.0,
+   "notch_reach": 100.0,
+   "peg_diameter": 19.0,
+   "peg_distance": 28.5,
+   "peg_edge_min": 19.0,
+   "peg_line_note": "several pegs in a line can split a thin tenon along the peg line; modern framers add a bolt (TRADA p49, collar brace Fig 5.28)",
+   "peg_relish_min": 28.5,
+   "peg_spacing_min": 38.0,
+   "preferred_scarf": "HalvedScarf",
+   "preferred_tie_lap": "Cog",
+   "scarf_butt": 38.1,
+   "scarf_length": 800.0,
+   "scarf_peg_diameter": 19.0,
+   "tenon_face_distance": 38.0,
+   "tenon_thickness": 38.0,
+   "tenon_width": 220.0,
+   "tusk_projection": 95.0,
+   "tusk_relish_min": 12.7,
+   "wedge_draw": 1.5875,
+   "wedge_hole_length": 41.8,
+   "wedge_hole_width": 50.0,
+   "wedge_slope": 12.0
+  }
+ }
+}

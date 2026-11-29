@@ -1848,3 +1848,59 @@ names every timber and every joint, no warnings, a rules table for every
 joint type used, M&T peg diameter sourced and tenon thickness an example,
 the overview drawn from every edge, no em or en dash in the page. Looked
 at in headless Chrome (`docs/images/frame_report.png`).
+
+### Step 4, piece 14 (2026-11-29): old-file safety audit
+
+**CI.** The pushes of 87713fc and c602837 ran green (pytest, every
+headless suite, BTLx schema, GUI):
+https://github.com/sandbranch/FreeCAD-Mortise/actions/runs/46227393230.
+
+**Fixtures from history.** `tests/fixtures/make_legacy.sh` makes a git
+worktree of each listed commit beside the repository (the Flatpak's /tmp
+is private), copies `make_legacy_fixture.py` in and runs it with that
+commit's code. The script builds what the commit can (guarded by joint
+type names and function signatures): a joints document (pegged, blind and
+housed M&T, tusk, cross lap, splayed scarf; brace tenon and both halved
+scarfs; English tying joint with a jowl post, lapped dovetail, bridle
+scarf, notched lap; compound brace, arched axis and arched soffit braces),
+box frames (one bay with curved braces and sills; two bays with the
+coupled roof; two bays with principal trusses) and a shop drawing page,
+and stores every timber's volume, bounding box, centre of mass and solid
+count. Commits: 882320b (step 3 traditions), f9da647 (tying joints),
+20f7b4f (step 4 braces), 0d68d2b (box frame), 8e5971f (running
+dimension pages, with the old dimension objects), f919bca (coupled roof,
+scarfed plates), 2b54019 (principal trusses), c602837 (before this
+audit). 22 documents, 4 MB, in `tests/fixtures/legacy/` (force-added:
+`*.FCStd` is ignored). The step 2 fixture (cf3b0e6) stays in the step 3
+suite.
+
+**Result: no geometry changed.** `tests/fc_legacy_test.py` opens each
+document with the current code, touches every object and recomputes (a
+wrapper on `Timber.execute` confirms every timber was rebuilt), then
+saves, reopens and recomputes again: every timber equals the old commit's
+numbers exactly (worst difference 0.0 on volume, bounding box and centre
+of mass, in all 22 documents), no object touched or invalid, no
+warnings, old shop drawing pages recompute valid. A negative control
+(one member 1 mm wider) is caught. So no migration step was needed: every
+property added since step 3 (TenonFace, TenonAlign, NotchAround, jowl,
+curve, ScarfEnds, the result properties ...) defaults to the old
+behaviour, and no tradition rule or auto meaning changed after 4012e47.
+
+**Migration structure for later changes** (`freecad/mortise/legacy.py`,
+pure, the FreeCAD-Paperfold pattern): `STEPS` keyed either by a property
+whose absence dates an object or by a format number; `_Proxy.
+onDocumentRestored` notes which properties were missing and the stored
+hidden `MortiseFormat` (absent = 0), lets `setup` add the missing ones
+with their defaults, applies `legacy.updates` and stamps the current
+`FORMAT` (1). The step 3 migration (no Tradition: placeholder tradition,
+DrawboreOffset 0 = plain pinned) moved there from `Joint.setup`.
+`tests/test_legacy.py` keeps a snapshot (`tests/fixtures/legacy/
+snapshot.json`) of every joint property's kind, default and enum and of
+every tradition rule's value on one context, and fails on any change with
+the instruction to decide on a legacy step and fixtures
+(`python3 tests/test_legacy.py --update` after deciding).
+
+**Verification (2026-11-29, Flatpak 1.1.4):** pytest 163 passed (4 new);
+`tests/run_freecad_tests.sh` all suites 0 failed including the new
+`legacy` suite (MORTISE_LEGACY_OK, also in the workflow) and the step 3
+fixture migration (M).

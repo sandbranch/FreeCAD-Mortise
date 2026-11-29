@@ -22,7 +22,7 @@ import os
 
 import FreeCAD as App
 
-from . import core, joints, shapes, traditions
+from . import core, joints, legacy, shapes, traditions
 
 ICONS = os.path.join(os.path.dirname(__file__), "resources", "icons")
 WOOD = (0.82, 0.66, 0.44)
@@ -51,19 +51,41 @@ def _busy(doc):
     return doc is None or doc.Restoring or doc.Transacting
 
 
+def _set_format(obj, fmt):
+    """Hidden format number (legacy.FORMAT_PROP): which version's rules
+    the object was last saved under."""
+    if legacy.FORMAT_PROP not in obj.PropertiesList:
+        obj.addProperty("App::PropertyInteger", legacy.FORMAT_PROP, "Base",
+                        "Mortise document format (old-file migration, legacy.py)")
+        obj.setEditorMode(legacy.FORMAT_PROP, 2)
+    if getattr(obj, legacy.FORMAT_PROP) != fmt:
+        setattr(obj, legacy.FORMAT_PROP, fmt)
+
+
 class _Proxy:
     TYPE = None
 
     def __init__(self, obj):
         obj.Proxy = self
         self.setup(obj)
+        _set_format(obj, legacy.FORMAT)
 
     def setup(self, obj, restored=False):
         pass
 
     def onDocumentRestored(self, obj):
         obj.Proxy = self
+        had = set(obj.PropertiesList)
+        fmt = getattr(obj, legacy.FORMAT_PROP, 0)
         self.setup(obj, restored=True)
+        absent = set(obj.PropertiesList) - had
+
+        def get(name):
+            v = getattr(obj, name)
+            return getattr(v, "Value", v)
+        for k, v in legacy.updates(self.TYPE.split("::")[1], absent, fmt, get).items():
+            setattr(obj, k, v)
+        _set_format(obj, legacy.FORMAT)
 
     def dumps(self):
         return None
@@ -274,16 +296,10 @@ class Joint(_Proxy):
                 setattr(obj, p.name, p.default)
         for prop, kind, doc in RESULTS:
             _add(obj, kind, prop, "Result", doc, mode=1)
-        if new_tradition:
-            if restored:
-                # a file from before step 3: keep it exactly as it was built.
-                # Step 2 auto values are the placeholder tradition's, and a
-                # DrawboreOffset of 0 meant "no drawbore" then (now: auto).
-                obj.Tradition = traditions.LEGACY
-                if obj.DrawboreOffset.Value == 0:
-                    obj.PlainPinned = True
-            else:
-                obj.Tradition = default_tradition(obj.Document)
+        if new_tradition and not restored:
+            # a restored file from before step 3 gets the placeholder
+            # tradition from legacy.updates instead
+            obj.Tradition = default_tradition(obj.Document)
         obj.setEditorMode("Placement", 2)
         update_editor_modes(obj)
 

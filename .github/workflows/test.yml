@@ -46,11 +46,11 @@ jobs:
           ./FreeCAD.AppImage --appimage-extract > /dev/null
           ls squashfs-root/usr/bin/ | grep -i freecad
 
-      - name: Headless suites (step 1, joint library, step 3, tying joints, step 4, frame, cut list, drawings, BTLx)
+      - name: Headless suites (step 1, joint library, step 3, tying joints, step 4, frame, cut list, drawings, BTLx, old files)
         run: |
           mkdir -p tests/out
           status=0
-          for t in headless:MORTISE_HEADLESS_OK joints:MORTISE_JOINTS_OK step3:MORTISE_STEP3_OK tying:MORTISE_TYING_OK step4:MORTISE_STEP4_OK frame:MORTISE_FRAME_OK cutlist:MORTISE_CUTLIST_OK drawings:MORTISE_DRAWINGS_OK btlx:MORTISE_BTLX_OK; do
+          for t in headless:MORTISE_HEADLESS_OK joints:MORTISE_JOINTS_OK step3:MORTISE_STEP3_OK tying:MORTISE_TYING_OK step4:MORTISE_STEP4_OK frame:MORTISE_FRAME_OK cutlist:MORTISE_CUTLIST_OK drawings:MORTISE_DRAWINGS_OK btlx:MORTISE_BTLX_OK legacy:MORTISE_LEGACY_OK; do
             name=${t%%:*}; marker=${t##*:}
             # FreeCADCmd exits 0 even when the script raises, so each
             # script writes its own log ending in a success marker.

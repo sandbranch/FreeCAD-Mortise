@@ -429,6 +429,18 @@ features.make_joint(plate, other, JointType="Scarf", Pegs=4)
 App.ActiveDocument.recompute()
 ```
 
+### Old files
+
+Documents saved by older versions open with the same timbers. A test
+(`tests/fc_legacy_test.py`) opens documents saved by eight earlier commits
+(from step 3 to the frame report: every joint type, box frames, both
+roofs, an old shop drawing page), rebuilds everything with the current
+code and compares every timber's volume, bounding box and centre of mass
+with what the old commit built. Where a newer version changes what an
+"auto" value means, `freecad/mortise/legacy.py` sets the old value when
+the file is opened (so far only for files from before step 3). Each
+object carries a hidden format number for later migration steps.
+
 ## Code layout
 
 - `freecad/mortise/core.py`: pure Python geometry (no FreeCAD import):
@@ -449,6 +461,7 @@ App.ActiveDocument.recompute()
 - `freecad/mortise/sheet.py`: sheet primitives, dimension drawing, title block template, SVG and DXF output (pure).
 - `freecad/mortise/btlx.py`: BTLx parts, reference sides, processing
   readers and fitting, XML (pure Python).
+- `freecad/mortise/legacy.py`: property values that keep old documents' geometry (pure).
 - `freecad/mortise/shapes.py`: OCCT solids from the core descriptions.
 - `freecad/mortise/features.py`: Member, Joint, Timber and view providers.
 - `freecad/mortise/taskpanels.py`, `commands.py`, `init_gui.py`: GUI.
@@ -459,7 +472,7 @@ App.ActiveDocument.recompute()
 ```sh
 python3 -m pytest tests              # pure core, joint types, traditions, BTLx; no FreeCAD needed
                                      # (BTLx schema validation fetches the schema and needs lxml)
-tests/run_freecad_tests.sh           # headless, joint library, step 3, tying joints, step 4, frame, cut list, drawings, BTLx and GUI tests in Flatpak FreeCAD
+tests/run_freecad_tests.sh           # headless, joint library, step 3, tying joints, step 4, frame, cut list, drawings, BTLx, old files and GUI tests in Flatpak FreeCAD
 ```
 
 The FreeCAD runner caps memory at 2 GB, runs the GUI test under `xvfb-run`
