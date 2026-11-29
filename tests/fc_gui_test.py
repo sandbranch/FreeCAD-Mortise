@@ -787,13 +787,16 @@ def run_step4(chk):
         "when the rows do not fit, two, plus both ends)" % nviews)
     # with the GUI up TechDraw projects in a worker thread; the dimensions
     # read the views' vertices, so they need the wait in drawings
-    dims = [v for v in page.Views if v.TypeId == "TechDraw::DrawViewDimension"]
-    ov = doc.getObject("Shop_PostA0_Overall")
+    from freecad.mortise import drawings
+    dims = drawings.page_dims(page)
+    ndims = sum(len(ds) for ds in dims.values())
+    ov = dims["overall"][0] if dims.get("overall") else None
     stock = [r["Length (mm)"] for r in features.cut_list(doc)
              if r["Kind"] == "Timber" and r["Name"] == "PostA0"][0]
-    chk(len(dims) > 10 and ov is not None and abs(ov.getRawValue() - stock) < 0.06,
-        "the page made in the GUI has its dimensions (%d), overall %.1f == stock %.1f"
-        % (len(dims), ov.getRawValue() if ov else 0, stock))
+    chk(ndims > 10 and ov is not None and abs(ov.getRawValue() - stock) < 0.06
+        and drawings.overlay_of(page) is not None,
+        "the page made in the GUI has its dimensions in the overlay (%d), overall %.1f == "
+        "stock %.1f" % (ndims, ov.getRawValue() if ov else 0, stock))
     chk(page.KeepUpdated is False, "the page is frozen (model edits do not re-project it)")
     from freecad.mortise import drawings
     svgp = drawings.export_svg(page, os.path.join(fc.OUT, "mortise_gui_shop_post.svg"))
@@ -827,11 +830,13 @@ def run_step4(chk):
     while time.time() - t0 < 30 and not all(v.getVisibleEdges() for v in views):
         Gui.updateGui()
         time.sleep(0.05)
-    ov = doc.getObject("Shop_PostA0_Overall")
-    chk(empty and all(v.getVisibleEdges() for v in views)
+    worst, nm = drawings.remeasure(page)
+    ov = drawings.page_dims(page)["overall"][0]
+    chk(empty and all(v.getVisibleEdges() for v in views) and nm > 10 and worst < 0.01
         and abs(ov.getRawValue() - stock) < 0.06 and page.KeepUpdated is False,
-        "after reopening, selecting the page projects it (was empty: %s; overall %.1f)"
-        % (empty, ov.getRawValue()))
+        "after reopening, selecting the page projects it (was empty: %s); the %d stored "
+        "dimensions measured again on the new projection differ by %.4f; overall %.1f"
+        % (empty, nm, worst, ov.getRawValue()))
     App.closeDocument(doc.Name)
 
 

@@ -60,4 +60,37 @@ def test_frame_clusters_never_overlap():
             b = d.baseline(v["datum"][0], v["along"], v["scale"])
             assert d.overlaps(b) == [], (page, lab)
             total += b[0]["crossings"] if b else 0
-    assert total <= 110     # 106 now, dense clusters only (regression guard)
+    assert total == 0       # 106 before the staircase candidates
+
+
+def test_frame_clusters_no_label_over_a_line():
+    """Every view of the frame, both fonts: no label over an extension
+    line (the generic counter) and no overlap; grouped keeps every
+    feature."""
+    p = os.path.join(os.path.dirname(__file__), "fixtures", "drawings_layout.json")
+    data = json.load(open(p))
+    for font in (5.0, 3.5):
+        for page, views in data.items():
+            for lab, v in views.items():
+                b = d.baseline(v["datum"][0], v["along"], v["scale"], font)
+                for it in b:
+                    it["ref"] = v["datum"][0]
+                assert d.crossings(b, v["scale"], font) == [], (font, page, lab)
+                assert d.overlaps(b, font) == []
+                g = d.grouped(v["datum"][0], v["along"], v["scale"], font, gap=16)
+                assert sorted(round(it["feature"], 6) for it in g) == \
+                    sorted(round(f, 6) for f in set(v["along"]) if abs(f - v["datum"][0]) > 1e-9)
+
+
+def test_grouped_girt():
+    """Per joint: the first joint from its first feature, the far joint
+    from its first feature, both joints placed from the start end."""
+    g = d.grouped(0, GIRT, 0.1, 3.5, gap=16)
+    by = {(round(it["ref"], 6), round(it["feature"], 6)): it for it in g}
+    assert by[(54, 73)]["value"] == 19 and by[(54, 89)]["value"] == 35
+    assert (0, 54) in by and (0, 1889) in by and (1889, 1978) in by
+    assert all(not it["local"] for k, it in by.items() if k[0] == 0)
+    # local rows next to the view, the start end's rows outside them
+    assert min(it["row"] for it in g if not it["local"]) > \
+        max(it["row"] for it in g if it["local"])
+    assert d.crossings(g, 0.1, 3.5) == []

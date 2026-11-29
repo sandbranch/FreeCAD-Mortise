@@ -209,6 +209,20 @@ def baseline(datum, features, scale=1.0, font=5.0):
                 break
         return pl, cross
 
+    def stair(cl, beyond):
+        """A staircase that never puts a label over a line: labels beyond
+        their arrows with the farthest feature on the lowest row (a label
+        then spans only farther features, whose lines stop lower), or
+        labels inside with the nearest feature lowest (spanning only
+        nearer ones). Inside spots that do not exist fall back to beyond."""
+        order = sorted(cl, key=lambda i: abs(us[i] - d0), reverse=beyond)
+        pl = {}
+        for r, i in enumerate(order):
+            sp = spots(i)
+            c, ins = sp[-1] if beyond else sp[0]
+            pl[i] = (r, c, ins)
+        return cost(pl), pl
+
     # clusters: runs of features close enough for their labels to meet;
     # each is laid out on its own with the order that suits it (a cluster
     # near the datum wants its labels beyond the arrows, farthest first; one
@@ -229,10 +243,14 @@ def baseline(datum, features, scale=1.0, font=5.0):
         near = sorted(cl, key=lambda i: abs(us[i] - d0))
         orders = [[i for i in dep_order(w) if i in cl] for w in ("pref", "beyond")]
         tries = [place(o) for o in orders + [near, near[::-1]]]
+        tries += [stair(cl, beyond) for beyond in (True, False)]
         best = min(tries, key=lambda t: t[0])[1]
         best, cx = improve(cl, best)
-        crossings += cx
         placed.update(best)
+    # then once over all features together: a label placed for its own
+    # cluster can still lie over a neighbouring cluster's line
+    if n:
+        placed, crossings = improve(list(range(n)), placed)
     return [dict(feature=feats[i], value=abs(feats[i] - datum), row=placed[i][0],
                  at=placed[i][1], inside=placed[i][2], crossings=crossings)
             for i in range(n)]
@@ -309,3 +327,73 @@ def overlaps(items, font=5.0):
             if bx[i][0] == bx[j][0] and bx[i][2] > bx[j][1] and bx[j][2] > bx[i][1]:
                 bad.append((i, j))
     return bad
+
+
+def crossings(items, scale=1.0, font=5.0):
+    """Labels lying over an extension line, for any mix of items with
+    ``ref`` (where the dimension starts; the datum for ``baseline``),
+    ``feature``, ``row`` and ``at``: an extension line runs from the view
+    out to its own row, so a label in row r crossing the position of a
+    feature (or of a reference) whose line reaches row r or beyond counts
+    once. A reference's line reaches as far as the outermost row of the
+    dimensions starting there."""
+    reach = {}
+    for it in items:
+        for pos in (it["feature"], it.get("ref")):
+            if pos is None:
+                continue
+            k = round(pos * scale, 6)
+            reach[k] = max(reach.get(k, -1), it["row"])
+    out = []
+    for it in items:
+        w = text_width(it["value"], font)
+        lo, hi = it["at"] - w / 2, it["at"] + w / 2
+        own = {round(it["feature"] * scale, 6), round(it.get("ref", it["feature"]) * scale, 6)}
+        for u, r in reach.items():
+            if u not in own and r >= it["row"] and lo < u < hi:
+                out.append((it["feature"], u / scale))
+    return out
+
+
+def grouped(datum, features, scale=1.0, font=5.0, gap=None):
+    """Per-joint (grouped) dimensions: the features are split into groups
+    that lie close together on the sheet (a joint's shoulder, mortise ends
+    and peg holes); each group gets running dimensions from its own
+    reference, the feature nearest the datum, on the rows next to the
+    view, and the references (and lone features) get running dimensions
+    from the datum on the rows outside those. A framer reads a joint's
+    layout from its own shoulder and the joint's place from the start end,
+    and the short local values fit between close features where four
+    digit running values from the datum do not. Items as ``baseline``
+    plus ``ref`` (where each dimension starts) and ``local``."""
+    d0 = datum * scale
+    feats = sorted({f for f in features if abs(f - datum) > 1e-9},
+                   key=lambda f: abs(f - datum))
+    if not feats:
+        return []
+    gap = gap if gap is not None else 2 * text_width(9999.9, font)
+    by_pos = sorted(feats, key=lambda f: abs(f * scale - d0))
+    groups, cur = [], []
+    for f in by_pos:
+        if cur and abs(f - cur[-1]) * scale > gap:
+            groups.append(cur)
+            cur = []
+        cur.append(f)
+    if cur:
+        groups.append(cur)
+    local, refs = [], []
+    for g in groups:
+        refs.append(g[0])
+        if len(g) > 1:
+            for it in baseline(g[0], g, scale, font):
+                it.update(ref=g[0], local=True)
+                local.append(it)
+    base = 1 + max([it["row"] for it in local] or [-1])
+    glob = baseline(datum, refs, scale, font)
+    for it in glob:
+        it.update(ref=datum, local=False, row=it["row"] + base)
+    out = local + glob
+    c = len(crossings(out, scale, font))
+    for it in out:
+        it["crossings"] = c
+    return out

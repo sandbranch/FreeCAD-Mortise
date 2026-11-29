@@ -47,7 +47,7 @@ TRADA's *Green oak in construction* (2007). Tested on FreeCAD 1.1.4
 | **Two bays, coupled rafter roof, scarfed plates and sills** | **Plate scarf beside the tying joint, rafters on the plate** |
 | ![Two bay frame with common rafter pairs and collars between the tie beams; bridle scarfs in the plates and sills near the middle posts](docs/images/frame_2bay_roof.png) | ![Close up from inside: tie over the post head, the plate's bridle scarf with its pegs just past the tie, a wall brace, rafters birdsmouthed over the plate](docs/images/frame_scarf_birdsmouth.png) |
 | **Shop drawing (TechDraw page) of a girt** | **Shop drawing of a jowl post** |
-| ![TechDraw page: four faces and both ends of a girt, overall 1978, running dimensions from the start end to the tenon shoulders and peg holes, stepping out as a staircase where they are close](docs/images/shop_girt_techdraw.png) | ![Jowl post page at 1:20: two faces with running dimensions to the foot and head tenons, plate notch and brace mortises, in staircase rows](docs/images/shop_post_techdraw.png) |
+| ![TechDraw page: the four reference sides and both ends of a girt, start end at left in each, overall 1978, running dimensions from the start end to the tenon shoulders and peg holes, title block at the bottom right](docs/images/shop_girt_techdraw.png) | ![Jowl post page at 1:20: two faces with running dimensions to the foot and head tenons, plate notch and brace mortises, in staircase rows](docs/images/shop_post_techdraw.png) |
 | **Shop drawing of a curved brace** | **Shop drawing of a tie beam** |
 | ![Curved brace page: tenons at both ends, peg holes, running dimensions](docs/images/shop_curved_brace_techdraw.png) | ![Tie beam page: cog slots, jowl tenon mortises, brace mortises, running dimensions](docs/images/shop_tie_techdraw.png) |
 | **Arched brace (Fig 5.19)** | **Arched soffit, three pegs at the tie (Fig 5.28)** |
@@ -202,28 +202,47 @@ own allowance for trimming and green oak over-length.
 
 Shop drawings (**Mortise > Shop drawings**, or
 `drawings.make_shop_drawing(timber)` / `make_shop_drawings(doc)`): a
-TechDraw page per timber (all, or the selected ones): its four long faces
-and both ends with hidden edges, the overall length, and running
-dimensions from the timber's start end (the datum; the same end BTLx
-measures from) to every feature a face shows in visible lines (shoulders,
-mortise ends, peg holes, laps); a feature seen only as hidden lines is
-dimensioned once, in the first view that has it. Across each face, running
-dimensions from the lower edge to the section levels (cheeks, faces, peg
-centres). Labels never overlap: close features step out onto further rows
-as a staircase, a value too wide for its span sits beyond its arrow, the
-views are stacked with room for their rows, and the scale steps down (or
-the page keeps only the +y and +z faces) until everything fits the A3
-sheet. `make_shop_drawing(timber, style="chain")` gives chain dimensions
-instead. Values are in whole mm with one decimal where there is one.
+TechDraw page per timber (all, or the selected ones) on the workbench's A3
+template, with a title block (timber mark, section, stock length, scale,
+drawing number, date, project, dimension convention; TechDraw editable
+fields, filled in) and the joints listed beside it. The four long faces are
+drawn as the BTLx reference sides RS2 (+y), RS3 (+z), RS4 (-y) and RS1
+(-z): the timber rolled about its axis from view to view, as a framer rolls
+it on the trestles, so the start end S is at the left in every view and no
+view is the back of another. Both ends (RS5, RS6) are drawn too, with
+hidden edges throughout. Dimensions: the overall length and running
+dimensions from the start end (the datum BTLx measures from) to every
+feature a face shows in visible lines (shoulders, mortise ends, peg holes,
+laps); a feature seen only as hidden lines is dimensioned once, in the
+first view that has it. Across each face, running dimensions from the lower
+edge to the section levels (cheeks, faces, peg centres). No two labels
+overlap and no label lies over an extension line: close features step out
+onto further rows as a staircase, a value too wide for its span sits beyond
+its arrow, the views are stacked with room for their rows, and the scale
+steps down (or the page keeps only RS2 and RS3, the two standard sides, as
+Dietrich's does by default) until everything fits. Other styles:
+`style="joints"` dimensions each joint's features from the joint's first
+feature and places each joint from the start end; `style="chain"` chains
+neighbouring features. Values are in whole mm with one decimal where there
+is one, 3.5 mm text.
+
+The dimensions, captions and notes of a page are one SVG overlay (a
+TechDraw symbol) rather than one TechDraw dimension object per value: a
+document with the 18 pages of a one bay frame opens in about 2 s instead
+of 18 s, and a page is made in half the time. Each value is still measured
+between the views' projected vertices (`drawings.page_dims(page)` reads
+them back, `drawings.remeasure(page)` measures them again);
+`dims="objects"` gives TechDraw dimension objects as before.
 Pages are made frozen (TechDraw's KeepUpdated off), so editing the model
 does not re-project every page: run the command again on a timber after
 editing it (its old page is replaced). TechDraw stores no projection in
 the file, so after opening a document a page is projected the first time
 it (or one of its views) is selected, and before it is exported.
-Pages compute headless; `export_dxf` works headless, `export_svg` needs the
-GUI (TechDrawGui); `views_svg` writes a plain SVG from the views' edges
-headless. The command writes `<document>_<page>.dxf` beside a saved
-document.
+Pages compute headless; `export_dxf` works headless (the views from
+TechDraw, plus the overlay, frame and title block as DXF entities),
+`export_svg` needs the GUI (TechDrawGui); `views_svg` writes a plain SVG
+from the views' edges headless. The command writes `<document>_<page>.dxf`
+beside a saved document.
 
 BTLx export (**Mortise > Export BTLx**, or `features.export_btlx(doc,
 path)`): BTLx 2.3.1, the design2machine timber CNC exchange format
@@ -392,7 +411,8 @@ App.ActiveDocument.recompute()
 - `freecad/mortise/cutlist.py`: cut list rows, stock extents, CSV (pure
   Python).
 - `freecad/mortise/drawings.py`: TechDraw shop drawing pages, DXF/SVG export.
-- `freecad/mortise/dimlayout.py`: dimension label placement (pure; running and chain).
+- `freecad/mortise/dimlayout.py`: dimension label placement (pure; running, per joint and chain).
+- `freecad/mortise/sheet.py`: sheet primitives, dimension drawing, title block template, SVG and DXF output (pure).
 - `freecad/mortise/btlx.py`: BTLx parts, reference sides, processing
   readers and fitting, XML (pure Python).
 - `freecad/mortise/shapes.py`: OCCT solids from the core descriptions.

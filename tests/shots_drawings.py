@@ -20,7 +20,7 @@ def main(f):
     Gui.getMainWindow().resize(1600, 1100)
     # pages are frozen: export_svg projects a page restored from the file
     import time
-    for fn, pages in (("shop_girt.FCStd", ("Shop_Girt", "ShopChain_Girt")),
+    for fn, pages in (("shop_girt.FCStd", ("Shop_Girt", "ShopChain_Girt", "ShopJoints_Girt")),
                       ("shop_frame.FCStd", ("Shop_PostA0", "Shop_PlateA", "Shop_Tie0",
                                             "Shop_TieBraceA0", "Shop_WallBraceA0R"))):
         t0 = time.time()
