@@ -20,7 +20,7 @@ import os
 
 import FreeCAD as App
 
-from . import features
+from . import dimlayout, features
 
 SCALES = (1.0, 0.5, 0.25, 0.2, 0.1, 0.05, 0.04, 0.02)
 PAGE_W, PAGE_H = 420.0, 297.0          # A3 landscape
@@ -68,6 +68,81 @@ def _vertices(view):
     return out
 
 
+def _feature_vertices(view, verts, tol=0.11):
+    """The vertices worth a dimension, as (on visible edges, only on
+    hidden edges): ends of lines and arcs and the centres of whole circles
+    (peg holes), not the centres of arcs (a curved brace's arc centre lies
+    far off the timber) nor the seam point of a circle. Verified on
+    FreeCAD 1.1.4: a view's edges come scaled to the sheet with y pointing
+    down, its vertices unscaled with y up."""
+    sc = view.Scale or 1.0
+
+    def points(edges):
+        keep = []
+        for e in edges:
+            c = e.Curve
+            a, b = e.Vertexes[0].Point, e.Vertexes[-1].Point
+            if type(c).__name__ == "Circle" and (a - b).Length < 1e-9:
+                keep.append((c.Center.x / sc, -c.Center.y / sc))
+            else:
+                keep += [(a.x / sc, -a.y / sc), (b.x / sc, -b.y / sc)]
+        return keep
+
+    def on(p, keep):
+        return any(abs(p.x - x) < tol and abs(p.y - y) < tol for x, y in keep)
+
+    vis, hid = points(view.getVisibleEdges()), points(view.getHiddenEdges())
+    out_v = [(i, p) for i, p in verts if on(p, vis)]
+    out_h = [(i, p) for i, p in verts if not on(p, vis) and on(p, hid)]
+    # across the timber only levels that mean something on a section:
+    # visible lines running along the view (tenon cheeks, shoulders, faces)
+    # and hole centres; not the ends of sloping or curved edges
+    lev = []
+    for e in view.getVisibleEdges():
+        c = e.Curve
+        a, b = e.Vertexes[0].Point, e.Vertexes[-1].Point
+        if type(c).__name__ == "Circle" and (a - b).Length < 1e-9:
+            lev.append(-c.Center.y / sc)
+        elif type(c).__name__ == "Line" and abs(a.y - b.y) < 1e-6 * sc:
+            lev.append(-a.y / sc)
+    out_y = [(i, p) for i, p in out_v if any(abs(p.y - y) < tol for y in lev)]
+    return out_v or verts, out_h, out_y
+
+
+def _assign(raw, labs, tol=0.5):
+    """Feature positions per face view, drafting style: a view dimensions
+    what it shows in visible lines; a position seen only as hidden lines in
+    every view is dimensioned once, in the first view that has it. Along
+    the axis positions are compared as distances from the start end, so
+    the same mortise end counts once whichever face shows it."""
+    def dist(r, x):
+        return (x - r["box"][0]) if r["sign"] > 0 else (r["box"][1] - x)
+    seen = [dist(raw[l_], p.x) for l_ in labs for _i, p in raw[l_]["vis"]]
+    given = []
+    feats = {}
+    for lab in labs:
+        r = raw[lab]
+        xs = [(p.x, i) for i, p in r["vis"]]
+        for i, p in r["hid"]:
+            d = dist(r, p.x)
+            if not any(abs(d - q) < tol for q in seen + given):
+                xs.append((p.x, i))
+                given.append(d)
+        feats[lab] = dict(xs=_distinct(xs), ys=_distinct([(p.y, i) for i, p in r["lev"]]),
+                          sign=r["sign"], box=r["box"])
+    return feats
+
+
+def _extent(view):
+    """(xmin, xmax, ymin, ymax) of a view's drawn edges in model mm, view
+    coordinates with y up (an arc can bulge past every vertex)."""
+    sc = view.Scale or 1.0
+    pts = [p for e in list(view.getVisibleEdges()) + list(view.getHiddenEdges())
+           for p in e.discretize(Deflection=0.05)]
+    return (min(p.x for p in pts) / sc, max(p.x for p in pts) / sc,
+            -max(p.y for p in pts) / sc, -min(p.y for p in pts) / sc)
+
+
 def _distinct(vals, tol=0.5):
     out = []
     for val, idx in sorted(vals):
@@ -81,16 +156,108 @@ def _dim(doc, page, view, kind, i, j, label, at=None):
     d.Type = kind
     d.References2D = [(view, "Vertex%d" % i), (view, "Vertex%d" % j)]
     d.MeasureType = "Projected"
+    d.FormatSpec = "%.1w"       # whole mm, a half or a tenth where there is one
     page.addView(d)
     if at is not None:          # label position, relative to the view centre
         d.X, d.Y = at
     return d
 
 
-def make_shop_drawing(timber, name=None, chain=True):
+FIRST = 7.0          # mm from the view outline to the first row's text centre
+# TechDraw draws a dimension's line about 0.9 font sizes below (left of,
+# for DistanceY) its text centre, and the text is about 1.25 font sizes
+# tall as rendered (FreeCAD 1.1.4, measured on exported pages); a row
+# pitch of 1.8 font sizes keeps each row's text clear of the line below.
+PITCH = 1.8
+TOP, BOTTOM, LEFT = 22.0, 12.0, 14.0
+RIGHT_ROOM = 95.0    # end views and the note
+VIEW_GAP = 8.0
+
+
+def _font():
+    try:
+        return App.ParamGet("User parameter:BaseApp/Preferences/Mod/TechDraw/"
+                            "Dimensions").GetFloat("FontSize", 5.0) or 5.0
+    except Exception:
+        return 5.0
+
+
+def _start_sign(view, frame):
+    """+1 when the timber's start end is on the left of the view (the
+    view's x runs along the member's x), else -1."""
+    xd = view.XDirection
+    return 1.0 if xd.x * frame.x[0] + xd.y * frame.x[1] + xd.z * frame.x[2] > 0 else -1.0
+
+
+def _plan_dims(feats, scale, style, font):
+    """Label rows for one view: along (x) and across (y)."""
+    xs, ys, sign = feats["xs"], feats["ys"], feats["sign"]
+    if style == "chain":
+        # nothing outward past the left end or below the lower edge: that
+        # corner belongs to the other direction's labels
+        along = dimlayout.chain([v for v, _i in xs], scale, font, keep_low=True)
+        across = dimlayout.chain([v for v, _i in ys], scale, font, keep_low=True)
+    else:
+        datum = xs[0][0] if sign > 0 else xs[-1][0]
+        along = dimlayout.baseline(datum, [v for v, _i in xs], scale, font)
+        across = dimlayout.baseline(ys[0][0], [v for v, _i in ys], scale, font) \
+            if len(ys) > 1 else []
+    nrow = 1 + max([it["row"] for it in along] or [-1])
+    ncol = 1 + max([it["row"] for it in across] or [-1])
+    return along, across, nrow, ncol
+
+
+def _band(ft, plan, scale, font, first):
+    """Sheet room a face view needs around its outline: (above, below,
+    left) in mm. Below: the rows along the axis; left: the columns of
+    section dimensions; above: section labels that sit beyond the top
+    edge, and the overall dimension on the first view."""
+    al, ac, nrow, ncol = plan
+    pitch = PITCH * font
+    top = ft["box"][3] * scale
+    over = max([it["at"] + dimlayout.text_width(it["value"], font) / 2 - top
+                for it in ac] + [0.0])
+    above = over + (FIRST + 1.4 * font if first else 0.0)
+    below = FIRST + pitch * max(nrow - 1, 0) + 1.6 * font
+    left = FIRST + pitch * max(ncol - 1, 0) + 0.8 * font
+    return above, below, left
+
+
+def _fits(feats_by_view, scale, style, font):
+    """Sheet room needed at a scale: (fits, plans, left margin)."""
+    plans, height, left = {}, TOP - FIRST, 0.0
+    width = 0.0
+    for k, (lab, ft) in enumerate(feats_by_view.items()):
+        plans[lab] = _plan_dims(ft, scale, style, font)
+        above, below, lf = _band(ft, plans[lab], scale, font, k == 0)
+        h = (ft["box"][3] - ft["box"][2]) * scale
+        height += above + h + below + VIEW_GAP
+        left = max(left, lf)
+        width = max(width, (ft["box"][1] - ft["box"][0]) * scale)
+    ok = height <= PAGE_H - BOTTOM and LEFT + left + width <= PAGE_W - RIGHT_ROOM
+    return ok, plans, left
+
+
+class Dims(dict):
+    """Dimension objects by key, plus ``plans``: the label layout per view
+    (``dimlayout`` items for along and across)."""
+
+    def __init__(self):
+        super().__init__()
+        self.plans = {}
+
+
+def make_shop_drawing(timber, name=None, chain=True, style="baseline"):
     """TechDraw page for one Timber. Returns (page, views, dims) where
     dims maps "overall" and "<view> x"/"<view> y" to lists of dimension
-    objects."""
+    objects.
+
+    ``style`` "baseline" (default) dimensions every feature along the
+    timber from its start end (the datum: BTLx's part origin) and across
+    it from the view's lower edge; "chain" dimensions neighbouring
+    features. Labels are placed by ``dimlayout`` so none overlap, on as
+    many rows as needed, and the views are stacked with room for their
+    rows; the scale drops until everything fits the sheet."""
     doc = timber.Document
     name = name or ("Shop_" + timber.Name)
     frame = features.frame_of(timber.Member)
@@ -105,10 +272,8 @@ def make_shop_drawing(timber, name=None, chain=True):
     from . import cutlist
     plan, _n, results = features.timber_plan(timber)
     L, W, H = cutlist.stock_extents(frame, plan)
-    scale = pick_scale(L)
+    scale = pick_scale(L, PAGE_W - RIGHT_ROOM - LEFT - 30)
     views = {}
-    rows = [PAGE_H - 45, PAGE_H - 105, PAGE_H - 165, PAGE_H - 225]
-    xs = 30 + L * scale / 2
     for k, (lab, d, xd) in enumerate(_faces(frame)):
         v = doc.addObject("TechDraw::DrawViewPart", "%s_%d" % (name, k))
         v.Label = "%s %s" % (timber.Label, lab)
@@ -120,44 +285,109 @@ def make_shop_drawing(timber, name=None, chain=True):
         v.HardHidden = True
         page.addView(v)
         # TechDraw places a view when it is added; set its position after
-        if k < 4:
-            v.X, v.Y = xs, rows[k]
-        else:
-            v.X, v.Y = PAGE_W - 60 + (k - 4) * 35, rows[1] - 10
+        v.X, v.Y = PAGE_W / 2, PAGE_H / 2
         v.LockPosition = True
         views[lab] = v
     note = doc.addObject("TechDraw::DrawViewAnnotation", name + "_Note")
     note.Text = ["%s   %.0f x %.0f, stock length %.0f mm, scale 1:%g"
                  % (timber.Label, frame.width, frame.height, L, 1 / scale)] + \
-        ["%s: %s" % (j.Label, j.JointType) for j, _r in results][:8]
+        ["%s: %s" % (j.Label, j.JointType) for j, _r in results][:8] + \
+        (["Running dimensions from the start end (datum)"] if style != "chain" else [])
     note.TextSize = 3.5
     page.addView(note)
-    note.X, note.Y = PAGE_W - 120, 40
+    note.X, note.Y = PAGE_W - RIGHT_ROOM / 2 - 10, 40
     doc.recompute()
-    dims = {}
+    font = _font()
+    raw = {}
     for lab, v in list(views.items())[:4]:
         vs = _vertices(v)
         if not vs:
             continue
-        xs_ = _distinct([(p.x, i) for i, p in vs])
-        ys_ = _distinct([(p.y, i) for i, p in vs])
-        sc = v.Scale
-        lo_y, hi_y = ys_[0][0] * sc, ys_[-1][0] * sc
-        lo_x = xs_[0][0] * sc
+        vis, hid, lev = _feature_vertices(v, vs)
+        raw[lab] = dict(vis=vis, hid=hid, lev=lev, sign=_start_sign(v, frame),
+                        box=_extent(v))
+    # the scale: largest of the standard ones at which every row fits
+    # at each scale, all four faces, else only the +y and +z faces (the
+    # hidden edges show the opposite faces' features); the first that fits
+    cands = [s for s in SCALES if s <= scale] or [SCALES[-1]]
+    feats = _assign(raw, list(raw))
+    two = _assign(raw, [k for k in raw if k in ("+y face", "+z face")])
+    for sc in cands:
+        ok, plans, left = _fits(feats, sc, style, font)
+        if ok:
+            break
+        ok, plans, left = _fits(two, sc, style, font)
+        if ok:
+            for lab in [k for k in feats if k not in two]:
+                doc.removeObject(views.pop(lab).Name)
+            feats = two
+            break
+    if not ok:
+        App.Console.PrintWarning("Mortise: shop drawing of %s does not fit the sheet "
+                                 "at 1:%g\n" % (timber.Label, 1 / sc))
+    if sc != scale:
+        scale = sc
+        for v in views.values():
+            v.Scale = sc
+        note.Text = [note.Text[0].rsplit("scale", 1)[0] + "scale 1:%g" % (1 / sc)] + \
+            list(note.Text[1:])
+    # stack the face views from the top, each with room for its rows
+    y = PAGE_H - TOP + FIRST
+    xs_left = LEFT + left
+    for k, lab in enumerate(l_ for l_ in ("+y face", "-y face", "+z face", "-z face")
+                            if l_ in feats):
+        ft = feats[lab]
+        above, below, _lf = _band(ft, plans[lab], sc, font, k == 0)
+        y -= above
+        v = views[lab]
+        bx = ft["box"]
+        h = (bx[3] - bx[2]) * sc
+        w = (bx[1] - bx[0]) * sc
+        cx = (bx[1] + bx[0]) / 2 * sc
+        cy = (bx[3] + bx[2]) / 2 * sc
+        # view X/Y is the position of the view's own origin
+        v.X = xs_left + w / 2 - cx
+        v.Y = y - h / 2 - cy
+        y -= h + below + VIEW_GAP
+    for k, lab in enumerate(("start end", "end end")):
+        views[lab].X = PAGE_W - RIGHT_ROOM + 20 + k * 40
+        views[lab].Y = PAGE_H - TOP - 30
+    dims = Dims()
+    for lab, ft in feats.items():
+        v = views[lab]
+        xs_, ys_ = ft["xs"], ft["ys"]
+        lo_y, hi_y = ft["box"][2] * sc, ft["box"][3] * sc
+        lo_x = ft["box"][0] * sc
+        idx_x = {val: i for val, i in xs_}
+        idx_y = {val: i for val, i in ys_}
         if lab == "+y face":
             dims["overall"] = [_dim(doc, page, v, "DistanceX", xs_[0][1], xs_[-1][1],
                                     name + "_Overall", ((xs_[0][0] + xs_[-1][0]) / 2 * sc,
-                                                        hi_y + 12))]
-        if chain:
-            tag = lab[:2].replace("+", "p").replace("-", "m")
-            dims[lab + " x"] = [_dim(doc, page, v, "DistanceX", a[1], b[1],
+                                                        hi_y + FIRST))]
+        if not chain:
+            continue
+        along, across, _nr, _nc = plans[lab]
+        tag = lab[:2].replace("+", "p").replace("-", "m")
+        if style == "chain":
+            dims[lab + " x"] = [_dim(doc, page, v, "DistanceX", idx_x[it["a"]], idx_x[it["b"]],
                                      "%s_%sx%d" % (name, tag, n),
-                                     ((a[0] + b[0]) / 2 * sc, lo_y - 6 - 4 * (n % 2)))
-                                for n, (a, b) in enumerate(zip(xs_, xs_[1:]))]
-            dims[lab + " y"] = [_dim(doc, page, v, "DistanceY", a[1], b[1],
+                                     (it["at"], lo_y - FIRST - PITCH * font * it["row"]))
+                                for n, it in enumerate(along)]
+            dims[lab + " y"] = [_dim(doc, page, v, "DistanceY", idx_y[it["a"]], idx_y[it["b"]],
                                      "%s_%sy%d" % (name, tag, n),
-                                     (lo_x - 8 - 6 * (n % 2), (a[0] + b[0]) / 2 * sc))
-                                for n, (a, b) in enumerate(zip(ys_, ys_[1:]))]
+                                     (lo_x - FIRST - PITCH * font * it["row"], it["at"]))
+                                for n, it in enumerate(across)]
+        else:
+            d0 = xs_[0][0] if ft["sign"] > 0 else xs_[-1][0]
+            dims[lab + " x"] = [_dim(doc, page, v, "DistanceX", idx_x[d0], idx_x[it["feature"]],
+                                     "%s_%sx%d" % (name, tag, n),
+                                     (it["at"], lo_y - FIRST - PITCH * font * it["row"]))
+                                for n, it in enumerate(along)]
+            dims[lab + " y"] = [_dim(doc, page, v, "DistanceY", ys_[0][1],
+                                     idx_y[it["feature"]], "%s_%sy%d" % (name, tag, n),
+                                     (lo_x - FIRST - PITCH * font * it["row"], it["at"]))
+                                for n, it in enumerate(across)]
+        dims.plans[lab] = (along, across)
     doc.recompute()
     return page, views, dims
 
@@ -189,6 +419,8 @@ def views_svg(views, dims, path, title="", gap=60.0):
     cannot be exported (no GUI)."""
     lines, yoff, width = [], 0.0, 0.0
     for lab in ("+y face", "-y face", "+z face", "-z face"):
+        if lab not in views:
+            continue
         v = views[lab]
         segs = [(e, False) for e in v.getVisibleEdges()] + \
             [(e, True) for e in v.getHiddenEdges()]
@@ -210,7 +442,7 @@ def views_svg(views, dims, path, title="", gap=60.0):
         yoff += y1 - y0 + 14
         chain = dims.get(lab + " x", [])
         if chain:
-            lines.append('<text x="0" y="%.1f" font-size="14">along: %s</text>'
+            lines.append('<text x="0" y="%.1f" font-size="14">along the axis: %s</text>'
                          % (yoff + 4, " | ".join("%.1f" % c.getRawValue() for c in chain)))
             yoff += 20
         yoff += gap

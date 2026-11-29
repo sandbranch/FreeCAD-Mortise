@@ -1232,3 +1232,93 @@ housings (`House`), brace tenons (Tenon with Angle/Inclination), compound
 braces and scarfs need their own mappings; jowl posts and curved braces
 would need `Shape`/free contours; peg holes not square to a face
 (compound braces) need Drilling Angle/Inclination.
+
+### Step 4, piece 6 (2026-11-29): legible shop drawings
+
+**CI.** The push of 1e94d9f ran green on GitHub with every suite and the
+new lxml schema validation (pytest 111; headless, joints, step 3, tying,
+step 4, frame, cut list, drawings, BTLx suites with their markers;
+`BTLX_VALID`; GUI): https://github.com/sandbranch/FreeCAD-Mortise/actions/runs/46215762305.
+No workflow change was needed.
+
+**What is conventional, as far as checked.** Searches for a written timber
+framing rule (TFG, Fine Homebuilding layout articles, a shop drawing
+checklist) found no statement about how dimensions are laid out on a
+timber shop drawing; that is unverified. What was found: BTLx (manual
+2.3.0 pp5-6, already read for piece 5) gives every processing's position
+from the part's reference point at its start end, i.e. machine data is
+datum dimensioned from one end; Dietrich's documentation (docs.dietrichs.com,
+section drawing dimensioning) offers chain types it calls intermediate,
+end and absolute dimensioning; general drafting guidance (e.g. University
+of Rochester ASE "How to create effective shop drawings") recommends
+dimensioning from a datum to avoid tolerance stack-up; square rule layout
+references every joint to chosen reference faces (Timber Frame HQ, "timber
+frame layout methods"). So the default is **running (baseline)
+dimensions from the start end** along the axis and from the lower edge
+across it; chain stays available (`style="chain"`).
+
+**How labels are placed** (`freecad/mortise/dimlayout.py`, pure). TechDraw
+1.1.4 has no ordinate dimension type and its dimension text cannot be
+rotated, so running dimensions are DistanceX/DistanceY dimensions from the
+datum vertex, all sharing the datum, each value set in a row. Measured on
+exported pages: a dimension's line runs about 0.9 font sizes below its
+text centre, text is about 1.25 font sizes tall and 0.72 font sizes per
+character wide (default font 5 mm), so rows are 1.8 font sizes apart.
+Rule: no two labels in a row overlap; a label in row r may not span the
+position of a feature whose extension line reaches row r (one in row r or
+further out), and a feature's own extension line may not run through a
+lower row's label. Each label prefers the spot just before its arrow,
+else just beyond it. Features are split into clusters whose labels can
+meet; per cluster four greedy orders are tried (by the spans of the
+preferred spots, of the beyond spots, nearest first, farthest first), the
+best kept and then hill-climbed one label at a time on (crossings, rows,
+sum of rows). A cluster near the datum becomes a staircase of labels beyond
+their arrows, one far from it a staircase of labels inside.
+
+What gets a dimension (`drawings._feature_vertices`, `_assign`): ends of
+lines and arcs and centres of whole circles (not arc centres: a curved
+brace's arc centre lies 3.5 m off the timber; not circle seam points);
+along the axis a view dimensions what it shows in visible lines, and a
+position seen only hidden in every view is dimensioned once, in the first
+view with it (positions compared as distances from the start end); across,
+only levels of visible lines running along the view and hole centres.
+Verified on 1.1.4: view edges come scaled to the sheet with y down, view
+vertices unscaled with y up. The views are stacked with room for their
+rows (and for section labels that sit above the top edge), with the extent
+taken from the edges (an arc bulges past every vertex); the scale steps
+down from the largest standard one, and at each scale the page tries all
+four faces, then only +y and +z (their hidden edges show the opposite
+faces), so the scale stays as large as possible. Values use `%.1w`.
+
+**Verification (2026-11-29):**
+- `python3 -m pytest tests`: 116 passed (5 new in `tests/test_dimlayout.py`:
+  the girt's running dimensions from either end with no overlap and no
+  crossing in at most three rows, the 5.4 mm span's label beyond its
+  arrow, chain values and keep_low, and every view of the one bay frame
+  (positions in `tests/fixtures/drawings_layout.json`, dumped by the
+  FreeCAD test) without a label overlap).
+- `tests/run_freecad_tests.sh drawings`: 0 failed (`MORTISE_DRAWINGS_OK`).
+  On the TechDraw objects themselves, for the girt (running and chain) and
+  all 18 pages of a curved brace one bay frame: no two label boxes overlap
+  (all dimensions of a page, also between views), no dimension line runs
+  through another dimension's label, every label and face view on the
+  sheet, the face views apart and no label on a view; running values end
+  at the stock length; differences of the top face's values give 54 | 19 |
+  16 (Fig AIII.1 tenon); section values on the side face 65.5 / 75 / 150.
+  Extension lines through a label are counted, not failed: 110 over 44
+  views of the frame, all in dense clusters (posts at 1:20 with brace,
+  tie and plate joints within a few mm of sheet).
+- Looked at (TechDrawGui SVG export rendered with rsvg-convert):
+  `docs/images/shop_girt_techdraw.png` (clean: staircases of three at both
+  ends), `shop_post_techdraw.png` (jowl post at 1:20, two faces; legible,
+  a few extension lines pass through labels in the brace and tie
+  clusters), `shop_curved_brace_techdraw.png`, `shop_tie_techdraw.png`.
+- GUI suite unchanged, 0 failed.
+
+**Open questions:** dense clusters (posts) still have extension lines
+crossing some labels; a framer would dimension each joint locally (a
+detail per joint) rather than every vertex from the datum, which would
+need joint-aware dimensioning (the joint knows its shoulder, mortise ends
+and peg centres) instead of reading the view's vertices. Dimension text
+size is TechDraw's preference (5 mm default); 3.5 mm would halve the rows
+but is a ViewProvider property that does not exist headless.

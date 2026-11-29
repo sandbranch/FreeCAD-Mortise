@@ -44,8 +44,10 @@ TRADA's *Green oak in construction* (2007). Tested on FreeCAD 1.1.4
 | ![Brace skewed in plan, housed 15 mm, its tenon cheeks square to the post face, two pegs; apart below](docs/images/joint_compound_brace.png) | ![Wind brace in a 40 deg roof plane tenoned into the vertical face of a purlin, one peg](docs/images/joint_compound_wind_brace.png) |
 | **Box frame generator, one bay** | **Two bays, curved braces** |
 | ![One bay box frame: four jowl posts on sills, wall plates, two tie beams, opposing wall braces and tie braces](docs/images/frame_box_1bay.png) | ![Two bay box frame with curved braces](docs/images/frame_box_2bay_curved.png) |
-| **Shop drawing (TechDraw page) of a girt** | **Plain SVG fallback: a jowl post** |
-| ![TechDraw page: four faces and both ends of a girt, overall 1978, chain dimensions to the tenon shoulders and peg holes](docs/images/shop_girt_techdraw.png) | ![Four faces of a jowl post with foot and head tenons, plate notch, hidden brace mortises](docs/images/shop_post_plain.png) |
+| **Shop drawing (TechDraw page) of a girt** | **Shop drawing of a jowl post** |
+| ![TechDraw page: four faces and both ends of a girt, overall 1978, running dimensions from the start end to the tenon shoulders and peg holes, stepping out as a staircase where they are close](docs/images/shop_girt_techdraw.png) | ![Jowl post page at 1:20: two faces with running dimensions to the foot and head tenons, plate notch and brace mortises, in staircase rows](docs/images/shop_post_techdraw.png) |
+| **Shop drawing of a curved brace** | **Shop drawing of a tie beam** |
+| ![Curved brace page: tenons at both ends, peg holes, running dimensions](docs/images/shop_curved_brace_techdraw.png) | ![Tie beam page: cog slots, jowl tenon mortises, brace mortises, running dimensions](docs/images/shop_tie_techdraw.png) |
 | **Arched brace (Fig 5.19)** | **Arched soffit, three pegs at the tie (Fig 5.28)** |
 | ![Curved brace between a post and a tie beam, brace tenons at both ends](docs/images/brace_arched.png) | ![Straight brace with its soffit cut to an arc, two pegs at the post, three at the tie](docs/images/brace_arched_soffit.png) |
 
@@ -188,9 +190,18 @@ own allowance for trimming and green oak over-length.
 Shop drawings (**Mortise > Shop drawings**, or
 `drawings.make_shop_drawing(timber)` / `make_shop_drawings(doc)`): a
 TechDraw page per timber (all, or the selected ones): its four long faces
-and both ends with hidden edges, the overall length and chain dimensions
-along and across each face between every feature (shoulders, mortise
-ends, peg holes, laps), and a note with section, stock length and joints.
+and both ends with hidden edges, the overall length, and running
+dimensions from the timber's start end (the datum; the same end BTLx
+measures from) to every feature a face shows in visible lines (shoulders,
+mortise ends, peg holes, laps); a feature seen only as hidden lines is
+dimensioned once, in the first view that has it. Across each face, running
+dimensions from the lower edge to the section levels (cheeks, faces, peg
+centres). Labels never overlap: close features step out onto further rows
+as a staircase, a value too wide for its span sits beyond its arrow, the
+views are stacked with room for their rows, and the scale steps down (or
+the page keeps only the +y and +z faces) until everything fits the A3
+sheet. `make_shop_drawing(timber, style="chain")` gives chain dimensions
+instead. Values are in whole mm with one decimal where there is one.
 Pages compute headless; `export_dxf` works headless, `export_svg` needs the
 GUI (TechDrawGui); `views_svg` writes a plain SVG from the views' edges
 headless. The command writes `<document>_<page>.dxf` beside a saved
@@ -361,6 +372,7 @@ App.ActiveDocument.recompute()
 - `freecad/mortise/cutlist.py`: cut list rows, stock extents, CSV (pure
   Python).
 - `freecad/mortise/drawings.py`: TechDraw shop drawing pages, DXF/SVG export.
+- `freecad/mortise/dimlayout.py`: dimension label placement (pure; running and chain).
 - `freecad/mortise/btlx.py`: BTLx parts, reference sides, processing
   readers and fitting, XML (pure Python).
 - `freecad/mortise/shapes.py`: OCCT solids from the core descriptions.

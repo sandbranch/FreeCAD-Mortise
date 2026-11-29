@@ -22,6 +22,89 @@ import fc_common as fc  # noqa: E402
 log = fc.Log("fc_drawings_test.txt")
 
 
+def check_layout(chk, page, views, dims, what):
+    """Legibility on the sheet: no two dimension labels overlap (estimated
+    text boxes, both directions, also between views), every label sits
+    where the layout put it, every face view and its rows lie on the
+    sheet and the face views do not overlap one another."""
+    from freecad.mortise import dimlayout, drawings
+    font = drawings._font()
+    th = 1.25 * font                 # rendered text height (measured)
+    boxes, lines = [], []
+    vcache = {}
+    for key, ds in dims.items():
+        for d in ds:
+            v = d.References2D[0][0]
+            if v.Name not in vcache:
+                vcache[v.Name] = dict(drawings._vertices(v))
+            vx = vcache[v.Name]
+            subs = []
+            for r in d.References2D:
+                subs += [r[1]] if isinstance(r[1], str) else list(r[1])
+            ia, ib = (int(x[6:]) for x in subs)
+            pa, pb = vx[ia], vx[ib]
+            sc = v.Scale
+            w = dimlayout.text_width(d.getRawValue(), font)
+            cx, cy = v.X.Value + d.X.Value, v.Y.Value + d.Y.Value
+            if d.Type == "DistanceY":           # text runs up the sheet
+                boxes.append((cx - th / 2, cy - w / 2, cx + th / 2, cy + w / 2, d.Name))
+                lx = cx + 0.9 * font
+                y0 = v.Y.Value + min(pa.y, pb.y) * sc
+                y1 = v.Y.Value + max(pa.y, pb.y) * sc
+                lines.append(("v", lx, min(y0, cy - w / 2), max(y1, cy + w / 2), d.Name))
+            else:
+                boxes.append((cx - w / 2, cy - th / 2, cx + w / 2, cy + th / 2, d.Name))
+                ly = cy - 0.9 * font
+                x0 = v.X.Value + min(pa.x, pb.x) * sc
+                x1 = v.X.Value + max(pa.x, pb.x) * sc
+                lines.append(("h", ly, min(x0, cx - w / 2), max(x1, cx + w / 2), d.Name))
+    crossed = []
+    for b in boxes:
+        for kind, at, lo, hi, nm in lines:
+            if nm == b[4]:
+                continue
+            if kind == "h" and b[1] < at < b[3] and lo < b[2] and b[0] < hi:
+                crossed.append((b[4], nm))
+            if kind == "v" and b[0] < at < b[2] and lo < b[3] and b[1] < hi:
+                crossed.append((b[4], nm))
+    chk(crossed == [], "%s: no dimension line runs through another dimension's label %s"
+        % (what, crossed[:4]))
+    bad = []
+    for i in range(len(boxes)):
+        for j in range(i + 1, len(boxes)):
+            a, b = boxes[i], boxes[j]
+            if a[0] < b[2] - 1e-6 and b[0] < a[2] - 1e-6 and a[1] < b[3] - 1e-6 \
+                    and b[1] < a[3] - 1e-6:
+                bad.append((a[4], b[4]))
+    chk(bad == [], "%s: %d dimension labels, none overlapping %s" % (what, len(boxes), bad[:4]))
+    off = [b[4] for b in boxes if b[0] < 0 or b[1] < 0 or b[2] > drawings.PAGE_W
+           or b[3] > drawings.PAGE_H]
+    chk(off == [], "%s: every label on the sheet %s" % (what, off[:4]))
+    vb = []
+    for lab in ("+y face", "-y face", "+z face", "-z face"):
+        if lab not in views:
+            continue
+        v = views[lab]
+        bb = v.getVisibleEdges()
+        pts = [p for e in bb for p in e.discretize(Deflection=0.5)]
+        # view edges come scaled to the sheet with y down (vertices do not)
+        x0 = v.X.Value + min(p.x for p in pts)
+        x1 = v.X.Value + max(p.x for p in pts)
+        y0 = v.Y.Value - max(p.y for p in pts)
+        y1 = v.Y.Value - min(p.y for p in pts)
+        vb.append((x0, y0, x1, y1, lab))
+    inside = all(0 <= b[0] and b[2] <= drawings.PAGE_W and 0 <= b[1] and b[3] <= drawings.PAGE_H
+                 for b in vb)
+    chk(inside, "%s: face views on the sheet %s" % (what, [tuple(round(c) for c in b[:4])
+                                                            for b in vb]))
+    hit = [(a[4], b[4]) for k, a in enumerate(vb) for b in vb[k + 1:]
+           if a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]]
+    lab_in_view = [(bx[4], b[4]) for bx in boxes for b in vb
+                   if bx[0] < b[2] and b[0] < bx[2] and bx[1] < b[3] and b[1] < bx[3]]
+    chk(hit == [] and lab_in_view == [], "%s: views apart, no label on a view %s %s"
+        % (what, hit, lab_in_view[:4]))
+
+
 def main():
     fc.use_package()
     import FreeCAD as App
@@ -50,23 +133,38 @@ def main():
     L = stock(doc)["Girt"]
     ov = dims["overall"][0].getRawValue()
     chk(abs(ov - L) < 0.06, "overall dimension %.3f == stock length %.1f" % (ov, L))
+    tl = features.result_of(doc.getObject("J1")).results["ActualTenonLength"]
+
+    def chain_of(vals):
+        v = sorted(vals)
+        return [b - a for a, b in zip([0.0] + v, v)]
+
     for lab in ("+y face", "-y face", "+z face", "-z face"):
         xs = [d.getRawValue() for d in dims[lab + " x"]]
-        chk(abs(sum(xs) - L) < 0.06, "%s: chain along the axis %s adds up to %.1f"
+        chk(abs(max(xs) - L) < 0.06 and xs == sorted(xs),
+            "%s: running dimensions from the start end %s, the last == %.1f"
             % (lab, [round(x, 1) for x in xs], L))
-    tl = features.result_of(doc.getObject("J1")).results["ActualTenonLength"]
-    xs = [d.getRawValue() for d in dims["+z face x"]]
+    xs = chain_of([d.getRawValue() for d in dims["+z face x"]])
     chk(abs(sum(xs[:3]) - tl) < 1e-6 and abs(sum(xs[-3:]) - tl) < 1e-6
         and abs(xs[1] - 19) < 1e-6 and abs(xs[2] - 16) < 1e-6,
         "top face: tenon end to hole, the 19 mm hole (hidden), 16 mm to the shoulder "
         "(Fig AIII.1) add up to the tenon length %.1f at both ends" % tl)
     ys = [d.getRawValue() for d in dims["+y face y"]]
-    chk(abs(sum(ys) - 150) < 1e-6, "cross chain on the side face adds up to the depth "
-        "150 (%s)" % [round(y, 1) for y in ys])
-    yz = [d.getRawValue() for d in dims["+z face y"]]
+    chk(abs(max(ys) - 150) < 1e-6 and any(abs(y - 75) < 1e-6 for y in ys),
+        "cross dimensions on the side face from the lower edge: peg at 75, top at 150 "
+        "(%s)" % [round(y, 1) for y in ys])
+    yz = chain_of([d.getRawValue() for d in dims["+z face y"]])
     chk(abs(sum(yz) - 100) < 1e-6 and any(abs(y - 38) < 1e-6 for y in yz),
-        "cross chain on the top face adds up to 100 and shows the 38 mm tenon (%s)"
+        "cross dimensions on the top face add up to 100 and show the 38 mm tenon (%s)"
         % [round(y, 1) for y in yz])
+    check_layout(chk, page, views, dims, "girt")
+    # the chain style, same timber
+    pc, vc, dc = drawings.make_shop_drawing(g, name="ShopChain_Girt", style="chain")
+    for lab in ("+y face", "-y face", "+z face", "-z face"):
+        xs = [d.getRawValue() for d in dc[lab + " x"]]
+        chk(abs(sum(xs) - L) < 0.06, "chain style %s: chain along the axis %s adds up to %.1f"
+            % (lab, [round(x, 1) for x in xs], L))
+    check_layout(chk, pc, vc, dc, "girt chain")
     chk(all("Invalid" not in d.State for ds in dims.values() for d in ds),
         "every dimension valid (%d)" % sum(len(ds) for ds in dims.values()))
     dxf = drawings.export_dxf(page, os.path.join(fc.OUT, "shop_girt.dxf"))
@@ -103,6 +201,23 @@ def main():
             worst, wname = abs(ov - st[t.Label]), t.Label
     chk(worst < 0.06, "every overall dimension == the cut list (worst %.4f %s)"
         % (worst, wname))
+    dump = {}
+    for page, views, dims in out:
+        check_layout(chk, page, views, dims, page.Label)
+        dump[page.Label] = {lab: dict(scale=views[lab].Scale,
+                                      along=[it["feature"] for it in al],
+                                      across=[it["feature"] for it in ac],
+                                      datum=[it["feature"] - it["value"] if True else 0
+                                             for it in al][:1],
+                                      crossings=[al[0]["crossings"] if al else 0,
+                                                 ac[0]["crossings"] if ac else 0])
+                            for lab, (al, ac) in dims.plans.items()}
+    crossings = sum(sum(x["crossings"]) for v in dump.values() for x in v.values())
+    nviews = sum(len(v) for v in dump.values())
+    log("   extension lines through a label, whole frame: %d over %d views "
+        "(dense clusters where no staircase avoids them)" % (crossings, nviews))
+    import json
+    json.dump(dump, open(os.path.join(fc.OUT, "drawings_layout.json"), "w"), indent=1)
     bad = [v.Label for _p, vs, _d in out for v in vs.values() if "Invalid" in v.State]
     chk(bad == [], "every view valid %s" % bad[:4])
     fdoc.saveAs(os.path.join(fc.OUT, "shop_frame.FCStd"))
