@@ -204,7 +204,8 @@
    "default": "TRADA green oak (UK)",
    "enum": [
     "TRADA green oak (UK)",
-    "Placeholder (step 2)"
+    "Placeholder (step 2)",
+    "Historic German roofs (Holzer)"
    ],
    "kind": "enum"
   },
@@ -248,6 +249,45 @@
   }
  },
  "rules": {
+  "Historic German roofs (Holzer)": {
+   "blade_length": 50.0,
+   "blade_thickness": 50.0,
+   "blind_length": 72.0,
+   "bridle_abutment_slope": 2.0,
+   "bridle_scarf_length": 500.0,
+   "bridle_tongue_thickness": 50.0,
+   "cog_width": 66.666666667,
+   "cross_grain_shrinkage": 0.04,
+   "dovetail_slope": 6.0,
+   "dovetail_width": 150.0,
+   "drawbore_offset": 0.0,
+   "halved_scarf_ends": "Bladed",
+   "halved_scarf_length": 800.0,
+   "lap_peg_diameter": 24.0,
+   "mortise_clearance": 12.5,
+   "notch_depth": 100.0,
+   "notch_reach": 100.0,
+   "peg_diameter": 24.0,
+   "peg_distance": 28.5,
+   "peg_edge_min": 19.0,
+   "peg_line_note": "several pegs in a line can split a thin tenon along the peg line; modern framers add a bolt (TRADA p49, collar brace Fig 5.28)",
+   "peg_relish_min": 28.5,
+   "peg_spacing_min": 38.0,
+   "preferred_scarf": "HalvedScarf",
+   "preferred_tie_lap": "Cog",
+   "scarf_butt": 38.1,
+   "scarf_length": 800.0,
+   "scarf_peg_diameter": 19.0,
+   "tenon_face_distance": 38.0,
+   "tenon_thickness": 50.0,
+   "tenon_width": 220.0,
+   "tusk_projection": 95.0,
+   "tusk_relish_min": 12.7,
+   "wedge_draw": 1.5875,
+   "wedge_hole_length": 41.8,
+   "wedge_hole_width": 50.0,
+   "wedge_slope": 12.0
+  },
   "Placeholder (step 2)": {
    "blade_length": 50.0,
    "blade_thickness": 50.0,

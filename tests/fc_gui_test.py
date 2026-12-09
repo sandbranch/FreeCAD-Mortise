@@ -306,6 +306,7 @@ def run():
     run_tying(chk)
     run_step4(chk)
     run_cruck(chk)
+    run_german(chk)
     guard.stop()
 
 
@@ -909,6 +910,55 @@ def run_cruck(chk):
         "undo removes the frame")
     doc.redo()
     chk(fc.recompute(log, doc, "cruck redo"), "redo clean")
+    App.closeDocument(doc.Name)
+
+
+def run_german(chk):
+    """German collar roof: the command builds a roof from its panel in one
+    undo step; Stuhl None disables the head brace option."""
+    import FreeCAD as App
+    import FreeCADGui as Gui
+
+    from freecad.mortise import features, taskpanels, traditions
+
+    log("\n== German collar roof command")
+    doc = App.newDocument("MortiseGuiGerman")
+    doc.UndoMode = 1
+    n0 = len(doc.UndoNames)
+    chk(Gui.Command.get("Mortise_GermanRoof").isActive(), "Collar roof command active")
+    Gui.runCommand("Mortise_GermanRoof")
+    Gui.updateGui()
+    gp = taskpanels.ACTIVE
+    chk(isinstance(gp, taskpanels.GermanRoofPanel), "collar roof panel shown")
+    gp.stuhl.setCurrentText("None")
+    chk(not gp.headbraces.isEnabled(), "no Stuhl: head braces disabled")
+    gp.stuhl.setCurrentText("Standing")
+    chk(gp.headbraces.isEnabled(), "standing Stuhl: head braces enabled")
+    gp.bays.setValue(1)
+    gp.couples.setValue(2)
+    gp.fields["CoupleSpacing"].setValue(1000)
+    gp.accept()
+    Gui.updateGui()
+    chk(taskpanels.ACTIVE is None, "panel closed")
+    ts = [o for o in doc.Objects if features.is_type(o, features.Timber)]
+    posts = [t for t in ts if t.Label.startswith("Post")]
+    chk(len(posts) == 4 and doc.getObject("Rafter2A") is not None
+        and doc.getObject("Rafter3A") is None,
+        "roof made: %d timbers, 3 couples, posts at both ends (%d)" % (len(ts), len(posts)))
+    chk(doc.UndoNames[0] == "Collar roof" and len(doc.UndoNames) == n0 + 1,
+        "one undo step: %s" % doc.UndoNames[:2])
+    chk(fc.recompute(log, doc, "german gui"), "clean")
+    chk(abs(doc.getObject("Rafter1A").Member.Start.x - 1000) < 1e-9,
+        "couple spacing from the panel")
+    chk(not [t.Label for t in ts if t.Warnings], "no warnings %s"
+        % [(t.Label, list(t.Warnings)) for t in ts if t.Warnings][:3])
+    js = [o for o in doc.Objects if features.is_type(o, features.Joint)]
+    chk(js and all(j.Tradition == traditions.HOLZER.name for j in js),
+        "every joint Holzer, whatever the document default")
+    doc.undo()
+    doc.recompute()
+    chk(not [o for o in doc.Objects if features.is_type(o, features.Timber)],
+        "undo removes the roof")
     App.closeDocument(doc.Name)
 
 

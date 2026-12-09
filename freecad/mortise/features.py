@@ -862,6 +862,26 @@ def make_cruck_frame(doc=None, bays=1, cruck="Full", apex="Crossed", plates="Tie
     return _build_frame(doc, label, crucks.PARAMS, vals, members, jdefs, tdefs)
 
 
+def make_german_roof(doc=None, bays=2, stuhl="Standing", couples=3, wallplates=True,
+                     headbraces=True, values=None, label="Collar roof"):
+    """Build a German collar beam roof (german_roofs.collar_roof: rafter
+    couples on their own tie beams with lapped collars, every ``couples``-th
+    couple a Binder with a standing Stuhl: posts on a sill, a plate under
+    the collars, lapped Steigstreben, head braces) driven by a Spreadsheet
+    as the box frame. Returns (group, sheet, timbers by name, joints)."""
+    from . import german_roofs
+    doc = doc or App.ActiveDocument or App.newDocument()
+    unknown = set(values or {}) - set(german_roofs.DEFAULTS)
+    if unknown:
+        raise ValueError("unknown roof parameters: %s" % ", ".join(sorted(unknown)))
+    vals = dict(german_roofs.DEFAULTS)
+    vals.update(values or {})
+    members, jdefs, tdefs = german_roofs.collar_roof(bays, stuhl, couples, wallplates,
+                                                     headbraces, values)
+    german_roofs.member_frames(members, vals)    # raises before anything is made
+    return _build_frame(doc, label, german_roofs.PARAMS, vals, members, jdefs, tdefs)
+
+
 def _build_frame(doc, label, table, vals, members, jdefs, tdefs):
     """Sheet of parameters, Members bound to it, joints; shared by the frame
     generators."""

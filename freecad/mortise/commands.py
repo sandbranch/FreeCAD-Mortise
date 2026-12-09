@@ -268,6 +268,23 @@ class CruckFrameCommand:
         taskpanels.show_cruck_panel()
 
 
+class GermanRoofCommand:
+    def GetResources(self):
+        return {"Pixmap": features.icon("timber"),
+                "MenuText": "Collar roof (Kehlbalkendach)...",
+                "ToolTip": "Generate a German collar beam roof: rafter couples on "
+                           "their own tie beams, lapped and pegged collars, and "
+                           "optionally a standing Stuhl in every Binder (posts, sill, "
+                           "plate, lapped Steigstreben, head braces), all driven by a "
+                           "parameter spreadsheet"}
+
+    def IsActive(self):
+        return not Gui.Control.activeDialog()
+
+    def Activated(self):
+        taskpanels.show_german_roof_panel()
+
+
 class CutListCommand:
     def GetResources(self):
         return {"MenuText": "Cut list",
@@ -412,6 +429,7 @@ Gui.addCommand("Mortise_CutList", CutListCommand())
 Gui.addCommand("Mortise_Report", ReportCommand())
 Gui.addCommand("Mortise_BoxFrame", BoxFrameCommand())
 Gui.addCommand("Mortise_CruckFrame", CruckFrameCommand())
+Gui.addCommand("Mortise_GermanRoof", GermanRoofCommand())
 Gui.addCommand("Mortise_Joint", JointCommand())
 Gui.addCommand("Mortise_MortiseTenon", MortiseTenonCommand())
 Gui.addCommand("Mortise_RepairLinks", RepairLinksCommand())
@@ -421,6 +439,7 @@ Gui.addCommand("Mortise_TyingJoint", TyingJointCommand())
 TOOLBAR = ["Mortise_NewTimber", "Mortise_Joint", "Mortise_MortiseTenon",
            "Mortise_TyingJoint"]
 MENU = TOOLBAR + ["Separator", "Mortise_BoxFrame", "Mortise_CruckFrame",
+                  "Mortise_GermanRoof",
                   "Separator", "Mortise_CutList",
                   "Mortise_Report", "Mortise_ShopDrawings", "Mortise_ExportBTLx",
                   "Mortise_ExportIFC",

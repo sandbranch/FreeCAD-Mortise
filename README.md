@@ -268,6 +268,28 @@ is a cell of the frame's parameter spreadsheet. The frame's joints record
 the TRADA tradition its sizes were checked with. Known limit: a saddle or
 yoke apex still needs a fairly deep ridge (about 440 and 740 mm).
 
+German collar beam roof (**Mortise > Collar roof (Kehlbalkendach)...**, or
+`features.make_german_roof(doc, bays, stuhl, couples, wallplates,
+headbraces, values)`), sources and every dimension's basis in
+`docs/german-roof-sources.md` (Holzer 2015, the worked example of pp162-166;
+Opderbecke, *Der Holzbau*): rafter couples 0.90 m apart, each pair tenoned
+into its own tie beam (24/36), halved and pegged at the apex, with a collar
+lapped and pegged at half the height; the ties cogged onto wall plates.
+With `stuhl="Standing"` (the default) every `couples`-th couple is a Binder
+with a standing Stuhl (Bild 5.51): two posts tenoned into a sill and a
+plate, both cogged to every tie and collar they cross, Steigstreben
+parallel to the rafters lapped onto the tie, over the post and onto the
+collar, from the Binder's common face (Bundseite), and head braces from
+the posts to the plate. Every joint records the Holzer tradition. Not yet:
+the lying Stuhl, scarfs in the longitudinal timbers, the Versatz on the
+head braces.
+
+| **Collar roof with a standing Stuhl, two bays** | **The Binder seen along the building (cf. Holzer Bild 5.51)** |
+|---|---|
+| ![Two bay German collar roof: seven rafter couples on their tie beams with collars, two Stuhl walls of posts, sill and plate under the collars, Steigstreben and head braces in the Binders](docs/images/roof_german_stuhl.png) | ![Binder: rafters on the tie, collar at half height, two posts on a sill carrying the plate under the collar, Steigstreben parallel to the rafters lapped over the posts, wall plates under the tie](docs/images/roof_german_binder.png) |
+| **The Stuhl lengthwise** | **Steigstrebe pulled off its post along the building** |
+| ![Stuhl wall: three posts on a sill, the plate on top, head braces from the posts to the plate, collars cogged onto the plate, ties cogged under the sill](docs/images/roof_german_stuhl_long.png) | ![The Steigstrebe moved off the Binder: halved where it crosses the post, the housings in post, tie and collar open on the common face](docs/images/roof_german_strut_lap_apart.png) |
+
 Cut list (**Mortise > Cut list**, or `features.cut_list(doc)`,
 `make_cut_list_sheet(doc)`, `write_cut_list_csv(doc, path)`): one line per
 timber with its section, the stock length including its tenons, laps and
@@ -439,6 +461,13 @@ silent. Explicit parameters always win.
   jowl sizes) the placeholder value is used, marked chosen.
 - **Placeholder (step 2)**: the step 2 values. Files made before step 3
   open on it and rebuild to exactly the same shapes.
+- **Historic German roofs (Holzer)**: Stefan M. Holzer, *Statische
+  Beurteilung historischer Tragwerke* 2, *Holzkonstruktionen* (Ernst &
+  Sohn 2015). Tenons a third of the member's thickness (p131), 24 mm oak
+  pegs (p145), in tenons and laps alike, driven into a slightly smaller
+  hole instead of drawbored (p124), cogs. Everything else is inherited
+  from TRADA and reported as inherited. The collar roof generator's
+  joints use it.
 
 Each joint has its own `Tradition` property, so a frame can mix them; new
 joints start with the document's choice (Mortise > Joint tradition, saved

@@ -2354,3 +2354,66 @@ identical; cruck suite: OCCT blade == pure volume, slices across the head
 leg (200 x 220) and the foot leg (200 x 300), sheet edits BladeHeadDepth
 320 (no taper) and 240 with every frame check. Pictures re-rendered and
 looked at (`docs/images/cruck_truss_*.png`, `frame_cruck_*`).
+
+### Step 4, piece 22 (2026-12-10): German collar beam roof with a standing Stuhl
+
+Sources first: `docs/german-roof-sources.md` (Holzer, *Statische
+Beurteilung historischer Tragwerke* 2, Ernst & Sohn 2015, ISBN
+978-3-433-03058-5: pp123-124, 131, 134-135, 140, 145, 162-166 with Bild
+5.45 and 5.51 rendered, 190-191; Opderbecke, *Der Holzbau* p45, the scan
+OCRed with tesseract's German model). The survey's other candidates
+(Beemer, Sobon, Larsen, wagoya, Dutch barn) are still unchecked.
+
+**Tradition** `traditions.HOLZER`, "Historic German roofs (Holzer)", base
+TRADA: tenon a third of the member (p131), 24 mm pegs in tenons and laps
+(p145), drawbore 0 (p124: an undersized hole instead), cog for tie laps
+(p190). Appended to `TRADITIONS`, so stored enum values keep their
+meaning; the legacy snapshot reminder fired on the joint's `Tradition`
+enum and was answered with no legacy step (additions only), snapshot
+updated.
+
+**Generator** `german_roofs.py` (`collar_roof(bays, stuhl, couples,
+wallplates, headbraces, values)`, `features.make_german_roof`, command
+Mortise > Collar roof, `GermanRoofPanel`): Holzer's worked example as the
+defaults (10 m span, 7.50 m high, couples 0.90, ties 24/36, the rest
+16/16, collar at half height, Binder every third couple, posts 2.80 in,
+Steigstreben from 1.00 m rafter-parallel). Joints: rafter foot blind M&T
+into the tie (one peg 36 / sin(pitch) along the tenon, so one 24 mm
+diameter to the oblique face), apex and collar HalfLap pegged, Cog for
+tie on wall plate, sill on tie, collar on plate (CogDepth 25: Opderbecke 2
+to 3 cm), posts M&T into sill and plate, Steigstreben HalfLap onto tie,
+post and collar, head braces BraceTenon (at the post 0.45 x post deep, 5
+mm clearance: two meet in an inner post). Bundseite: the tie is set back
+so its +x face is flush; the strut laps use `LapFlip` = side A only,
+because the lap normal follows the strut's direction (found when the
+first check showed side B buried). `_check_stuhl` refuses a plate not
+under the collar, a strut missing its post, a strut past the middle.
+
+**Verification (2026-12-10, Flatpak FreeCAD 26.3.0):** pytest
+`test_german_roofs.py` 70 (54 variants and 9 parameter sets x 3 bay counts
+with zero plan errors, conflicts and warnings; all 18 strut housings open
+onto the Bundseite; Bild 5.51 geometry; refusals; Holzer rules and
+statuses; IFC roles); whole pytest 387 passed. `run_freecad_tests.sh
+german`: G (two bays: Holzer on every joint, tenon 53.33 = 160 / 3, one 24
+mm peg on the mortise hole's axis (no draw), six roof states incl. span
+9000, ridge 8000, spacing 1000, collar 3500, cog 30: clean recompute,
+members where the layout puts them, valid single solids, zero
+interference between any two timbers, no warnings, bookkeeping closes,
+every strut housing on the OCCT shapes open to the Bundseite with the
+strut flush), N (no Stuhl), E (cut list volume and pegs, BTLx valid, IFC
+element per timber, 4 posts IfcColumn, validate clean), R (save, reopen,
+undo, redo). GUI: the panel builds a roof in one undo step, every joint
+Holzer under a Placeholder document default. Found by the FreeCAD checks
+and fixed in the parameters, not the code: a steeper or narrower roof
+lifts the strut's crossing into the head brace's foot (the conflict check
+says so); the sweep sets move the strut foot in. Pictures looked at:
+`docs/images/roof_german_{stuhl,binder,couple,stuhl_long,
+strut_lap_apart,foot}.png` (the Binder section has Bild 5.51's layout).
+
+**OCR.** David has more old books to scan. `~/.local/bin/ocr-book IN.pdf
+[LANGS]` (ocrmypdf, German and Fraktur models in ~/.local/share/tessdata,
+plain PDF output because the PDF/A step's Ghostscript fails here).
+
+**Open:** lying Stuhl (Bild 6.40), Versatz, scarfs in the longitudinal
+timbers, Opderbecke's cog width (which timber's width is meant was not
+settled).

@@ -26,6 +26,10 @@ Profiles
                  978-1900510-45-5. Page numbers are the book's printed
                  page numbers. Where the book is silent the profile falls
                  back to the placeholder value and says so.
+    HOLZER       "Historic German roofs (Holzer)": Holzer, *Statische
+                 Beurteilung historischer Tragwerke* 2, Ernst & Sohn 2015.
+                 Tenon a third of the timber, 24 mm pegs in an undersized
+                 hole (no draw), cogs; falls back to TRADA elsewhere.
 
 Context keys used by the rules (all lengths in mm)
     width, height   the tenon (or first) member's section
@@ -288,7 +292,51 @@ TRADA = Tradition(
     ))
 
 
-TRADITIONS = (TRADA, PLACEHOLDER)
+# ------------------------------------------------------------ Holzer
+# Stefan M. Holzer, Statische Beurteilung historischer Tragwerke, Band 2:
+# Holzkonstruktionen, Ernst & Sohn 2015, ISBN 978-3-433-03058-5. Printed page
+# numbers (PDF page = printed + 4 in David's copy). A survey of historic
+# German (mainly southern, oak and softwood) roof framing for engineers;
+# joint geometry in sections 5.1 (laps), 5.2 (tenons) and 6. Where the book
+# is silent the profile falls back to TRADA and says so.
+HOLZER = Tradition(
+    "Historic German roofs (Holzer)",
+    "Stefan M. Holzer, Statische Beurteilung historischer Tragwerke, Band 2: "
+    "Holzkonstruktionen, Ernst & Sohn 2015, ISBN 978-3-433-03058-5",
+    {
+        "tenon_thickness": Rule(lambda width, **_: width / 3.0, SOURCED,
+                                "tenon about a third of the member's thickness, so about "
+                                "two inches (5 cm), p131"),
+        "peg_diameter": Rule(const(24.0), SOURCED,
+                             "octagonal oak pegs 1 to 1.25 in. (2.4 to about 3 cm), the "
+                             "mean of a large collection nearer 2.4 cm, thinner ones "
+                             "hardly found, p145 (1 to 1.5 in., p124)"),
+        "lap_peg_diameter": Rule(lambda width, **_: min(24.0, width / 4), SOURCED,
+                                 "the same pegs in every lap joint (Blattverbindung), "
+                                 "p145; at most a quarter of the thinner member (chosen cap)"),
+        "drawbore_offset": Rule(const(0.0), SOURCED,
+                                "no draw: the peg is driven into a round hole a little "
+                                "smaller than itself and stays tight by that pressure, "
+                                "also as the oak dries, p124"),
+        "preferred_tie_lap": Rule(const("Cog"), SOURCED,
+                                  "collars cogged (verkämmt) onto the Stuhl plate, p190"),
+    },
+    base=TRADA,
+    notes=(
+        "Rafter foot: until the 19th century usually a plain tenon without a "
+        "Versatz (abgestirnter Zapfen), its end square to the tie's grain, the "
+        "mortise close to the tie end with little timber beyond it, the peg "
+        "often near the tie's top edge, often but not always pegged, p131.",
+        "The oldest rafter roofs lap the rafters to the tie and to each other "
+        "at the apex; the housing in the continuing timber only one or two "
+        "inches deep, p123-124.",
+        "Kopfbänder (head braces) are tenoned with a Versatz at both ends, "
+        "often two pegs at the more acute end, p190-191 (the Versatz is not "
+        "modelled).",
+    ))
+
+
+TRADITIONS = (TRADA, PLACEHOLDER, HOLZER)
 BY_NAME = {t.name: t for t in TRADITIONS}
 NAMES = tuple(t.name for t in TRADITIONS)
 DEFAULT = TRADA.name          # new joints (David, 2026-11-28: TRADA for now)

@@ -89,7 +89,7 @@ footer li{margin-bottom:4px}
 </style>
 </head>
 <body>
-<nav><div class="wrap"><b>Mortise <span>for FreeCAD</span></b><a href="#joints">Joints</a><a href="#traditions">Traditions</a><a href="#braces">Braces</a><a href="#frames">Frames</a><a href="#crucks">Crucks</a><a href="#outputs">Drawings and export</a><a href="#install">Install</a><a href="https://github.com/sandbranch/FreeCAD-Mortise">GitHub</a></div></nav>
+<nav><div class="wrap"><b>Mortise <span>for FreeCAD</span></b><a href="#joints">Joints</a><a href="#traditions">Traditions</a><a href="#braces">Braces</a><a href="#frames">Frames</a><a href="#crucks">Crucks</a><a href="#german">Collar roofs</a><a href="#outputs">Drawings and export</a><a href="#install">Install</a><a href="https://github.com/sandbranch/FreeCAD-Mortise">GitHub</a></div></nav>
 
 <header class="band dark hero"><div class="wrap">
   <div class="top">
@@ -161,7 +161,7 @@ footer li{margin-bottom:4px}
       <tr><td data-l="Joint">English tying joint</td><td data-l="Book">Jowl post, Fig 5.31; tenons and a half dovetail lap, drawbored (p116)</td><td data-l="Used">Jowl on the Member; three pairwise joints; no sizes in the book</td></tr>
     </tbody>
   </table></div>
-  <p class="note" style="margin-top:16px">Where the book gives no number (tusk tenon, laps, scarf lengths, housing depths, cog, dovetail and jowl sizes) the value is marked chosen. A second tradition, Placeholder, keeps files made before traditions existed building exactly as they did.</p>
+  <p class="note" style="margin-top:16px">Where the book gives no number (tusk tenon, laps, scarf lengths, housing depths, cog, dovetail and jowl sizes) the value is marked chosen. A second tradition, Placeholder, keeps files made before traditions existed building exactly as they did. A third, after Holzer's survey of historic German roofs, drives the <a href="#german">collar roofs</a>.</p>
 </div></section>
 
 <section class="band" id="braces"><div class="wrap">
@@ -205,7 +205,7 @@ footer li{margin-bottom:4px}
   <div class="two">
     <div>
       <h2>Cruck frames <span class="wip">Work in progress</span></h2>
-      <p>A cruck truss is two great curved blades, the mirror halves of one tree, rising from the ground to the ridge and carrying the whole roof. <b>Cruck frame</b> builds one of any number of bays from a parameter spreadsheet, like the box frame. Its sources are listed with page numbers in <a href="https://github.com/sandbranch/FreeCAD-Mortise/blob/main/docs/cruck-sources.md">docs/cruck-sources.md</a>: N. W. Alcock, <i>Cruck Construction</i> (CBA 1981), with F. W. B. Charles on cruck carpentry, Richard Law, Jack Sobon, Hugh Ryan and TRADA.</p>
+      <p>A cruck truss is two great curved blades, the mirror halves of one tree, rising from the ground to the ridge and carrying the whole roof. <b>Cruck frame</b> builds one of any number of bays from a parameter spreadsheet, like the box frame. Its sources are listed with page numbers in <a href="https://github.com/sandbranch/FreeCAD-Mortise/blob/main/docs/cruck-sources.md">docs/cruck-sources.md</a>: N. W. Alcock, <i>Cruck Construction</i> (CBA 1981), with F. W. B. Charles on cruck carpentry, Ben Law, Jack Sobon, Carole Ryan and TRADA.</p>
       <p>Each blade is a new kind of timber: a straight foot, a bend at the elbow, a straight head. Joints sit on either straight leg, and one that would reach onto the bend is refused with a message saying what to change. The tie beam and collar are half lapped across the blades and pegged, the pegs scattered rather than in a line, as Charles describes. Purlins are let into the blades' backs, wind braces run between blades and purlins, and common rafters lie on the purlins. Each row of blade feet stands on a sill beam, tenoned and pegged into it, as trusses were reared onto sill-beams to keep the feet level and stop them spreading (Charles, p26).</p>
     </div>
     <figure><img src="img/frame_cruck_2bay.jpg" alt="A two bay cruck frame: three pairs of elbowed blades, tie beams with the wall plates on their ends, collars, purlins, ridge, common rafters and curved wind braces" loading="lazy"><figcaption><b>Two bays, crossed apex, curved wind braces.</b> Sills, plates, purlins and ridge are scarfed just past a truss.</figcaption></figure>
@@ -239,6 +239,23 @@ footer li{margin-bottom:4px}
     <figure><img src="img/frame_cruck_arch.jpg" alt="Two bay arch-braced cruck frame with plates on spurs, sills, purlins, ridge and curved wind braces, rafters hidden" loading="lazy"><figcaption><b>Arch-braced hall</b>, two bays, rafters hidden.</figcaption></figure>
   </div>
   <p class="note" style="margin-top:16px">Work in progress: every generated variant is checked for zero interference between any two timbers, and the cut list gives one line per tree a blade pair is sawn from. Blades taper from the foot to the head through the bend. Not there yet: a saddle or yoke apex still needs a fairly deep ridge; upper, jointed and middle crucks are not built; BTLx exports the blades as plain blanks.</p>
+</div></section>
+
+<section class="band" id="german" style="border-top:1px solid var(--rule)"><div class="wrap">
+  <div class="two">
+    <div>
+      <h2>German collar roofs <span class="wip">Work in progress</span></h2>
+      <p>A <i>Kehlbalkendach</i>: rafter couples close together, each pair standing on its own tie beam and held by a collar, with no ridge and no purlins. <b>Collar roof</b> builds one from a parameter spreadsheet, its defaults the worked example in Stefan M. Holzer, <i>Statische Beurteilung historischer Tragwerke</i> 2 (Ernst &amp; Sohn 2015, pp162-166): 10 m span, 7.50 m high, couples 0.90 m apart, every timber 16/16 except the 24/36 ties. Sources with page numbers in <a href="https://github.com/sandbranch/FreeCAD-Mortise/blob/main/docs/german-roof-sources.md">docs/german-roof-sources.md</a>.</p>
+      <p>Every third couple can be a Binder with a <i>standing Stuhl</i>: two posts on a sill carrying a plate under the collars, Steigstreben parallel to the rafters lapped over the posts, and head braces along the building. The joints follow a new tradition after Holzer: tenons a third of the timber's thickness, 24 mm oak pegs driven into a slightly smaller hole instead of drawbored, cogs where timbers cross.</p>
+    </div>
+    <figure><img src="img/roof_german_stuhl.jpg" alt="A two bay German collar roof: seven rafter couples on their tie beams with collars, two Stuhl walls of posts, sill and plate under the collars, Steigstreben and head braces in the Binders" loading="lazy"><figcaption><b>Two bays, standing Stuhl.</b> Binders every third couple.</figcaption></figure>
+  </div>
+  <div class="grid four" style="margin-top:26px">
+    <figure><img src="img/roof_german_binder.jpg" alt="A Binder seen along the building: rafters on the tie, collar at half height, two posts on a sill carrying the plate under the collar, Steigstreben lapped over the posts" loading="lazy"><figcaption><b>The Binder</b>, after Holzer's Bild 5.51.</figcaption></figure>
+    <figure><img src="img/roof_german_stuhl_long.jpg" alt="The Stuhl wall seen from the side: posts on a sill, the plate on top, head braces, collars cogged onto the plate, ties under the sill" loading="lazy"><figcaption><b>The Stuhl lengthwise</b>, head braces and cogs.</figcaption></figure>
+    <figure><img src="img/roof_german_strut_lap_apart.jpg" alt="A Steigstrebe moved off its Binder: halved where it crosses the post, the housings in post, tie and collar open on the common face" loading="lazy"><figcaption><b>Steigstrebe pulled off</b>: lapped in from the Binder's common face.</figcaption></figure>
+  </div>
+  <p class="note" style="margin-top:16px">Work in progress: every generated variant is checked for zero interference between any two timbers. Not there yet: the lying Stuhl, scarfs in the long timbers, the Versatz on the head braces.</p>
 </div></section>
 
 <section class="band" id="outputs" style="border-top:1px solid var(--rule)"><div class="wrap">
@@ -299,7 +316,7 @@ features.make_joint(beam, post, Through=False, TenonLength=120, Pegs=1)</pre>
   <div>
     <h2>Checked, not assumed</h2>
     <ul>
-      <li>187 pure Python tests of the core, joint types, traditions and BTLx, no FreeCAD needed; headless and GUI suites in FreeCAD 1.1.4, run again on GitHub Actions against the official AppImage.</li>
+      <li>387 pure Python tests of the core, joint types, traditions and BTLx, no FreeCAD needed; headless and GUI suites in FreeCAD 26.3 (Flatpak), run again on GitHub Actions against the official 1.1.4 AppImage.</li>
       <li>Generated frames are rebuilt after spreadsheet edits and checked for zero interference between any two timbers.</li>
       <li>Every BTLx processing is rebuilt from its parameters and compared with the joint's own solid; the files validate against the published schema.</li>
       <li>IFC files are read back with IfcOpenShell and every element's volume and position compared with the FreeCAD timbers.</li>

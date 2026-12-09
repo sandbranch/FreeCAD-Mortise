@@ -668,6 +668,80 @@ class CruckFramePanel(FramePanel):
         return True
 
 
+class GermanRoofPanel(FramePanel):
+    """German collar beam roof generator (german_roofs.py): Stuhl, bays,
+    couples per bay and the main sizes; OK builds the roof in one undo step.
+    All other sizes stay live in the roof's parameter Spreadsheet."""
+
+    def __init__(self, doc):
+        global ACTIVE
+        from . import german_roofs
+        self.doc = doc
+        self.form = QtGui.QWidget()
+        self.form.setWindowTitle("Collar roof")
+        lay = QtGui.QFormLayout(self.form)
+        self.bays = QtGui.QSpinBox()
+        self.bays.setRange(1, 20)
+        self.bays.setValue(2)
+        lay.addRow("Bays (Binder to Binder)", self.bays)
+        self.couples = QtGui.QSpinBox()
+        self.couples.setRange(1, 6)
+        self.couples.setValue(3)
+        lay.addRow("Couple spacings per bay", self.couples)
+        self.stuhl = QtGui.QComboBox()
+        self.stuhl.addItems(list(german_roofs.STUHLS))
+        lay.addRow("Stuhl", self.stuhl)
+        self.wallplates = QtGui.QCheckBox("Ties cogged onto wall plates")
+        self.wallplates.setChecked(True)
+        lay.addRow(self.wallplates)
+        self.headbraces = QtGui.QCheckBox("Head braces between post and plate")
+        self.headbraces.setChecked(True)
+        lay.addRow(self.headbraces)
+        self.stuhl.currentTextChanged.connect(
+            lambda t: self.headbraces.setEnabled(t == "Standing"))
+        self.fields = {}
+        for name in ("Span", "RidgeHeight", "CoupleSpacing", "CollarHeight",
+                     "PostInset", "StrutFoot"):
+            sp = _spin(german_roofs.DEFAULTS[name], 1.0)
+            lay.addRow(name, sp)
+            self.fields[name] = sp
+        note = QtGui.QLabel("Rafter couples on their own tie beams, halved at the apex, "
+                            "with lapped and pegged collars (Holzer 2015, pp123-166). "
+                            "With a standing Stuhl every Binder has two posts on a "
+                            "sill, a plate under the collars, Steigstreben lapped over "
+                            "the posts and head braces. All sizes stay editable in "
+                            "the roof's parameter spreadsheet.")
+        note.setWordWrap(True)
+        lay.addRow(note)
+        self.result = None
+        ACTIVE = self
+
+    def build(self):
+        vals = {k: sp.value() for k, sp in self.fields.items()}
+        self.doc.openTransaction("Collar roof")
+        try:
+            self.result = features.make_german_roof(
+                self.doc, self.bays.value(), self.stuhl.currentText(),
+                self.couples.value(), self.wallplates.isChecked(),
+                self.headbraces.isChecked(), values=vals)
+        except ValueError as e:
+            self.doc.abortTransaction()
+            App.Console.PrintWarning("Mortise: %s\n" % e)
+            return False
+        self.doc.commitTransaction()
+        self.doc.recompute()
+        return True
+
+
+def show_german_roof_panel(doc=None):
+    doc = doc or App.ActiveDocument or App.newDocument()
+    p = GermanRoofPanel(doc)
+    if Gui.Control.activeDialog():
+        Gui.Control.closeDialog()
+    Gui.Control.showDialog(p)
+    return p
+
+
 def show_cruck_panel(doc=None):
     doc = doc or App.ActiveDocument or App.newDocument()
     p = CruckFramePanel(doc)
