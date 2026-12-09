@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mortise for FreeCAD</title>
+<meta name="claude:search" content="The website of Mortise, a free FreeCAD workbench for timber frames joined with mortise and tenon, laps, scarfs and pegs, with joints that follow the timbers. It shows the joint library, the TRADA green oak tradition, compound and curved braces, the box frame generator, the shop drawings, cut list, BTLx and IFC exports, and how to install it. Dark bog-oak bands with pale green-oak and framer's-crayon red accents, and large 3D renders of the joints and frames.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday: a maker's project site, exact about joints and where each number comes from
+   IDEA a framer's layout sheet: bog-oak bands, pale green-oak stock, red crayon marks, numbered plates
+   PICTURE two plates in the first screen: a whole two bay frame and one pegged mortise and tenon
+   COLOUR bog-oak brown ground for bands, white sheets for renders, green oak #d2ad6c support, crayon red accent
+   TYPE Barlow Condensed for titles, Barlow for text (shared with the Dome and Canopy sites)
+   LAYOUT title and key figures across the top, the two plates beneath; phone: title, plates stacked, figures */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#17140f);--ink:light-dark(#1d1915,#ece5da);--mute:light-dark(#625a50,#aea397);--band:#2a211a;--band2:#352a21;--bandink:#f3ece2;--wood:#d2ad6c;--wood2:light-dark(#82561c,#dcb878);--glass:#e5573f;--rule:light-dark(#e5ddd1,#2f2820);--sheet:#ffffff}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Barlow,system-ui,sans-serif;overflow-x:clip}
+img{max-width:100%;display:block}
+a{color:var(--wood2)}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;line-height:1.05;letter-spacing:-.01em;text-wrap:balance;margin:0}
+h1{font-size:clamp(40px,6vw,72px)}
+h2{font-size:clamp(32px,4vw,46px);margin-bottom:14px}
+h3{font-size:24px;margin:0 0 6px}
+p{margin:0 0 14px;max-width:68ch}
+.wrap{max-width:1240px;margin:0 auto}
+.band{padding:clamp(32px,5vw,72px) max(5vw,16px)}
+.dark{background:var(--band);color:var(--bandink)}
+.dark a{color:#e6c88f}
+.dark .mute{color:#c3b8aa}
+.mute{color:var(--mute)}
+nav{position:sticky;top:0;z-index:5;background:var(--band);color:var(--bandink);border-bottom:1px solid #43372c}
+nav .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;padding:10px max(5vw,16px)}
+nav b{font:700 24px "Barlow Condensed",sans-serif;margin-right:auto;color:#fff}
+nav b span{color:var(--wood)}
+nav a{color:#ddd3c6;text-decoration:none;font-weight:500;padding:8px 0}
+nav a:hover,nav a:focus-visible{color:#fff;text-decoration:underline}
+.hero .lede{font-size:19px;max-width:60ch;color:#e0d6c9;margin-top:16px}
+.top{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:28px;align-items:end}
+.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 22px}
+.figs div{border-top:2px solid var(--wood);padding-top:6px}
+.figs div:first-child{border-color:var(--glass)}
+.figs strong{display:block;font:700 34px/1 "Barlow Condensed",sans-serif;color:#fff;white-space:nowrap}
+.figs span{color:#c3b8aa;font-size:14.5px}
+.plates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:34px}
+.plate{background:var(--sheet);border-radius:6px;overflow:hidden;color:#1d1915}
+.plate img{width:100%;aspect-ratio:16/10;object-fit:contain;background:#fff}
+.plate p{margin:0;padding:10px 14px 12px;font-size:15px;max-width:none}
+.plate p b{font-family:"Barlow Condensed",sans-serif;font-size:19px;margin-right:6px;color:#b8371f}
+.btns{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px}
+.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 20px;border-radius:4px;background:var(--wood);color:#1d1915 !important;font-weight:600;text-decoration:none}
+.btn.ghost{background:transparent;color:#f3ece2 !important;border:1.5px solid #7d6e5f}
+.btn:focus-visible{outline:3px solid var(--glass);outline-offset:2px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:clamp(20px,4vw,48px);align-items:start}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:22px}
+.grid.four{grid-template-columns:repeat(4,minmax(0,1fr))}
+figure{margin:0;background:var(--sheet);border:1px solid var(--rule);border-radius:6px;overflow:hidden}
+.dark figure{border-color:#43372c}
+figure img{width:100%;aspect-ratio:16/10;object-fit:contain;background:#fff}
+figure img.top{object-fit:cover;object-position:top}
+figcaption{padding:9px 12px 11px;font-size:14.5px;line-height:1.45;color:#3f3830}
+figcaption b{color:#1d1915}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--rule);vertical-align:top}
+.dark th,.dark td{border-color:#4a3d31}
+th{font-weight:600;font-size:14px;color:var(--mute)}
+.dark th{color:#c3b8aa}
+td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+ul{padding-left:20px;margin:0 0 14px}
+li{margin-bottom:6px;max-width:70ch}
+code{font-size:.92em;background:light-dark(#f4eee4,#2a231c);padding:1px 5px;border-radius:3px;overflow-wrap:anywhere}
+.dark code{background:#3d3127}
+pre{background:#1d1712;color:#ece5da;padding:14px 16px;border-radius:6px;overflow-x:auto;font-size:14px;line-height:1.5}
+.cols{columns:2 300px;column-gap:40px}
+.cols li{break-inside:avoid}
+.note{border-left:3px solid var(--glass);padding:4px 0 4px 14px;color:var(--mute);font-size:15px}
+.dark .note{color:#c3b8aa}
+footer .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:28px}
+footer ul{list-style:none;padding:0}
+footer li{margin-bottom:4px}
+@media(max-width:900px){.top,.two,footer .wrap{grid-template-columns:minmax(0,1fr)}.grid.four{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.plates,.grid,.grid.four{grid-template-columns:minmax(0,1fr)}nav .wrap{gap:0 14px}nav a{font-size:15px}table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.dark .stack tr{border-color:#4a3d31}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right}.stack td::before{content:attr(data-l);text-align:left;color:var(--mute);flex:none;max-width:45%}.dark .stack td::before{color:#c3b8aa}}
+</style>
+</head>
+<body>
+<nav><div class="wrap"><b>Mortise <span>for FreeCAD</span></b><a href="#joints">Joints</a><a href="#traditions">Traditions</a><a href="#braces">Braces</a><a href="#frames">Frames</a><a href="#outputs">Drawings and export</a><a href="#install">Install</a><a href="https://github.com/sandbranch/FreeCAD-Mortise">GitHub</a></div></nav>
+
+<header class="band dark hero"><div class="wrap">
+  <div class="top">
+    <div>
+      <h1>Timber frames whose joints follow the timbers</h1>
+      <p class="lede">A free FreeCAD workbench for timber frames joined with mortise and tenon, laps, scarfs and drawbored pegs. Move, rotate or resize a timber and every joint on it follows, with no broken dependency graph. Joint proportions come from a swappable tradition; the first is UK green oak practice after TRADA.</p>
+      <div class="btns"><a class="btn" href="#install">Install it</a><a class="btn ghost" href="https://github.com/sandbranch/FreeCAD-Mortise">Source on GitHub</a></div>
+    </div>
+    <div class="figs">
+      <div><strong>13</strong><span>joint types, mortise and tenon to compound braces</span></div>
+      <div><strong>4 roofs</strong><span>coupled rafters, principal, king post and queen post trusses</span></div>
+      <div><strong>BTLx 2.3.1</strong><span>and IFC4, shop drawings, cut list, frame report</span></div>
+      <div><strong>LGPL-2.1</strong><span>free to use, change and share</span></div>
+    </div>
+  </div>
+  <div class="plates">
+    <div class="plate"><img src="img/frame_king_trusses.jpg" alt="A two bay oak frame with king post trusses: king posts from tie to ridge, struts to the principals, purlins and curved wind braces"><p><b>1</b>A two bay box frame with king post trusses, made in one step from a parameter spreadsheet.</p></div>
+    <div class="plate"><img src="img/joint_drawbore_pegs.jpg" alt="A mortise and tenon shown assembled and apart, with two drawbored pegs"><p><b>2</b>Mortise and tenon with two drawbored pegs: the tenon's holes sit nearer the shoulder, so the pegs pull it tight.</p></div>
+  </div>
+</div></header>
+
+<section class="band" id="joints"><div class="wrap">
+  <div class="two">
+    <div>
+      <h2>Joints that stay parametric</h2>
+      <p>Each timber is three objects. A <b>Member</b> holds its axis, width, height and roll. A <b>Joint</b> links two Members and reads only their parameters, never a shape or a face. A <b>Timber</b> links its Member and its Joints, and its shape is the final machined timber. Member, Joint, Timber is a strict dependency chain, which is what the abandoned FreeCAD-Timber could not achieve.</p>
+      <p>Select two timbers and run <b>Joint</b>: the workbench works out how they meet and offers only the joint types that fit, with a live preview. Double-click a joint to edit it again, type included.</p>
+      <p>It checks for you: a tenon that would break out of its mortise timber makes the joint invalid with a readable message; colliding tenons, intersecting mortises and a housing wider than its face are reported as warnings.</p>
+    </div>
+    <div class="scroll"><table class="stack">
+      <thead><tr><th>The timbers meet</th><th>Joint types offered</th></tr></thead>
+      <tbody>
+        <tr><td data-l="Meet">End against a side</td><td data-l="Offered">Mortise and tenon (through, blind, housed, pegged), tusk tenon, tee lap, brace tenon, cog, lapped dovetail, notched lap</td></tr>
+        <tr><td data-l="Meet">Crossing</td><td data-l="Offered">Cross lap, cog, lapped dovetail</td></tr>
+        <tr><td data-l="Meet">Corner, ends at an angle</td><td data-l="Offered">End lap</td></tr>
+        <tr><td data-l="Meet">End to end</td><td data-l="Offered">Splayed scarf, halved scarf (face-halved and bladed, edge-halved and bridled, plain), bridle scarf</td></tr>
+        <tr><td data-l="Meet">Side by side</td><td data-l="Offered">None</td></tr>
+      </tbody>
+    </table>
+    <p class="mute" style="margin-top:10px">Also: the compound brace, offered when a brace tenon cannot be made, and the birdsmouth, trench (a purlin let into a principal) that the frame generators use. <b>English tying joint</b> makes the jowl post, plate and tie joints in one step.</p></div>
+  </div>
+  <div class="grid">
+    <figure><img src="img/joint_tusk_tenon.jpg" alt="Tusk tenon assembled and apart, the tenon standing out through the far face with a tapered wedge" loading="lazy"><figcaption><b>Tusk tenon.</b> A through tenon held by a tapered wedge, slope 1 in 12.</figcaption></figure>
+    <figure><img src="img/joint_cross_lap.jpg" alt="Cross lap of two timbers, assembled and apart" loading="lazy"><figcaption><b>Cross lap.</b> Any crossing angle, different depths.</figcaption></figure>
+    <figure><img src="img/joint_scarf.jpg" alt="Splayed scarf with four pegs through the splay, shown apart" loading="lazy"><figcaption><b>Splayed scarf.</b> Length 4 x depth by default, four pegs.</figcaption></figure>
+    <figure><img src="img/joint_bridle_scarf.jpg" alt="Bridle scarf: a tongue on one end in a fork on the other, splayed abutments, two staggered pegs" loading="lazy"><figcaption><b>Bridle scarf</b> (TRADA Fig 5.29a). Tongue and fork, staggered pegs.</figcaption></figure>
+    <figure><img src="img/joint_edge_halved_scarf.jpg" alt="Edge-halved scarf with bridled abutments and three pegs, shown apart" loading="lazy"><figcaption><b>Edge-halved scarf.</b> Bridled abutments, three pegs.</figcaption></figure>
+    <figure><img src="img/joint_cog.jpg" alt="Cog joint: a tie beam over a wall plate, the plate housed around the cog, the tie turned over to show its slot" loading="lazy"><figcaption><b>Cog</b> (Fig 5.27b). A tie beam sitting down over a wall plate.</figcaption></figure>
+  </div>
+</div></section>
+
+<section class="band dark" id="traditions"><div class="wrap">
+  <div class="two">
+    <div>
+      <h2>Proportions from a tradition, with sources</h2>
+      <p>Every automatic value is asked of the joint's <b>Tradition</b>, never read from a table inside the joint type, and every value says whether the source states it as a rule, it was read off a worked example, it is our choice, or it is inherited because the source is silent. Explicit parameters always win.</p>
+      <p><b>TRADA green oak (UK)</b>, the default, follows Ross, Mettem and Holloway, <i>Green oak in construction</i> (TRADA Technology 2007): 19 mm pegs with one peg diameter of timber to the face, a 3 mm drawbore, about 4 % shrinkage across the grain, and one fully dimensioned test joint (Fig AIII.1) for the tenon defaults: 38 mm thick, full depth, 89 mm long.</p>
+      <p>Each joint has its own tradition, so one frame can mix them. Switching changes only the automatic values, in one undo step. The green oak checks warn when a peg has less than one diameter of timber to a face, edge or tenon end, and when shrinkage would use up the drawbore.</p>
+    </div>
+    <figure><img src="img/joint_trada_aiii1.jpg" alt="Section through the TRADA test joint: a 200 mm post, a 150 by 100 beam with a 38 mm full-depth tenon 89 mm long and one 19 mm peg" loading="lazy"><figcaption><b>TRADA test joint, Fig AIII.1.</b> 200 post, 150 x 100 beam, 38 mm tenon 89 long, one 19 mm peg. The tests check the defaults against it.</figcaption></figure>
+  </div>
+  <div class="scroll" style="margin-top:26px"><table class="stack">
+    <thead><tr><th>Joint</th><th>What the book gives</th><th>Used here</th></tr></thead>
+    <tbody>
+      <tr><td data-l="Joint">Mortise and tenon, pegs</td><td data-l="Book">19 mm pegs, edge distance one diameter, 3 mm draw (p48, p52); test joint (p163)</td><td data-l="Used">TRADA defaults and checks</td></tr>
+      <tr><td data-l="Joint">Brace</td><td data-l="Book">Tenon variant, Fig 5.23 (p48); shoulder opens on drying (p55)</td><td data-l="Used">Brace tenon type</td></tr>
+      <tr><td data-l="Joint">Scarfs</td><td data-l="Book">Bridle, side-halved, edge-halved bridled, face-halved bladed; no lengths (p50)</td><td data-l="Used">Halved and bridle scarf types; lengths not sourced</td></tr>
+      <tr><td data-l="Joint">Tie beam to plate</td><td data-l="Book">Lapped dovetail or cog, Fig 5.27; framers prefer the cog (p50)</td><td data-l="Used">Both types; the Joint command picks the cog</td></tr>
+      <tr><td data-l="Joint">English tying joint</td><td data-l="Book">Jowl post, Fig 5.31; tenons and a half dovetail lap, drawbored (p116)</td><td data-l="Used">Jowl on the Member; three pairwise joints; no sizes in the book</td></tr>
+    </tbody>
+  </table></div>
+  <p class="note" style="margin-top:16px">Where the book gives no number (tusk tenon, laps, scarf lengths, housing depths, cog, dovetail and jowl sizes) the value is marked chosen. A second tradition, Placeholder, keeps files made before traditions existed building exactly as they did.</p>
+</div></section>
+
+<section class="band" id="braces"><div class="wrap">
+  <h2>Braces: square, skewed and curved</h2>
+  <p>The <b>brace tenon</b> keeps the brace's full depth, its end cut parallel to the post face and its acute-side edge square to it (TRADA Fig 5.23). The <b>compound brace</b> takes a brace end against a face from any direction, such as a corner brace skewed in plan or a wind brace in a roof slope into an upright purlin: the tenon's cheeks are cut square to the face, so every section of the joint lies inside the one above it and the brace goes in square. <b>Curved braces</b> are grown curved stock along a circular arc, or a straight timber with its soffit cut to an arc (Fig 5.28), with straight ends so any end joint works on them.</p>
+  <div class="grid four">
+    <figure><img src="img/joint_brace_tenon.jpg" alt="Brace tenon in section, assembled and apart: end parallel to the post face, two pegs" loading="lazy"><figcaption><b>Brace tenon</b> (Fig 5.23), two pegs.</figcaption></figure>
+    <figure><img src="img/joint_compound_brace.jpg" alt="A brace skewed in plan, housed 15 mm into a post, two pegs, shown assembled and apart" loading="lazy"><figcaption><b>Skewed in plan</b>, housed 15 mm.</figcaption></figure>
+    <figure><img src="img/joint_compound_wind_brace.jpg" alt="A wind brace in a 40 degree roof plane tenoned into the vertical face of a purlin, one peg" loading="lazy"><figcaption><b>Wind brace</b> into an upright purlin.</figcaption></figure>
+    <figure><img src="img/brace_arched.jpg" alt="An arched brace between a post and a tie beam with brace tenons at both ends" loading="lazy"><figcaption><b>Arched brace</b> (Fig 5.19).</figcaption></figure>
+  </div>
+</div></section>
+
+<section class="band dark" id="frames"><div class="wrap">
+  <div class="two">
+    <div>
+      <h2>Whole frames from a spreadsheet</h2>
+      <p><b>Box frame</b> makes a UK green oak box frame of any number of bays in one undo step: jowl posts, wall plates, a tie beam over each pair of posts joined by the English tying joint, wall braces and tie braces (straight, curved or none), and sills. Every coordinate and size is an expression in a parameter spreadsheet, so editing a cell moves the frame and every joint follows.</p>
+      <p>Plates and sills longer than 6 m (TRADA: 6 to 7 m oak is easily obtained) are made of pieces joined by bridle scarfs, each placed just past a post, clear of the tying joint.</p>
+    </div>
+    <figure><img src="img/frame_box_2bay_curved.jpg" alt="A two bay box frame with curved wall and tie braces, seen from above" loading="lazy"><figcaption><b>Two bays, curved braces.</b> Jowl posts on sills, plates, ties and braces.</figcaption></figure>
+  </div>
+  <div class="scroll" style="margin-top:26px"><table class="stack">
+    <thead><tr><th>Roof</th><th>What it builds</th><th>From</th></tr></thead>
+    <tbody>
+      <tr><td data-l="Roof">Coupled rafters</td><td data-l="Builds">Rafter pairs birdsmouthed over the plates, halved at the apex, a lapped collar</td><td data-l="From">no figure cited</td></tr>
+      <tr><td data-l="Roof">Principal trusses</td><td data-l="Builds">Principals tenoned into the tie, purlins trenched into their backs, a seated ridge, common rafters, wind braces</td><td data-l="From">TRADA p46, p78, p116</td></tr>
+      <tr><td data-l="Roof">King post trusses</td><td data-l="Builds">King post from tie to ridge with the ridge in a slot in its head, struts to the principals</td><td data-l="From">TRADA Fig 5.35, 5.37a</td></tr>
+      <tr><td data-l="Roof">Queen post trusses</td><td data-l="Builds">Two queen posts under the purlins, a straining beam, struts</td><td data-l="From">TRADA Fig 5.36</td></tr>
+    </tbody>
+  </table></div>
+  <div class="grid">
+    <figure><img src="img/frame_principal_trusses.jpg" alt="Two bay frame with principal trusses, purlins on the principals' backs, a ridge and common rafters" loading="lazy"><figcaption><b>Principal trusses</b> with purlins, ridge and common rafters.</figcaption></figure>
+    <figure><img src="img/frame_queen_trusses.jpg" alt="Two bay frame with queen post trusses, straining beams, struts and purlins" loading="lazy"><figcaption><b>Queen post trusses.</b> Two posts per tie, straining beams.</figcaption></figure>
+    <figure><img src="img/roof_king_section.jpg" alt="One king post truss seen along the building: king post, principals, struts and the tie beam" loading="lazy"><figcaption><b>King post truss</b>, seen along the building.</figcaption></figure>
+  </div>
+  <p class="note" style="margin-top:16px">The book gives no truss dimensions: every size, level and depth in the roofs is chosen, and sits in a spreadsheet cell you can change.</p>
+</div></section>
+
+<section class="band" id="outputs"><div class="wrap">
+  <div class="two">
+    <div>
+      <h2>From model to workshop</h2>
+      <p><b>Shop drawings</b> give a TechDraw page per timber on an A3 template with a title block. The four long faces are drawn as the BTLx reference sides, the timber rolled about its axis from view to view as a framer rolls it on the trestles, so the start end is at the left in every view. Running dimensions go from the start end to every shoulder, mortise end and peg hole; close labels step out onto further rows and never overlap. Pages export to DXF headless.</p>
+      <p>The dimensions are one SVG overlay per page rather than one object per value: a document with the 18 pages of a one bay frame opens in about 2 s instead of 18 s.</p>
+    </div>
+    <figure><img src="img/shop_post_techdraw.jpg" alt="Shop drawing of a jowl post at 1:20: two faces with running dimensions to the tenons, plate notch and brace mortises, and a title block" loading="lazy"><figcaption><b>Jowl post, 1:20.</b> Running dimensions in staircase rows.</figcaption></figure>
+  </div>
+  <div class="scroll" style="margin-top:26px"><table class="stack">
+    <thead><tr><th>Output</th><th>What you get</th></tr></thead>
+    <tbody>
+      <tr><td data-l="Output">Cut list</td><td data-l="Gives">A line per timber with section, stock length including tenons, laps and scarf blades, and its joints; pegs and wedges; totals per section and timber volume. A spreadsheet and a CSV.</td></tr>
+      <tr><td data-l="Output">Frame report</td><td data-l="Gives">One HTML page: summary, every warning, an isometric overview, the cut list, and per joint type the rules it asked the tradition for, each marked sourced, example, chosen or inherited.</td></tr>
+      <tr><td data-l="Output">BTLx 2.3.1</td><td data-l="Gives">Timber CNC exchange: end cuts, tenons and mortises, laps, housings, birdsmouths, simple scarfs and peg drillings. What it cannot export yet is listed per part.</td></tr>
+      <tr><td data-l="Output">IFC4</td><td data-l="Gives">Through IfcOpenShell: posts, beams and members with their machined shape, wood material and section; pegs and wedges as fasteners; joints as connections; the frame as an assembly.</td></tr>
+    </tbody>
+  </table></div>
+  <div class="grid">
+    <figure><img src="img/shop_girt_techdraw.jpg" alt="Shop drawing of a girt: four reference sides, overall 1978, running dimensions to the tenon shoulders and peg holes" loading="lazy"><figcaption><b>Girt.</b> Four reference sides, overall 1978.</figcaption></figure>
+    <figure><img src="img/shop_curved_brace_techdraw.jpg" alt="Shop drawing of a curved brace with tenons at both ends, peg holes and running dimensions" loading="lazy"><figcaption><b>Curved brace.</b> Tenons at both ends, peg holes.</figcaption></figure>
+    <figure><img class="top" src="img/frame_report.jpg" alt="Frame report page: summary tiles for timbers, joints, pegs and oak volume, no warnings, and an isometric overview" loading="lazy"><figcaption><b>Frame report.</b> Summary, warnings, overview, cut list.</figcaption></figure>
+  </div>
+</div></section>
+
+<section class="band dark" id="install"><div class="wrap two">
+  <div>
+    <h2>Install and use</h2>
+    <p>Clone (or symlink) the repository into your FreeCAD user <code>Mod</code> directory and restart FreeCAD; in FreeCAD's Python console, <code>App.getUserAppDataDir()</code> shows where that lives. Then switch to the <b>Mortise</b> workbench. Tested on FreeCAD 1.1.4.</p>
+    <pre>git clone https://github.com/sandbranch/FreeCAD-Mortise.git</pre>
+    <p>Everything is scriptable too:</p>
+    <pre>from freecad.mortise import features
+post = features.make_timber((0, 0, 0), (0, 0, 3000), 200, 200, label="Post")
+beam = features.make_timber((2000, 0, 2500), (0, 0, 2500), 150, 200, label="Beam")
+features.make_joint(beam, post, Through=False, TenonLength=120, Pegs=1)</pre>
+  </div>
+  <div>
+    <h3>Commands</h3>
+    <ul>
+      <li><b>New timber</b>: from a line, an edge or two picked points, with a live preview.</li>
+      <li><b>Joint</b>: two timbers, only the joint types that fit.</li>
+      <li><b>Mortise and tenon</b>: the tenon timber first, then the mortise timber.</li>
+      <li><b>English tying joint</b>: jowl post, wall plate and tie beam at once.</li>
+      <li><b>Joint tradition...</b>: the tradition new joints start with.</li>
+      <li><b>Box frame...</b>: a whole frame.</li>
+      <li><b>Cut list</b>, <b>Frame report</b>, <b>Shop drawings</b>.</li>
+      <li><b>Export BTLx</b>, <b>Export IFC</b>.</li>
+      <li><b>Repair joint links</b>: normally never needed.</li>
+    </ul>
+    <p class="mute">Documents saved by older versions open with the same timbers.</p>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap two">
+  <div>
+    <h2>Checked, not assumed</h2>
+    <ul>
+      <li>187 pure Python tests of the core, joint types, traditions and BTLx, no FreeCAD needed; headless and GUI suites in FreeCAD 1.1.4, run again on GitHub Actions against the official AppImage.</li>
+      <li>Generated frames are rebuilt after spreadsheet edits and checked for zero interference between any two timbers.</li>
+      <li>Every BTLx processing is rebuilt from its parameters and compared with the joint's own solid; the files validate against the published schema.</li>
+      <li>IFC files are read back with IfcOpenShell and every element's volume and position compared with the FreeCAD timbers.</li>
+      <li>Documents saved by eight earlier commits rebuild with the same volume, bounding box and centre of mass.</li>
+    </ul>
+  </div>
+  <div>
+    <h2>Not done yet</h2>
+    <ul>
+      <li>BTLx does not yet export brace and oblique tenons, compound braces, lapped dovetails, notched laps, bladed and bridled scarfs, jowls or curved parts; the BTLx files have not been read by a machine or a BTLx viewer.</li>
+      <li>One sourced tradition so far, TRADA green oak.</li>
+      <li>Rectangular timbers only; gable roofs only.</li>
+      <li>Joint detail pages on the shop drawings are started, not finished.</li>
+      <li>A curved brace takes joints at its ends only; the king post's flared head is not modelled.</li>
+    </ul>
+    <p class="note">Cut list lengths are finished sizes: add your own allowance for trimming and green oak over-length.</p>
+  </div>
+</div></section>
+
+<footer class="band dark"><div class="wrap">
+  <div>
+    <h3>Mortise for FreeCAD</h3>
+    <p class="mute">LGPL-2.1-or-later, matching FreeCAD. Source, issues and documentation on <a href="https://github.com/sandbranch/FreeCAD-Mortise">GitHub</a>.</p>
+  </div>
+  <div>
+    <h3>The family of workbenches by sandbranch</h3>
+    <ul class="mute">
+      <li><a href="https://sandbranch.github.io/FreeCAD-Dome/">Dome</a>: geodesic dome frameworks and timber dome houses.</li>
+      <li><a href="https://sandbranch.github.io/FreeCAD-Canopy/">Canopy</a>: treehouse platforms and tree houses among one to four trees.</li>
+      <li><b>Mortise</b> (this site): timber framing joinery with joints that stay parametric.</li>
+      <li><a href="https://sandbranch.github.io/FreeCAD-Knut/">Knut</a>: stacked log walls with corner notches and lateral grooves.</li>
+      <li><a href="https://sandbranch.github.io/FreeCAD-Freehand/">Freehand</a>: push and pull faces directly, written as ordinary features.</li>
+      <li><a href="https://sandbranch.github.io/FreeCAD-Formrelax/">Formrelax</a>: CAD-independent form finding by dynamic relaxation for chains, cable nets and membranes.</li>
+      <li><a href="https://sandbranch.github.io/FreeCAD-Paperfold/">Paperfold</a>: in progress, parametric packaging dielines from the FEFCO and ECMA style codes.</li>
+      <li><a href="https://sandbranch.github.io/FreeCAD-Snapcheck/">Snapcheck</a>: a small macro that checks snap-fit joints against published plastic strain limits.</li>
+    </ul>
+  </div>
+</div></footer>
+</body>
+</html>
