@@ -51,7 +51,7 @@ scarf yet.
 from . import core, frames, traditions
 from .frames import JointDef, MemberDef, _mul, _sum, p
 
-STUHLS = ("Standing", "None")
+STUHLS = ("Standing", "Lying", "None")
 TRADITION = traditions.HOLZER.name
 
 PARAMS = (
@@ -94,6 +94,25 @@ PARAMS = (
                               "(chosen)"),
     ("HeadBraceWidth", 160.0, "head brace thickness"),
     ("HeadBraceDepth", 160.0, "head brace depth"),
+    ("LyingGap", 20.0, "lying Stuhl: air gap between the Binder rafter's underside "
+                       "and the post's back (Holzer p187: the rafter often lies "
+                       "directly on the post, sometimes with an air gap; 20 chosen)"),
+    ("LyingPostWidth", 200.0, "lying Stuhl post thickness (p220: 20/30, strong "
+                              "timbers usual)"),
+    ("LyingPostDepth", 300.0, "lying Stuhl post depth"),
+    ("SpannriegelDrop", 100.0, "Spannriegel top below the plate's underside (chosen: "
+                               "the plate sits on the post head; Holzer only keeps "
+                               "Spannriegel and collar apart, p220)"),
+    ("SpannriegelWidth", 160.0, "Spannriegel thickness"),
+    ("SpannriegelDepth", 160.0, "Spannriegel depth"),
+    ("KneeBraceFoot", 2400.0, "lying Stuhl head brace: its axis meets the post axis at "
+                              "this height (Bild 6.40: about 2.6 m; chosen lower with "
+                              "the lower Spannriegel)"),
+    ("KneeBraceHead", 4000.0, "lying Stuhl head brace: its axis meets the Spannriegel "
+                              "axis this far from the foot point (Bild 6.40: about "
+                              "4.0 m)"),
+    ("KneeBraceWidth", 160.0, "lying Stuhl head brace thickness"),
+    ("KneeBraceDepth", 160.0, "lying Stuhl head brace depth"),
     ("LongOverhang", 300.0, "wall plates, sill and plate past the end couples "
                             "(chosen)"),
 )
@@ -125,6 +144,8 @@ def collar_roof(bays=2, stuhl="Standing", couples=3, wallplates=True, headbraces
     vals.update(values or {})
     if stuhl == "Standing":
         _check_stuhl(vals)
+    elif stuhl == "Lying":
+        _check_lying(vals)
     members, joints = [], []
     span, half = p("Span"), "%s / 2" % p("Span")
     t = "(%s / (%s))" % (p("RidgeHeight"), half)          # tan(pitch)
@@ -174,6 +195,23 @@ def collar_roof(bays=2, stuhl="Standing", couples=3, wallplates=True, headbraces
             members.append(MemberDef("WallPlate" + sn, (x_lo, my(p("WallPlateInset")), z_wp),
                                      (x_hi, my(p("WallPlateInset")), z_wp),
                                      p("WallPlateWidth"), p("WallPlateHeight"), role="plate"))
+    # lying Stuhl: posts parallel to the rafters, LyingGap under them; the plate
+    # centred on the post axis half a tenon above its underside, so the
+    # short tenon turned along the plate stays inside its width
+    # the post's axis meets the tie top this far in from the foot point
+    lying_foot = "(%s / 2 + %s / 2 + %s) / %s" % (p("RafterDepth"), p("LyingPostDepth"),
+                                                  p("LyingGap"), sin_)
+
+    def y_lying(z):
+        return _sum(lying_foot, "(%s) / %s" % (z, t))
+
+    z_sr = _sum(z_plate_bot, "-" + p("SpannriegelDrop"), "-%s / 2" % p("SpannriegelDepth"))
+    if stuhl == "Lying":
+        for sn, my in sides:
+            y = my(y_lying(_sum(z_plate_bot, "30")))
+            members.append(MemberDef("StuhlPlate" + sn, (x_lo, y, z_plate),
+                                     (x_hi, y, z_plate), p("PlateWidth"),
+                                     p("PlateHeight"), role="plate"))
     if stuhl == "Standing":
         for sn, my in sides:
             y = my(p("PostInset"))
@@ -186,7 +224,7 @@ def collar_roof(bays=2, stuhl="Standing", couples=3, wallplates=True, headbraces
     # ---- couples
     for i in range(n_couples):
         x = _mul(i, p("CoupleSpacing"))
-        binder = stuhl == "Standing" and i % couples == 0
+        binder = stuhl != "None" and i % couples == 0
         tie, col = "Tie%d" % i, "Collar%d" % i
         ra, rb = "Rafter%dA" % i, "Rafter%dB" % i
         xt = _sum(x, tie_dx)
@@ -209,9 +247,14 @@ def collar_roof(bays=2, stuhl="Standing", couples=3, wallplates=True, headbraces
                 joints.append(JointDef(tie + "Wall" + sn, tie, "WallPlate" + sn, dict(cog)))
             if stuhl == "Standing":
                 joints.append(JointDef(tie + "Sill" + sn, "StuhlSill" + sn, tie, dict(cog)))
+            if stuhl != "None":
                 joints.append(JointDef(col + "Plate" + sn, col, "StuhlPlate" + sn,
                                        dict(cog)))
         if not binder:
+            continue
+        if stuhl == "Lying":
+            _lying_binder(i, x, tie, sides, members, joints, headbraces, y_lying, z_sr,
+                          z_plate_bot, foot, lying_foot)
             continue
         # ---- Binder: posts, Steigstreben, head braces
         for sn, my in sides:
@@ -254,6 +297,77 @@ def collar_roof(bays=2, stuhl="Standing", couples=3, wallplates=True, headbraces
     for j in joints:
         j.params.setdefault("Tradition", TRADITION)
     return members, joints, []
+
+
+def _lying_binder(i, x, tie, sides, members, joints, headbraces, y_lying, z_sr,
+                  z_plate_bot, foot, lying_foot):
+    """A Binder's lying Stuhl (Holzer Bild 6.40): two posts lying parallel to
+    the rafters, each tenoned into the tie and up into the plate, a level
+    Spannriegel tenoned between them under the plate, head braces from the
+    posts to the Spannriegel. The post's foot tenon is not pegged (p187);
+    the Spannriegel's tenon runs through a slot in the post head, a third of
+    the post thick, pegged (p189), 36 / sin(pitch) along it since it enters
+    at the pitch off square."""
+    # into the plate's underside at the pitch: a short tenon turned along
+    # the plate, so it stays inside the plate's width; too short to keep a
+    # 24 mm peg's relish, so unpegged (chosen; the collars cogged on top hold
+    # the plate down)
+    # Thickness 60, not the tradition's third (67): across a 160 plate the
+    # sloping tenon drifts 34 mm over its 60 mm and a third breaks out
+    up = {"JointType": "MortiseTenon", "Through": False, "Pegs": 0,
+          "TenonAlign": "Mortise member axis", "TenonLength": 60.0, "Thickness": 60.0}
+    brace = {"JointType": "BraceTenon", "Pegs": 1}
+    post_foot = dict(foot, Pegs=0)
+    sr_tenon = dict(foot, Through=True)
+    sr = "Spannriegel%d" % i
+    ya, yb = sides[0][1](y_lying(z_sr)), sides[1][1](y_lying(z_sr))
+    members.append(MemberDef(sr, (x, ya, z_sr), (x, yb, z_sr), p("SpannriegelWidth"),
+                             p("SpannriegelDepth"), role="strut"))
+    for sn, my in sides:
+        post = "Post%d%s" % (i, sn)
+        members.append(MemberDef(post, (x, my(lying_foot), "0"),
+                                 (x, my(y_lying(z_plate_bot)), z_plate_bot),
+                                 p("LyingPostWidth"), p("LyingPostDepth"), role="post"))
+        joints.append(JointDef(post + "Foot", post, tie, post_foot))
+        joints.append(JointDef(post + "Head", post, "StuhlPlate" + sn, dict(up)))
+        joints.append(JointDef(sr + sn, sr, post, dict(sr_tenon)))
+        if headbraces:
+            kb = "KneeBrace%d%s" % (i, sn)
+            members.append(MemberDef(kb, (x, my(y_lying(p("KneeBraceFoot"))),
+                                          p("KneeBraceFoot")),
+                                     (x, my(p("KneeBraceHead")), z_sr),
+                                     p("KneeBraceWidth"), p("KneeBraceDepth"), role="brace"))
+            joints.append(JointDef(kb + "Foot", kb, post, dict(brace)))
+            joints.append(JointDef(kb + "Head", kb, sr, dict(brace)))
+
+
+def _check_lying(v):
+    """Refuse a lying Stuhl that cannot be built: the post must stay clear
+    of the rafter above it, and its plate under the collar."""
+    tn = v["RidgeHeight"] / (v["Span"] / 2)
+    sin_ = tn / (1 + tn * tn) ** 0.5
+    if v["LyingGap"] < 0:
+        raise ValueError("the lying Stuhl post would run into the rafter above it: "
+                         "LyingGap at least 0")
+    foot = (v["RafterDepth"] / 2 + v["LyingPostDepth"] / 2 + v["LyingGap"]) / sin_
+    z_top = v["CollarHeight"] - v["CollarDepth"] / 2 + v["CogDepth"]
+    z_mid = z_top - v["PlateHeight"] / 2
+    plate_out = foot + (z_mid - v["PlateHeight"] / 2 + 30) / tn - v["PlateWidth"] / 2
+    rafter_in = z_top / tn + v["RafterDepth"] / 2 / sin_
+    if plate_out < rafter_in:
+        raise ValueError("the lying Stuhl plate runs into the rafters: LyingGap at "
+                         "least %.0f" % (v["LyingGap"] + (rafter_in - plate_out) * sin_))
+    # the post's end is square to its axis, so at its inner face the post
+    # stops (depth / 2) cos(pitch) under the plate: the Spannriegel's tenon
+    # must enter below that
+    cos_ = 1 / (1 + tn * tn) ** 0.5
+    need = v["LyingPostDepth"] / 2 * cos_ + 5
+    if v["SpannriegelDrop"] < need:
+        raise ValueError("the Spannriegel's tenon would reach above the post's head: "
+                         "SpannriegelDrop at least %.0f" % need)
+    if v["KneeBraceHead"] >= v["Span"] / 2:
+        raise ValueError("the head braces would meet past the middle: KneeBraceHead "
+                         "under %.0f" % (v["Span"] / 2))
 
 
 def _check_stuhl(v):

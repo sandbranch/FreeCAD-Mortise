@@ -97,6 +97,22 @@ def main(f):
     f.write("%s\n" % shot("roof_german_foot", foot, (1, -0.8, 0.5), extra=pegs_of(js),
                           size=(1100, 900), clip=((2400, -500, -600), (3000, 1500, 900))))
     App.closeDocument(d.Name)
+    # lying Stuhl (Bild 6.40)
+    d = App.newDocument("germanlying")
+    _g, _s, ts, js = features.make_german_roof(d, bays=2, stuhl="Lying")
+    d.recompute()
+    f.write("%s\n" % shot("roof_german_lying", list(ts.values()), (1, 1.6, -0.8)))
+    binder = [t for n, t in ts.items() if n.endswith(("3A", "3B", "3"))] + \
+        [t for n, t in ts.items() if n.startswith(("WallPlate", "StuhlPlate"))]
+    f.write("%s\n" % shot("roof_german_lying_binder", binder, (-1, 0, 0),
+                          extra=pegs_of(js), size=(1300, 1000),
+                          clip=((2450, -600, -700), (2950, 10600, 7700))))
+    head = [ts[n] for n in ("Post3A", "Spannriegel3", "KneeBrace3A", "StuhlPlateA",
+                            "Collar3", "Rafter3A", "Collar2", "Collar4")]
+    f.write("%s\n" % shot("roof_german_lying_head", head, (1, -0.9, 0.35),
+                          extra=pegs_of(js), size=(1200, 1000),
+                          clip=((1700, 1700, 2000), (3700, 4400, 4200))))
+    App.closeDocument(d.Name)
 
 
 def finish():

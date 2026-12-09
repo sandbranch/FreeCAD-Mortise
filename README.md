@@ -280,15 +280,23 @@ with a standing Stuhl (Bild 5.51): two posts tenoned into a sill and a
 plate, both cogged to every tie and collar they cross, Steigstreben
 parallel to the rafters lapped onto the tie, over the post and onto the
 collar, from the Binder's common face (Bundseite), and head braces from
-the posts to the plate. Every joint records the Holzer tradition. Not yet:
-the lying Stuhl, scarfs in the longitudinal timbers, the Versatz on the
-head braces.
+the posts to the plate. With `stuhl="Lying"` (Holzer Bild 6.40, pp186-189)
+the Binder has instead two 20/30 posts lying just under its rafters
+(`LyingGap`), tenoned into the tie and carrying the plate on their heads, a
+Spannriegel between them under the plate (its tenon through a slot in
+each post, pegged) and head braces from the posts to the Spannriegel; the
+floor stays free of posts. Every joint records the Holzer tradition. Not
+yet: pentagonal sill and plate of the canonical lying Stuhl, its wind
+bracing, scarfs in the longitudinal timbers, the Versatz on the head
+braces.
 
 | **Collar roof with a standing Stuhl, two bays** | **The Binder seen along the building (cf. Holzer Bild 5.51)** |
 |---|---|
 | ![Two bay German collar roof: seven rafter couples on their tie beams with collars, two Stuhl walls of posts, sill and plate under the collars, Steigstreben and head braces in the Binders](docs/images/roof_german_stuhl.png) | ![Binder: rafters on the tie, collar at half height, two posts on a sill carrying the plate under the collar, Steigstreben parallel to the rafters lapped over the posts, wall plates under the tie](docs/images/roof_german_binder.png) |
 | **The Stuhl lengthwise** | **Steigstrebe pulled off its post along the building** |
 | ![Stuhl wall: three posts on a sill, the plate on top, head braces from the posts to the plate, collars cogged onto the plate, ties cogged under the sill](docs/images/roof_german_stuhl_long.png) | ![The Steigstrebe moved off the Binder: halved where it crosses the post, the housings in post, tie and collar open on the common face](docs/images/roof_german_strut_lap_apart.png) |
+| **Lying Stuhl, two bays** | **A lying Stuhl Binder (cf. Holzer Bild 6.40)** |
+| ![Two bay collar roof with a lying Stuhl: in every third couple two posts lie under the rafters, plates on their heads under the collars, Spannriegel and head braces between them](docs/images/roof_german_lying.png) | ![Lying Stuhl Binder: posts parallel to and just under the rafters from the tie to the plate, a level Spannriegel between them under the plate, head braces from the posts to it, the collar above](docs/images/roof_german_lying_binder.png) |
 
 Cut list (**Mortise > Cut list**, or `features.cut_list(doc)`,
 `make_cut_list_sheet(doc)`, `write_cut_list_csv(doc, path)`): one line per

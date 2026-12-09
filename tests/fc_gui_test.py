@@ -959,6 +959,27 @@ def run_german(chk):
     doc.recompute()
     chk(not [o for o in doc.Objects if features.is_type(o, features.Timber)],
         "undo removes the roof")
+    # lying Stuhl from the panel
+    Gui.runCommand("Mortise_GermanRoof")
+    Gui.updateGui()
+    gp = taskpanels.ACTIVE
+    gp.stuhl.setCurrentText("Lying")
+    chk(gp.headbraces.isEnabled(), "lying Stuhl: head braces enabled")
+    gp.bays.setValue(1)
+    gp.couples.setValue(2)
+    gp.fields["LyingGap"].setValue(60)
+    gp.accept()
+    Gui.updateGui()
+    ts = [o for o in doc.Objects if features.is_type(o, features.Timber)]
+    chk(doc.getObject("Spannriegel0") is not None and doc.getObject("KneeBrace2B")
+        is not None and doc.getObject("StuhlSillA") is None,
+        "lying Stuhl made: %d timbers" % len(ts))
+    import math
+    sin_p = math.sin(math.atan(7500 / 5000))
+    chk(abs(doc.getObject("Post0A").Member.Start.y - (80 + 150 + 60) / sin_p) < 1e-6,
+        "LyingGap from the panel")
+    chk(fc.recompute(log, doc, "german lying gui"), "clean")
+    chk(not [t.Label for t in ts if t.Warnings], "lying: no warnings")
     App.closeDocument(doc.Name)
 
 

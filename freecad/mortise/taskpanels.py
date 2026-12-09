@@ -694,14 +694,14 @@ class GermanRoofPanel(FramePanel):
         self.wallplates = QtGui.QCheckBox("Ties cogged onto wall plates")
         self.wallplates.setChecked(True)
         lay.addRow(self.wallplates)
-        self.headbraces = QtGui.QCheckBox("Head braces between post and plate")
+        self.headbraces = QtGui.QCheckBox("Head braces (to the plate, or to the Spannriegel)")
         self.headbraces.setChecked(True)
         lay.addRow(self.headbraces)
         self.stuhl.currentTextChanged.connect(
-            lambda t: self.headbraces.setEnabled(t == "Standing"))
+            lambda t: self.headbraces.setEnabled(t != "None"))
         self.fields = {}
         for name in ("Span", "RidgeHeight", "CoupleSpacing", "CollarHeight",
-                     "PostInset", "StrutFoot"):
+                     "PostInset", "StrutFoot", "LyingGap"):
             sp = _spin(german_roofs.DEFAULTS[name], 1.0)
             lay.addRow(name, sp)
             self.fields[name] = sp
@@ -709,7 +709,10 @@ class GermanRoofPanel(FramePanel):
                             "with lapped and pegged collars (Holzer 2015, pp123-166). "
                             "With a standing Stuhl every Binder has two posts on a "
                             "sill, a plate under the collars, Steigstreben lapped over "
-                            "the posts and head braces. All sizes stay editable in "
+                            "the posts and head braces (PostInset, StrutFoot). A lying "
+                            "Stuhl has two posts lying just under the rafters (LyingGap), "
+                            "a Spannriegel between their heads and head braces. All "
+                            "sizes stay editable in "
                             "the roof's parameter spreadsheet.")
         note.setWordWrap(True)
         lay.addRow(note)

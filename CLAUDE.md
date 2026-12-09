@@ -2417,3 +2417,60 @@ plain PDF output because the PDF/A step's Ghostscript fails here).
 **Open:** lying Stuhl (Bild 6.40), Versatz, scarfs in the longitudinal
 timbers, Opderbecke's cog width (which timber's width is meant was not
 settled).
+
+### Step 4, piece 23 (2026-12-10): lying Stuhl (liegender Stuhl)
+
+Book first: Holzer pp186-189 and p200 (text) and p220 (Bild 6.40 rendered
+at 500 dpi, measured on its own dimension chain); rows in
+`docs/german-roof-sources.md`. The canonical lying Stuhl has pentagonal
+sill and plate so the post bears square on both (p186); the post's foot
+tenon is not pegged and the Binder rafter often lies directly on the
+post, sometimes with an air gap (p187); the Spannriegel's tenon sits in a
+vertical slot through the post head, two pieces of a third of the post
+left beside it, usually pegged, with a Versatz (p189); later economy
+forms leave out the Spannriegel or the pentagonal sill (p200). Bild 6.40:
+same roof as Bild 5.51, posts 20/30, Spannriegel with the collar 0.25 m
+above it (not touching), head braces from the post to the Spannriegel.
+
+**Built** (`collar_roof(stuhl="Lying")`, `STUHLS` gained "Lying", panel
+combo and a `LyingGap` field): per Binder two posts parallel to the
+rafters, `LyingGap` 20 under the Binder rafter (the post's foot point
+follows pitch and sizes as an expression), foot M&T into the tie
+without a peg, a 60 x 60 turned unpegged tenon up into the plate (the 300
+post meets the 160 plate over about 360 mm; across the plate the sloping
+tenon drifts 34 mm, so the tradition's third, 67, breaks out; the plate
+is centred on the post axis 30 above its underside), the plate cogged
+under every collar, a level Spannriegel `SpannriegelDrop` 100 under the
+plate with a through tenon (a third of its thickness) and one 24 mm peg
+into each post, head braces (BraceTenon) from `KneeBraceFoot` 2400 on the
+post to `KneeBraceHead` 4000 on the Spannriegel. Economy form: no sill.
+Why not Bild 6.40's 0.50 m foot: its system line, taken literally, puts
+the 30 deep post into the rafter (139 mm between axes at 3.50 m against
+230 needed); with 0.50 m and a parallel post the gap is 186, larger than
+Holzer's description. Refusals: LyingGap below 0, the plate running into
+the rafters, a Spannriegel whose tenon would reach above the post's head
+(the post's end is square to its axis, so the box stops (depth / 2)
+cos(pitch) = 83 under the plate at the inner face: 88 at least), head
+braces meeting past the middle (an 8 m span needs its own
+KneeBraceHead).
+
+**Verification (2026-12-10, Flatpak 26.3.0):** pytest 437 passed
+(`test_german_roofs.py` 120: 18 lying variants and 12 lying parameter
+sets x 3 bay counts with zero plan errors, conflicts and warnings,
+including LyingGap 0 and 150 and SpannriegelDrop 89; Bild 6.40 geometry:
+axis distance to the rafter == half depths + gap, plate on the heads,
+Spannriegel under the plate, collar clear, head braces, unpegged foot,
+Spannriegel tenon a third and pegged; refusals). `run_freecad_tests.sh
+german` new L: two bays, 47 timbers, 93 joints; defaults and edits
+LyingGap 120, SpannriegelDrop 140, KneeBraceFoot 2200, RidgeHeight 8500,
+CollarHeight 4000: clean recompute, members where the layout puts them,
+valid single solids, zero interference between any two timbers, no
+warnings, bookkeeping (diff under 1e-4 mm^3), each post above the
+plate's underside == its head tenon on the OCCT shapes, Spannriegel
+clear of the collar; refusal. GUI: Lying from the panel keeps head
+braces enabled, LyingGap from the panel. Pictures looked at:
+`docs/images/roof_german_lying.png`, `roof_german_lying_binder.png`.
+
+**Open:** pentagonal sill and plate (needs a non-rectangular member
+section), two wall plates per side (p187), the Spannriegel's Versatz,
+the lying Stuhl's lengthwise bracing.

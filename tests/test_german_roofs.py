@@ -13,7 +13,7 @@ VARIANTS = [(b, st, cp, wp, hb)
             for b, st, cp, wp, hb in itertools.product((1, 2, 3), german_roofs.STUHLS,
                                                        (2, 3, 4), (True, False),
                                                        (True, False))
-            if st == "Standing" or hb]
+            if st != "None" or hb]
 
 OTHER_PARAMETERS = [
     {"Span": 8000, "RidgeHeight": 6000, "CollarHeight": 3000, "PostInset": 2240,
@@ -30,6 +30,26 @@ OTHER_PARAMETERS = [
 ]
 
 
+# lying Stuhl: the sets above where they apply, plus its own parameters
+LYING_PARAMETERS = [
+    {"Span": 8000, "RidgeHeight": 6000, "CollarHeight": 3000, "KneeBraceFoot": 1900,
+     "KneeBraceHead": 3200},
+    {"RidgeHeight": 8500},
+    {"RidgeHeight": 6500},
+    {"CoupleSpacing": 1000, "TieOverhang": 300},
+    {"RafterDepth": 180, "CollarDepth": 180, "TieDepth": 320},
+    {"CogDepth": 30},
+    {"CollarHeight": 4000},
+    {"KneeBraceFoot": 2200, "KneeBraceHead": 3600},
+    {"LyingGap": 0},
+    {"LyingGap": 150},
+    {"SpannriegelDrop": 89},
+    {"LyingPostWidth": 180, "LyingPostDepth": 260},
+    {"Span": 9000, "RidgeHeight": 8000, "CoupleSpacing": 1000, "CollarHeight": 3500,
+     "CogDepth": 30, "KneeBraceHead": 3800},
+]
+
+
 @pytest.mark.parametrize("variant", VARIANTS, ids=lambda v: "-".join(map(str, v)))
 def test_every_variant_lays_out_clean(variant):
     F, cuts, results, _v = lay_out(*variant)
@@ -40,6 +60,13 @@ def test_every_variant_lays_out_clean(variant):
 def test_other_parameters_lay_out_clean(values):
     for bays, couples in ((1, 2), (2, 3), (3, 4)):
         F, cuts, results, _v = lay_out(bays, "Standing", couples, values=values)
+        assert problems(F, cuts, results) == [], (bays, couples)
+
+
+@pytest.mark.parametrize("values", LYING_PARAMETERS, ids=lambda v: ",".join(v))
+def test_lying_parameters_lay_out_clean(values):
+    for bays, couples in ((1, 2), (2, 3), (3, 4)):
+        F, cuts, results, _v = lay_out(bays, "Lying", couples, values=values)
         assert problems(F, cuts, results) == [], (bays, couples)
 
 
@@ -118,6 +145,41 @@ def test_geometry_of_bild_5_51():
     assert abs(sill.start.z - 80 - (-v["CogDepth"])) < 1e-9
 
 
+def test_geometry_of_bild_6_40():
+    """Holzer p220, Bild 6.40: the same 10 m by 7.50 m roof with a lying
+    Stuhl: posts 20/30, a Spannriegel between their heads under the plate,
+    the collar above it (not touching), head braces from the posts to the
+    Spannriegel. The Binder rafter lies on the post's back, here with a
+    LyingGap of air (p187), so the post is parallel to it; the figure's
+    system lines are steeper (see docs/german-roof-sources.md)."""
+    F, cuts, r, v = lay_out(2, "Lying")
+    ra, post = F["Rafter3A"], F["Post3A"]
+    assert (post.width, post.height) == (200, 300)
+    assert abs(post.start.z) < 1e-9
+    assert abs(post.x.cross(ra.x).length) < 1e-12
+    dist = abs((post.start - ra.start).cross(ra.x).length)
+    assert abs(dist - (160 / 2 + 300 / 2 + v["LyingGap"])) < 1e-9
+    plate, col, sr = F["StuhlPlateA"], F["Collar3"], F["Spannriegel3"]
+    assert abs(plate.start.z + 80 - (3750 - 80 + v["CogDepth"])) < 1e-9
+    assert abs(sr.start.z + 80 - (plate.start.z - 80 - v["SpannriegelDrop"])) < 1e-9
+    assert col.start.z - 80 > sr.start.z + 80                   # collar clear above
+    assert abs(post.end.z - (plate.start.z - 80)) < 1e-9        # head on the plate
+    assert abs(sr.start.y - (10000 - sr.end.y)) < 1e-9          # symmetric
+    kb = F["KneeBrace3A"]
+    assert abs(kb.start.z - v["KneeBraceFoot"]) < 1e-9
+    assert abs(kb.end.y - v["KneeBraceHead"]) < 1e-9 and abs(kb.end.z - sr.start.z) < 1e-9
+    assert sorted(n for n in F if n.startswith("Post")) == \
+        ["Post0A", "Post0B", "Post3A", "Post3B", "Post6A", "Post6B"]
+    assert not any(n.startswith(("StuhlSill", "Strut", "HeadBrace")) for n in F)
+    # the plate is cogged to every collar, the post head tenon is turned
+    assert "Collar1PlateA" in r and r["Post3AHead"].results["ActualThickness"] == 60
+    # foot tenon not pegged (p187); Spannriegel tenon through the post, a
+    # third of the post thick (p189), pegged
+    assert not r["Post3AFoot"].loose
+    sr_j = r["Spannriegel3A"]
+    assert len(sr_j.loose) == 1 and abs(sr_j.results["ActualThickness"] - 160 / 3) < 1e-9
+
+
 def test_no_stuhl_and_refusals():
     F, _c, _r, _v = lay_out(1, "None")
     assert not any(n.startswith(("Post", "Strut", "Stuhl", "HeadBrace")) for n in F)
@@ -128,7 +190,14 @@ def test_no_stuhl_and_refusals():
     with pytest.raises(ValueError, match="past the middle"):
         german_roofs.collar_roof(values={"StrutFoot": 2700, "PostInset": 4000})
     with pytest.raises(ValueError, match="stuhl must be"):
-        german_roofs.collar_roof(stuhl="Lying")
+        german_roofs.collar_roof(stuhl="Leaning")
+    with pytest.raises(ValueError, match="run into the rafter above"):
+        german_roofs.collar_roof(stuhl="Lying", values={"LyingGap": -5})
+    with pytest.raises(ValueError, match="above the post's head"):
+        german_roofs.collar_roof(stuhl="Lying", values={"SpannriegelDrop": 80})
+    with pytest.raises(ValueError, match="meet past the middle"):
+        german_roofs.collar_roof(stuhl="Lying", values={"Span": 8000, "RidgeHeight": 6000})
+    german_roofs.collar_roof(stuhl="Lying", values={"SpannriegelDrop": 89})
     with pytest.raises(ValueError):
         german_roofs.collar_roof(bays=0)
 

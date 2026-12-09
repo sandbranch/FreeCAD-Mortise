@@ -246,7 +246,7 @@ footer li{margin-bottom:4px}
     <div>
       <h2>German collar roofs <span class="wip">Work in progress</span></h2>
       <p>A <i>Kehlbalkendach</i>: rafter couples close together, each pair standing on its own tie beam and held by a collar, with no ridge and no purlins. <b>Collar roof</b> builds one from a parameter spreadsheet, its defaults the worked example in Stefan M. Holzer, <i>Statische Beurteilung historischer Tragwerke</i> 2 (Ernst &amp; Sohn 2015, pp162-166): 10 m span, 7.50 m high, couples 0.90 m apart, every timber 16/16 except the 24/36 ties. Sources with page numbers in <a href="https://github.com/sandbranch/FreeCAD-Mortise/blob/main/docs/german-roof-sources.md">docs/german-roof-sources.md</a>.</p>
-      <p>Every third couple can be a Binder with a <i>standing Stuhl</i>: two posts on a sill carrying a plate under the collars, Steigstreben parallel to the rafters lapped over the posts, and head braces along the building. The joints follow a new tradition after Holzer: tenons a third of the timber's thickness, 24 mm oak pegs driven into a slightly smaller hole instead of drawbored, cogs where timbers cross.</p>
+      <p>Every third couple can be a Binder with a <i>standing Stuhl</i>: two posts on a sill carrying a plate under the collars, Steigstreben parallel to the rafters lapped over the posts, and head braces along the building. A Binder can instead carry a <i>lying Stuhl</i> (Holzer's Bild 6.40): two strong posts lying just under the rafters, the plate on their heads and a Spannriegel between them, which leaves the floor free of posts. The joints follow a new tradition after Holzer: tenons a third of the timber's thickness, 24 mm oak pegs driven into a slightly smaller hole instead of drawbored, cogs where timbers cross.</p>
     </div>
     <figure><img src="img/roof_german_stuhl.jpg" alt="A two bay German collar roof: seven rafter couples on their tie beams with collars, two Stuhl walls of posts, sill and plate under the collars, Steigstreben and head braces in the Binders" loading="lazy"><figcaption><b>Two bays, standing Stuhl.</b> Binders every third couple.</figcaption></figure>
   </div>
@@ -254,8 +254,9 @@ footer li{margin-bottom:4px}
     <figure><img src="img/roof_german_binder.jpg" alt="A Binder seen along the building: rafters on the tie, collar at half height, two posts on a sill carrying the plate under the collar, Steigstreben lapped over the posts" loading="lazy"><figcaption><b>The Binder</b>, after Holzer's Bild 5.51.</figcaption></figure>
     <figure><img src="img/roof_german_stuhl_long.jpg" alt="The Stuhl wall seen from the side: posts on a sill, the plate on top, head braces, collars cogged onto the plate, ties under the sill" loading="lazy"><figcaption><b>The Stuhl lengthwise</b>, head braces and cogs.</figcaption></figure>
     <figure><img src="img/roof_german_strut_lap_apart.jpg" alt="A Steigstrebe moved off its Binder: halved where it crosses the post, the housings in post, tie and collar open on the common face" loading="lazy"><figcaption><b>Steigstrebe pulled off</b>: lapped in from the Binder's common face.</figcaption></figure>
+    <figure><img src="img/roof_german_lying_binder.jpg" alt="A lying Stuhl Binder: posts parallel to and just under the rafters from the tie to the plate, a level Spannriegel between them under the plate, head braces from the posts to it, the collar above" loading="lazy"><figcaption><b>Lying Stuhl</b>, after Holzer's Bild 6.40.</figcaption></figure>
   </div>
-  <p class="note" style="margin-top:16px">Work in progress: every generated variant is checked for zero interference between any two timbers. Not there yet: the lying Stuhl, scarfs in the long timbers, the Versatz on the head braces.</p>
+  <p class="note" style="margin-top:16px">Work in progress: every generated variant is checked for zero interference between any two timbers. Not there yet: the pentagonal sill and plate of the canonical lying Stuhl, its wind bracing, scarfs in the long timbers, the Versatz on the head braces.</p>
 </div></section>
 
 <section class="band" id="outputs" style="border-top:1px solid var(--rule)"><div class="wrap">
@@ -316,7 +317,7 @@ features.make_joint(beam, post, Through=False, TenonLength=120, Pegs=1)</pre>
   <div>
     <h2>Checked, not assumed</h2>
     <ul>
-      <li>387 pure Python tests of the core, joint types, traditions and BTLx, no FreeCAD needed; headless and GUI suites in FreeCAD 26.3 (Flatpak), run again on GitHub Actions against the official 1.1.4 AppImage.</li>
+      <li>437 pure Python tests of the core, joint types, traditions and BTLx, no FreeCAD needed; headless and GUI suites in FreeCAD 26.3 (Flatpak), run again on GitHub Actions against the official 1.1.4 AppImage.</li>
       <li>Generated frames are rebuilt after spreadsheet edits and checked for zero interference between any two timbers.</li>
       <li>Every BTLx processing is rebuilt from its parameters and compared with the joint's own solid; the files validate against the published schema.</li>
       <li>IFC files are read back with IfcOpenShell and every element's volume and position compared with the FreeCAD timbers.</li>

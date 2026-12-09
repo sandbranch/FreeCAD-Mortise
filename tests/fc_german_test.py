@@ -242,6 +242,65 @@ def main():
     check_roof("N defaults", ndoc, nsheet, ntimbers, ntopo)
     others.append(ndoc)
 
+    # ------------------------------------------------------------ L
+    log("\n== L: two bays, lying Stuhl (Holzer Bild 6.40)")
+    ltopo = dict(bays=2, stuhl="Lying")
+    ldoc = App.newDocument("GermanL")
+    ldoc.UndoMode = 1
+    _g, lsheet, ltimbers, lmade = features.make_german_roof(ldoc, **ltopo)
+    lms, ljs, _ = german_roofs.collar_roof(**ltopo)
+    chk(len(ltimbers) == len(lms) and len(lmade) == len(ljs),
+        "%d timbers, %d joints as the layout" % (len(ltimbers), len(lmade)))
+    chk(not any(n.startswith(("StuhlSill", "Strut", "HeadBrace")) for n in ltimbers)
+        and "Spannriegel3" in ltimbers and "KneeBrace6B" in ltimbers,
+        "lying Stuhl timbers, no sill or Steigstreben")
+
+    def check_heads(label):
+        """Above the plate's underside a lying post is exactly its head
+        tenon; the Spannriegel stays clear under the collar."""
+        bad = []
+        for n, t in ltimbers.items():
+            if not n.startswith("Post"):
+                continue
+            pf = features.frame_of(ltimbers["StuhlPlate" + n[-1]].Member)
+            zb = pf.start.z - pf.height / 2
+            bb = t.Shape.BoundBox
+            top = Part.makeBox(bb.XLength + 20, bb.YLength + 20, bb.ZMax - zb + 10,
+                               App.Vector(bb.XMin - 10, bb.YMin - 10, zb))
+            above = t.Shape.common(top).Volume
+            res = features.result_of(ldoc.getObject(n + "Head"))
+            ten = sum(shapes.solid(x).Volume for x in res.cuts[0].adds)
+            if abs(above - ten) > 1e-3 or ten < 1.0:
+                bad.append((n, round(above, 3), round(ten, 3)))
+        for n, t in ltimbers.items():
+            if n.startswith("Spannriegel"):
+                col = ltimbers["Collar" + n[11:]]
+                if t.Shape.BoundBox.ZMax >= col.Shape.BoundBox.ZMin - 1.0:
+                    bad.append((n, "touches the collar"))
+        return chk(bad == [], "%s: each post above the plate's underside == its head "
+                   "tenon; Spannriegel clear of the collar %s" % (label, bad[:4]))
+
+    check_roof("L1 defaults", ldoc, lsheet, ltimbers, ltopo)
+    check_heads("L1")
+    chk(abs(float(ldoc.getObject("Post3AHead").ActualThickness) - 60.0) < 1e-9,
+        "post head tenon 60 thick across the plate")
+    for name, val in (("LyingGap", 120), ("SpannriegelDrop", 140),
+                      ("KneeBraceFoot", 2200), ("RidgeHeight", 8500),
+                      ("CollarHeight", 4000)):
+        ldoc.openTransaction(name)
+        set_param(lsheet, name, val)
+        ldoc.commitTransaction()
+        check_roof("L %s %s" % (name, val), ldoc, lsheet, ltimbers, ltopo)
+        check_heads("L %s" % name)
+    try:
+        german_roofs.collar_roof(values={"SpannriegelDrop": 80}, **ltopo)
+        refused = ""
+    except ValueError as e:
+        refused = str(e)
+    chk("above the post's head" in refused, "Spannriegel at the post head refused: %s"
+        % refused)
+    others.append(ldoc)
+
     # ------------------------------------------------------------ E
     log("\n== E: exports of a one bay roof with a Stuhl")
     from freecad.mortise import ifc
