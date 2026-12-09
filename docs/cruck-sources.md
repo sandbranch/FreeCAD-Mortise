@@ -46,6 +46,12 @@ jointed cruck joints.
 | Elbow | the further upland and west, the more pronounced the elbow at wall-head level | Charles p26 | description |
 | Blade forms | C smooth single curve, D double or ogee, E elbowed, S (VAG F) straight, T (VAG G) straight above a smoothly curving lower part; classification "particularly subjective" | Alcock p97, VAG | description |
 | Feet | on a heavy stone at or just above ground level, levelled; not set in holes; a dead mortice 4-5 in above the foot on the upper face takes a peg projecting about 6 in for the rearing rope | Charles p26 | description, typical |
+| Sills | the blades may rise from a timber sill or from a low stone base (Mercer 1975, quoted); some writers count only blades springing from sill-beams as crucks | Alcock pp3, 2 | rule (definition) |
+| Sill-beams | with timber-framed walls the blades rest on sill-beams; in northern England padstones normally carried the feet | Addyman in Alcock p38 | description |
+| Rearing onto sills | trusses reared onto sill-beams so the feet are perfectly level and securely tenoned against spreading; not wholly effective, since the sill-beam with its stone plinth could be pushed outwards or overturned, above all under wide cruck arches (Leigh Court, over 30 ft) | Charles p26 | description |
+| Sill and wall post | at the wall head the post or stud is joined to the blade in no standard way: a step in the blade, a tenon into its back, or both post and blade tenoned into the sill-beam | Charles p26 | description |
+| Sill names | long sill along the side walls, end sill across the ends; cruck blades may run from sill to peak | Sobon, *Hand Hewn* p17 (figure labels), p71 | description |
+| Sills and decay | ground sills of historic oak frames have nearly always needed repair or replacing; a sill beam on a low stone or brick wall, with a damp proof course, is still best practice | TRADA p91, Figs 8.2, 8.3 | rule |
 | Rearing | each truss framed flat on the plot, pegged, reared by lifts and propped until the next is up and joined by the longitudinal members; normally from the "upper" end; carpenters' marks I, II ... per truss, a stroke added for one side | Charles p25 | description |
 
 ## Cruck types
@@ -163,6 +169,7 @@ the basis. "Chosen" means no source gave a figure.
 | Raised cruck | feet at 1200 (a wall), the elbow kept at 2500 above the ground | chosen |
 | Base cruck | tie at 3500, principals 300 deep on the head-leg line; purlins 0.6, collar 0.8, wind braces reach 900 and drop 450, straight ends 250 | chosen; the short principals above the tie leave little room, and these values were found by laying out every apex with the conflict checks |
 | Wind braces | 125 (the trench) x 150, reach 900 along the purlin, 700 down the blade; curved: bow 50 | Charles p25 (wind braces); sizes chosen |
+| Sill | 350 x 200 under each row of feet, its top at the foot level, past the end trusses as the plates; each blade foot tenoned into it, blind, the tenon's long side along the sill (the TRADA tenon: 38 thick, the blade's full 200 width, 89 long), one drawbored 19 mm peg 40 above the sill top, through the sill's width; scarfed like the plates | Charles p26 (tenoned into sill-beams), Alcock p38; tenon and peg TRADA; sill size and peg height chosen (the leaning blade's foot is 302 across, so the sill is wider) |
 | MaxPieceLength | 6000 | TRADA p17 |
 | Tree kerf | 5 mm between the two blades of a pair | chosen (Charles p26, Law p4: a pair is split from one tree; no kerf given) |
 
@@ -189,6 +196,18 @@ Apexes:
   housed in the tips. Needs a pitch over 45 deg: the ridge's side corners
   rest on the common rafters' undersides and its top corner stands in the
   V between them (no birdsmouth), so a lower pitch is refused.
+
+Sills are on by default (`sills=True`, the panel's "Blades tenoned into
+sills"); off, the feet stand where the sill top would be, as on padstones
+(not modelled). End sills across the gable ends and wall posts tenoned
+into the sills (Charles p26) are not built.
+
+Every joint a cruck frame makes records the TRADA tradition
+(`crucks.TRADITION`): the defaults above were tuned and checked against
+it. Under the Placeholder tradition (2 in. pegs, kept for pre-tradition
+files) the same frames give relish and peg spacing warnings and, in base
+crucks, colliding tenons, so the generator does not follow a document
+default of Placeholder.
 
 Plates on spurs make an open truss (no tie beam, the collar ties the
 blades), as an open hall truss; on the tie's ends the truss is closed.

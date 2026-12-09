@@ -615,6 +615,9 @@ class CruckFramePanel(FramePanel):
             lay.addRow(label, c)
             self.combos[key] = c
         self.combos["cruck"].currentTextChanged.connect(self._cruck_changed)
+        self.sills = QtGui.QCheckBox("Blades tenoned into sills")
+        self.sills.setChecked(True)
+        lay.addRow(self.sills)
         self.fields = {}
         for name in ("BayLength", "Span", "ApexHeight", "ElbowRise", "BendRadius",
                      "BladeWidth", "BladeDepth"):
@@ -624,7 +627,8 @@ class CruckFramePanel(FramePanel):
         note = QtGui.QLabel("Pairs of cruck blades (mirror halves of one tree), the tie "
                             "beam and collar half lapped and pegged (Charles in Alcock "
                             "1981), purlins trenched into the blades' backs, wind "
-                            "braces, the ridge in the apex, common rafters. A base "
+                            "braces, the ridge in the apex, common rafters, sills "
+                            "under the feet. A base "
                             "cruck stops at a high tie beam, with principals above, and "
                             "carries its plates on spurs. All sizes stay editable in "
                             "the frame's parameter spreadsheet.")
@@ -643,7 +647,8 @@ class CruckFramePanel(FramePanel):
         self.doc.openTransaction("Cruck frame")
         try:
             self.result = features.make_cruck_frame(self.doc, self.bays.value(),
-                                                    values=vals, **kw)
+                                                    values=vals,
+                                                    sills=self.sills.isChecked(), **kw)
         except ValueError as e:
             self.doc.abortTransaction()
             App.Console.PrintWarning("Mortise: %s\n" % e)

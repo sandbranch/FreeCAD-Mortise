@@ -2205,3 +2205,54 @@ and middle crucks, arch braces from blade to tie (Charles p26), the
 wall-head knot, the rearing peg mortise, lap peg skew and draw not built.
 No BTLx mapping for blade joints. The blade shop drawing was checked by
 its numbers, not looked at as a picture.
+
+### Step 4, piece 19 (2026-12-09): cruck sills
+
+David asked for sills under the cruck frames. Sources (rows added to
+`docs/cruck-sources.md`): Mercer quoted by Alcock p3 (blades may rise from
+a timber sill or a low stone base), Addyman in Alcock p38 (with
+timber-framed walls the blades rest on sill-beams; northern England
+padstones), Charles p26 (trusses reared onto sill-beams so the feet are
+level and tenoned against spreading; post and blade both tenoned into the
+sill-beam as one wall-head solution; a sill with its plinth could still be
+pushed over under wide arches), Sobon *Hand Hewn* p17 (long and end sill)
+and p71, TRADA p91 (Figs 8.2, 8.3: sill on a low wall, still best
+practice). Printed pages checked in the PDFs.
+
+**Built:** `cruck_frame(..., sills=True)` (also `make_cruck_frame`, panel
+checkbox "Blades tenoned into sills", on by default): a sill under each
+row of feet (`SillWidth` 350, `SillHeight` 200, chosen: the leaning
+blade's foot is 302 across), top at FootLevel, running past the end
+trusses like the plates and scarfed like them; each blade foot a blind
+MortiseTenon turned along the sill (TRADA tenon 38 x 200 x 89), one
+drawbored 19 mm peg `SillPegDistance` 40 above the sill top. End sills and
+wall posts into the sills are not built.
+
+**Tradition pinned:** every cruck joint now records TRADA
+(`crucks.TRADITION`). Found because the GUI suite runs with the document
+default set to Placeholder: under it every cruck variant (sills or not)
+already gave relish and lap peg spacing warnings and, in base crucks,
+colliding tenons (sweep of all 60 variants); the old GUI frame happened to
+avoid them. The sizes were tuned and checked against TRADA only.
+
+**Found:** a peg square to the cheeks of a leaning tenon is tilted to the
+receiving member's faces; the stored hole region (`Cyl`, flat ends) then
+pokes 114.3 mm^3 out of one side of the sill and falls short by the same
+on the other (probe `tests/out/probe_sillfoot.py`); the OCCT cut is right
+(the tool overshoots). The cruck suite's bookkeeping now counts a
+receiving hole as its tool clipped to the member. The pure conflict check
+uses the region, so it is off by under 1 mm at such a hole's ends.
+
+**Verification (2026-12-09, Flatpak 26.3.0):** pytest `test_crucks.py` 94
+(new `test_cruck_sills`: two sill pieces per side over two bays within
+MaxPieceLength, top at FootLevel under the feet for full, raised and base
+crucks, the turned tenon, one peg, the foot's footprint inside the sill
+width, no problems, every joint TRADA, `sills=False` makes none); sweep of
+all 60 variants with sills clean under TRADA. `run_freecad_tests.sh cruck`
+0 failed (sills in every frame of the suite: zero interference, the
+bookkeeping closes, each blade below the sill top == its tenon less its
+peg hole); GUI 0 failed (sills by default, under a Placeholder document
+default). Pictures looked at: `docs/images/cruck_sill_foot.png`,
+`cruck_sill_foot_apart.png` (slot along the sill top, peg hole in its
+side, the 38 mm tenon), and the frame and truss pictures re-rendered with
+sills.

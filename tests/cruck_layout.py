@@ -7,10 +7,10 @@ TRADA = traditions.TRADA.name
 
 
 def lay_out(bays=1, cruck="Full", apex="Crossed", plates="Tie ends", braces="Straight",
-            roof="Common rafters", values=None):
+            roof="Common rafters", values=None, sills=True, tradition=None):
     """Returns (frames, {member: [(joint, MemberCut)]}, results, vals)."""
     vals = crucks.values_for(cruck, values)
-    ms, js, _ = crucks.cruck_frame(bays, cruck, apex, plates, braces, roof, values)
+    ms, js, _ = crucks.cruck_frame(bays, cruck, apex, plates, braces, roof, values, sills)
     F = crucks.member_frames(ms, vals)
     cuts = {n: [] for n in F}
     results = {}
@@ -19,8 +19,10 @@ def lay_out(bays=1, cruck="Full", apex="Crossed", plates="Tie ends", braces="Str
               else (float(v) if isinstance(v, str) and _num(v) else v)
               for k, v in j.params.items()}
         jt = pr.pop("JointType")
+        trad = tradition or pr.pop("Tradition")
+        pr.pop("Tradition", None)
         try:
-            r = joints.layout_members(jt, F[j.a], F[j.b], Tradition=TRADA, **pr)
+            r = joints.layout_members(jt, F[j.a], F[j.b], Tradition=trad, **pr)
         except ValueError as e:
             raise ValueError("%s (%s, %s -> %s): %s" % (j.name, jt, j.a, j.b, e)) from None
         cuts[j.a].append((j.name, r.cuts[0]))

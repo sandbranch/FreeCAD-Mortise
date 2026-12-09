@@ -70,10 +70,10 @@ def main(f):
         # the truss on its own, seen along the building, with its pegs
         truss = [t for n, t in ts.items() if n.endswith(("0A", "0B", "0")) and not
                  n.startswith(("Rafter", "WindBrace"))] + \
-            [t for n, t in ts.items() if n.startswith(("Plate", "Purlin", "Ridge"))]
+            [t for n, t in ts.items() if n.startswith(("Plate", "Purlin", "Ridge", "Sill"))]
         f.write("%s\n" % shot("cruck_truss_%s" % tag, truss, (-1, 0, 0),
                               extra=pegs_of(js), size=(1200, 1200),
-                              clip=((-260, -900, -10), (260, 5900, 7000))))
+                              clip=((-260, -900, -400), (260, 5900, 7000))))
         if tag in ("crossed", "saddle", "yoke", "butted"):
             # the apex close up, from above at an angle
             near = [t for n, t in ts.items() if n.startswith(("Blade0", "Ridge", "Saddle0",
@@ -83,6 +83,24 @@ def main(f):
                                   extra=pegs_of(js), size=(1200, 1000),
                                   clip=((-300, 1500, 4300), (300, 3500, 6300))))
         if tag == "crossed":
+            # the blade foot tenoned and pegged into its sill (Charles p26),
+            # assembled and with the blade lifted 400 to show the mortise
+            import FreeCAD as App_
+
+            class Moved:
+                def __init__(self, t, dz):
+                    self.Shape = t.Shape.copy()
+                    self.Shape.translate(App_.Vector(0, 0, dz))
+            near = [t for n, t in ts.items() if n.startswith(("Blade0A", "SillA"))]
+            f.write("%s\n" % shot("cruck_sill_foot", near, (-0.9, 0.7, -0.6),
+                                  extra=pegs_of([d.getObject("Blade0AFoot")]),
+                                  size=(1200, 1000),
+                                  clip=((-450, -500, -260), (450, 500, 900))))
+            lifted = [ts[n] for n in ts if n.startswith("SillA")] + [
+                Moved(ts["Blade0A"], 400)]
+            f.write("%s\n" % shot("cruck_sill_foot_apart", lifted, (-0.9, 0.7, -0.6),
+                                  size=(1200, 1000),
+                                  clip=((-450, -500, -260), (450, 500, 1300))))
             # the tie lapped and pegged across the blade foot, the plate on it
             near = [t for n, t in ts.items() if n.startswith(("Blade0A", "Tie0", "PlateA"))]
             f.write("%s\n" % shot("cruck_tie_lap", near, (-0.9, -0.6, 0.5),

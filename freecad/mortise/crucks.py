@@ -2,7 +2,8 @@
 piece 18. Sources, types, apex forms and every dimension's basis are in
 docs/cruck-sources.md; the short version is below.
 
-``cruck_frame(bays, cruck, apex, plates, braces, roof)`` returns members
+``cruck_frame(bays, cruck, apex, plates, braces, roof, values, sills)``
+returns members
 and joints like ``frames.box_frame``: every coordinate and size an
 expression in the parameters (``PARAMS``), bound to the FrameParams sheet
 by ``features.make_cruck_frame``, so the frame stays parametric (A3:
@@ -47,6 +48,15 @@ apex (Alcock Fig 49, p95-97):
   tie (collar) half lapped across both just under the apex, a diagonal
   ridge housed in the blade tips.
 
+sills (Charles in Alcock p26: trusses reared onto sill-beams so the feet
+are level and securely tenoned against spreading; Addyman in Alcock p38:
+with timber-framed walls the blades rest on sill-beams; Mercer via Alcock
+p3: a blade may rise from a timber sill or a low stone base): a sill beam
+under each row of blade feet, its top at FootLevel, the blade foot
+tenoned into it (blind, one drawbored peg, the tenon's long side along the
+sill), scarfed like the plates. Without sills the feet stand on padstones
+(not modelled; Addyman p38: padstones in northern England).
+
 The ridge's top reaches the common rafters (RidgeBirdsmouth into them),
 so for the saddle and the yoke the ridge's depth follows from where the
 apex sits (they need a deep ridge: the blades must stop before their inner
@@ -58,7 +68,7 @@ with the blade feet at y = 0 (side A) and y = Span (side B), Z up.
 
 import math
 
-from . import core
+from . import core, traditions
 from .frames import (JointDef, MemberDef, SHEET, _mul, _sum, p, WIND_BOW_FACE)
 from . import frames
 
@@ -87,7 +97,13 @@ PARAMS = (
     ("PlateHeight", 200.0, "wall plate height"),
     ("PlateOutset", 350.0, "wall plate centre outside the blade feet's axis"),
     ("PlateDrop", 50.0, "wall plate let down over the tie end or spur (cog depth)"),
-    ("PlateOverhang", 300.0, "plates, purlins and ridge past the end trusses"),
+    ("PlateOverhang", 300.0, "plates, purlins, ridge and sills past the end trusses"),
+    ("SillWidth", 350.0, "sill width, across the wall (room for the leaning blade "
+                         "foot; chosen)"),
+    ("SillHeight", 200.0, "sill height (chosen)"),
+    ("SillPegDistance", 40.0, "blade foot peg centre above the sill top (one peg "
+                              "diameter of timber over a 19 mm peg's hole, TRADA "
+                              "p52; chosen)"),
     ("SpurWidth", 150.0, "spur thickness"),
     ("SpurHeight", 150.0, "spur depth"),
     ("SpurBeyondPlate", 50.0, "spur past the wall plate's outer face"),
@@ -145,6 +161,11 @@ ROOFS = ("Common rafters", "None")
 BASE_LEVELS = {"PurlinLevel": 0.6, "CollarLevel": 0.8, "WindBraceDrop": 450.0,
                "WindBraceReach": 900.0, "BraceStraightEnds": 250.0}
 LAP_PEGS = 2        # Charles p25: up to four; two chosen
+# Every joint a cruck frame makes records this tradition: the defaults above
+# were tuned and checked against it (zero conflicts and warnings). The
+# Placeholder tradition (pre-tradition files) gives 2 in. pegs that do not
+# fit these sizes. A joint can still be switched afterwards.
+TRADITION = traditions.TRADA.name
 ROLE = "cruck"
 
 
@@ -235,7 +256,7 @@ def _pieces(vals, bays, gap_e, gap_v):
 
 
 def cruck_frame(bays=1, cruck="Full", apex="Crossed", plates="Tie ends",
-                braces="Straight", roof="Common rafters", values=None):
+                braces="Straight", roof="Common rafters", values=None, sills=True):
     """Members and joints of a cruck frame (see module doc). Returns
     (members, joints, [])."""
     if int(bays) < 1:
@@ -296,6 +317,9 @@ def cruck_frame(bays=1, cruck="Full", apex="Crossed", plates="Tie ends",
     for sn, my in sides:
         runs("Plate" + sn, my(y_pc), z_pc, p("PlateWidth"), p("PlateHeight"), "plate",
              depth_v=vals["PlateHeight"])
+        if sills:
+            runs("Sill" + sn, my("0"), _sum(G.fz, "-%s / 2" % p("SillHeight")),
+                 p("SillWidth"), p("SillHeight"), "sill", depth_v=vals["SillHeight"])
     # purlins on the head legs' backs, faces square to the slope
     y_pa, z_pa = G.along(p("PurlinLevel"))
     off = "(%s + %s / 2 - %s)" % (G.hd, p("PurlinDepth"), p("PurlinTrench"))
@@ -361,6 +385,11 @@ def cruck_frame(bays=1, cruck="Full", apex="Crossed", plates="Tie ends",
                      "Tree": "Truss%d" % i}
             members.append(MemberDef(bl[sn], foot, None, p("BladeWidth"), p("BladeDepth"),
                                      curve=curve, role=ROLE))
+            if sills:
+                joints.append(JointDef(bl[sn] + "Foot", bl[sn], piece("Sill" + sn, xv),
+                                       {"JointType": "MortiseTenon", "Through": False,
+                                        "Pegs": 1, "PegDistance": p("SillPegDistance"),
+                                        "TenonAlign": "Mortise member axis"}))
         # --- tie beam (closed truss) and plates on its ends, or spurs
         if cruck == "Base":
             z_tc = p("BaseTieLevel")
@@ -531,6 +560,8 @@ def cruck_frame(bays=1, cruck="Full", apex="Crossed", plates="Tie ends",
                                        dict(wb)))
     if roof == "Common rafters":
         _rafters(bays, vals, G, members, joints, piece, half, apex != "Butted")
+    for j in joints:
+        j.params.setdefault("Tradition", TRADITION)
     return members, joints, []
 
 

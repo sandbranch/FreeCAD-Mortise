@@ -881,6 +881,7 @@ def run_cruck(chk):
     cp.combos["braces"].setCurrentText("None")
     cp.combos["roof"].setCurrentText("None")
     cp.fields["Span"].setValue(5200)
+    sills_on = cp.sills.isChecked()
     cp.accept()
     Gui.updateGui()
     chk(taskpanels.ACTIVE is None, "panel closed")
@@ -892,7 +893,10 @@ def run_cruck(chk):
         "one undo step: %s" % doc.UndoNames[:2])
     chk(fc.recompute(log, doc, "cruck gui"), "clean")
     chk(abs(doc.getObject("Blade0B").Member.Start.y - 5200) < 1e-9, "span from the panel")
-    chk(not [t.Label for t in ts if t.Warnings], "no warnings")
+    chk(not [t.Label for t in ts if t.Warnings], "no warnings %s"
+        % [(t.Label, list(t.Warnings)) for t in ts if t.Warnings][:3])
+    chk(sills_on and doc.getObject("SillA") is not None
+        and doc.getObject("Blade0AFoot") is not None, "sills by default, blades tenoned in")
     doc.undo()
     doc.recompute()
     chk(not [o for o in doc.Objects if features.is_type(o, features.Timber)],

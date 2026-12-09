@@ -206,9 +206,9 @@ footer li{margin-bottom:4px}
     <div>
       <h2>Cruck frames <span class="wip">Work in progress</span></h2>
       <p>A cruck truss is two great curved blades, the mirror halves of one tree, rising from the ground to the ridge and carrying the whole roof. <b>Cruck frame</b> builds one of any number of bays from a parameter spreadsheet, like the box frame. Its sources are listed with page numbers in <a href="https://github.com/sandbranch/FreeCAD-Mortise/blob/main/docs/cruck-sources.md">docs/cruck-sources.md</a>: N. W. Alcock, <i>Cruck Construction</i> (CBA 1981), with F. W. B. Charles on cruck carpentry, Richard Law, Jack Sobon, Hugh Ryan and TRADA.</p>
-      <p>Each blade is a new kind of timber: a straight foot, a bend at the elbow, a straight head. Joints sit on either straight leg, and one that would reach onto the bend is refused with a message saying what to change. The tie beam and collar are half lapped across the blades and pegged, the pegs scattered rather than in a line, as Charles describes. Purlins are let into the blades' backs, wind braces run between blades and purlins, and common rafters lie on the purlins.</p>
+      <p>Each blade is a new kind of timber: a straight foot, a bend at the elbow, a straight head. Joints sit on either straight leg, and one that would reach onto the bend is refused with a message saying what to change. The tie beam and collar are half lapped across the blades and pegged, the pegs scattered rather than in a line, as Charles describes. Purlins are let into the blades' backs, wind braces run between blades and purlins, and common rafters lie on the purlins. Each row of blade feet stands on a sill beam, tenoned and pegged into it, as trusses were reared onto sill-beams to keep the feet level and stop them spreading (Charles, p26).</p>
     </div>
-    <figure><img src="img/frame_cruck_2bay.jpg" alt="A two bay cruck frame: three pairs of elbowed blades, tie beams with the wall plates on their ends, collars, purlins, ridge, common rafters and curved wind braces" loading="lazy"><figcaption><b>Two bays, crossed apex, curved wind braces.</b> Plates, purlins and ridge are scarfed just past a truss.</figcaption></figure>
+    <figure><img src="img/frame_cruck_2bay.jpg" alt="A two bay cruck frame: three pairs of elbowed blades, tie beams with the wall plates on their ends, collars, purlins, ridge, common rafters and curved wind braces" loading="lazy"><figcaption><b>Two bays, crossed apex, curved wind braces.</b> Sills, plates, purlins and ridge are scarfed just past a truss.</figcaption></figure>
   </div>
   <div class="scroll" style="margin-top:26px"><table class="stack">
     <thead><tr><th>Choice</th><th>Options</th><th>From</th></tr></thead>
@@ -216,6 +216,7 @@ footer li{margin-bottom:4px}
       <tr><td data-l="Choice">Cruck</td><td data-l="Options">Full (blades from the ground), raised (feet on a wall), base (blades into a high tie beam, principal rafters above)</td><td data-l="From">Alcock pp2-4</td></tr>
       <tr><td data-l="Choice">Apex</td><td data-l="Options">Crossed with the ridge in the fork, saddle, yoke, butted with an apex tie and a diagonal ridge</td><td data-l="From">Alcock Fig 49, pp95-97</td></tr>
       <tr><td data-l="Choice">Wall plates</td><td data-l="Options">On the tie beam's ends, or on spurs tenoned into the blades (an open truss)</td><td data-l="From">Charles p25; cruck spur, Bedfordshire p62</td></tr>
+      <tr><td data-l="Choice">Sills</td><td data-l="Options">A sill beam under each row of feet, each blade tenoned and pegged into it, or none (feet on padstones)</td><td data-l="From">Alcock pp3, 38; Charles p26</td></tr>
       <tr><td data-l="Choice">Wind braces</td><td data-l="Options">Straight, curved or none</td><td data-l="From">Charles p25</td></tr>
     </tbody>
   </table></div>
@@ -228,6 +229,10 @@ footer li{margin-bottom:4px}
     <figure><img src="img/cruck_apex_crossed.jpg" alt="Close up of a crossed apex: the blades halved over each other and pegged, the ridge housed in the fork" loading="lazy"><figcaption><b>Blades halved</b> at the apex, pegged.</figcaption></figure>
     <figure><img src="img/cruck_tie_lap.jpg" alt="A tie beam half lapped across a blade foot with two pegs off one line, the wall plate notched over the tie's end" loading="lazy"><figcaption><b>Tie lap</b>, two scattered pegs.</figcaption></figure>
     <figure><img src="img/cruck_purlin_windbraces.jpg" alt="A purlin across three blades with curved wind braces from each blade to the purlin" loading="lazy"><figcaption><b>Curved wind braces</b> under a purlin.</figcaption></figure>
+  </div>
+  <div class="grid four" style="margin-top:16px">
+    <figure><img src="img/cruck_sill_foot.jpg" alt="A leaning cruck blade foot standing on a sill beam, one peg through the sill's side" loading="lazy"><figcaption><b>Blade foot on its sill</b>, tenoned and pegged.</figcaption></figure>
+    <figure><img src="img/cruck_sill_foot_apart.jpg" alt="The blade foot lifted off the sill: a thin tenon along the sill with its peg hole, the slot in the sill top and the peg hole in its side" loading="lazy"><figcaption><b>Lifted:</b> the mortise runs along the sill, the peg goes in through its side.</figcaption></figure>
   </div>
   <p class="note" style="margin-top:16px">Work in progress: every generated variant is checked for zero interference between any two timbers, and the cut list gives one line per tree a blade pair is sawn from. Not there yet: the blades keep their full depth to the apex, so a saddle or yoke apex gets a very deep ridge; upper, jointed and middle crucks and arch braces are not built; BTLx exports the blades as plain blanks.</p>
 </div></section>

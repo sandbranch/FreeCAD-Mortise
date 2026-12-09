@@ -76,7 +76,11 @@ def main():
     def hole_solids(js):
         """Peg holes left empty: scarf and lap pegs run straight through
         both members (each cut's own hole region); drawbored M&T pegs: the
-        receiving holes outside the tenon and the tenon's own holes."""
+        receiving holes outside the tenon and the tenon's own holes. A
+        receiving hole is its cutting tool clipped to the member: a peg
+        tilted to the face (a leaning blade foot in its sill) has flat ends
+        that the stored region cylinder leaves poking out on one side and
+        short on the other (114 mm^3 for the default foot)."""
         holes = []
         for j in js:
             ct, cm = features.result_of(j).cuts
@@ -90,9 +94,10 @@ def main():
                 continue
             intr = [shapes.solid(x) for x in cm.intrusions]
             adds = [shapes.solid(x) for x in ct.adds]
-            for x in cm.regions:
+            box = shapes.member_solid(features.frame_of(j.MortiseMember), None, None)
+            for x in cm.subs:
                 if isinstance(x, core.Cyl):
-                    h = shapes.solid(x)
+                    h = shapes.solid(x).common(box)
                     holes.append(h.cut(intr) if intr else h)
             for x in ct.regions:
                 if isinstance(x, core.Cyl) and adds:
@@ -178,6 +183,22 @@ def main():
     chk(trees["Blade0A"] == trees["Blade0B"] == "Truss0" and trees["Blade1A"] == "Truss1",
         "one Tree mark per truss %s" % trees)
     check_frame("C1 defaults", doc, sheet, timbers, topo)
+    # sills (Charles p26): each blade stands on its sill and enters it only
+    # with its tenon: the blade below the sill top == the tenon's volume
+    import Part
+    sv = sheet_values(sheet)
+    chk(all(("Sill" + s_) in timbers for s_ in "AB"), "a sill under each row of feet")
+    for n in ("Blade0A", "Blade1B"):
+        foot = doc.getObject(n + "Foot")
+        ct = features.result_of(foot).cuts[0]
+        tsol = [shapes.solid(x) for x in ct.adds]
+        ten = sum(t_.Volume for t_ in tsol) - sum(
+            shapes.solid(x).common(tsol[0]).Volume for x in ct.regions
+            if isinstance(x, core.Cyl))
+        below = Part.makeBox(1e5, 1e5, 1e4, App.Vector(-5e4, -5e4, sv["FootLevel"] - 1e4))
+        vin = timbers[n].Shape.common(below).Volume
+        chk(abs(vin - ten) < 1e-3 and ten > 0, "%s below the sill top %.3f == its tenon "
+            "less its peg hole %.3f mm^3" % (n, vin, ten))
     va, vb = bl["Blade0A"].Shape.Volume, bl["Blade0B"].Shape.Volume
     chk(abs(va - vb) < 1e-3, "the two blades of a truss are mirror halves: equal volume "
         "(%.3f, %.3f)" % (va, vb))

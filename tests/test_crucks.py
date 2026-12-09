@@ -203,6 +203,43 @@ def test_cruck_variants_and_errors():
     assert any("bend" in m for _w, m in problems(F, cuts, results))
 
 
+def test_cruck_sills():
+    """Charles in Alcock p26: trusses reared onto sill-beams, the feet level
+    and tenoned against spreading."""
+    for cruck, plates in (("Full", "Tie ends"), ("Raised", "Spurs"), ("Base", "Spurs")):
+        F, cuts, results, v = lay_out(bays=2, cruck=cruck, plates=plates)
+        for sn, y in (("A", 0.0), ("B", v["Span"])):
+            pieces = sorted((n for n in F if n.startswith("Sill" + sn)),
+                            key=lambda n: F[n].start.x)
+            assert len(pieces) == 2                     # 9000 long, scarfed once
+            assert abs(F[pieces[0]].start.x + v["PlateOverhang"]) < 1e-9
+            assert abs(F[pieces[-1]].end.x - 2 * v["BayLength"] - v["PlateOverhang"]) < 1e-9
+            for n in pieces:
+                f = F[n]
+                assert f.end.x - f.start.x + v["ScarfLength"] / 2 <= v["MaxPieceLength"]
+                # sill top at the feet's level, centred under the feet
+                assert abs(f.start.z + v["SillHeight"] / 2 - v["FootLevel"]) < 1e-9
+                assert abs(f.start.y - y) < 1e-9
+            for i in range(3):
+                blade = F["Blade%d%s" % (i, sn)]
+                assert abs(blade.start.z - v["FootLevel"]) < 1e-9
+                r = results["Blade%d%sFoot" % (i, sn)]
+                assert r.type_name == "MortiseTenon"
+                # the tenon's long side runs along the sill, one drawbored peg
+                assert "x %.1f x" % v["BladeWidth"] in r.summary
+                assert "1 peg(s)" in r.summary
+                # the blade foot's footprint lies on the sill's top
+                tilt = abs(blade.x.y)
+                assert v["BladeDepth"] / math.sqrt(1 - tilt * tilt) < v["SillWidth"]
+        assert not problems(F, cuts, results)
+    # every joint records the tradition the sizes were tuned with
+    _ms, js, _ = crucks.cruck_frame(2, cruck=cruck, plates=plates)
+    assert {j.params["Tradition"] for j in js} == {crucks.TRADITION}
+    ms, js, _ = crucks.cruck_frame(1, sills=False)
+    assert not any(m.name.startswith("Sill") for m in ms)
+    assert not any(j.name.endswith("Foot") and j.name.startswith("Blade") for j in js)
+
+
 def test_tree_lines_in_the_cut_list():
     F, cuts, results, v = lay_out(bays=1)
     ts = []

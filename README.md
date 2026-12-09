@@ -64,8 +64,10 @@ TRADA's *Green oak in construction* (2007). Tested on FreeCAD 1.1.4
 | ![Cruck truss with the blades tenoned up into a level saddle and the ridge housed on it](docs/images/cruck_truss_saddle.png) | ![Cruck truss with a yoke lapped across both blades below their tips, the ridge between the tips on the yoke, wall plates on spurs tenoned into the blades](docs/images/cruck_truss_yoke.png) |
 | **Butted apex with an apex tie and a diagonal ridge** | **Base cruck: blades into a high tie, principals above** |
 | ![Cruck truss with the blades butting on the centre plane, an apex tie lapped across both, a diagonal ridge in the tips](docs/images/cruck_truss_butted.png) | ![Base cruck: the blades end tenoned under a high tie beam, principal rafters above on their line, crossed at the apex, plates on spurs](docs/images/cruck_truss_base.png) |
-| **Purlin over three cruck blades, curved wind braces** | |
-| ![Purlin across three blades seen from inside, let into their backs, curved wind braces from each blade to the purlin, a bridle scarf past the middle truss](docs/images/cruck_purlin_windbraces.png) | |
+| **Purlin over three cruck blades, curved wind braces** | **Blade foot tenoned and pegged into its sill** |
+| ![Purlin across three blades seen from inside, let into their backs, curved wind braces from each blade to the purlin, a bridle scarf past the middle truss](docs/images/cruck_purlin_windbraces.png) | ![A leaning cruck blade foot standing on a sill beam, one peg through the sill's side](docs/images/cruck_sill_foot.png) |
+| **The same foot lifted: the mortise along the sill, the tenon's peg hole** | |
+| ![The blade foot lifted off the sill: a thin tenon along the sill with its peg hole, the slot in the sill top and the peg hole in its side](docs/images/cruck_sill_foot_apart.png) | |
 | **Arched brace (Fig 5.19)** | **Arched soffit, three pegs at the tie (Fig 5.28)** |
 | ![Curved brace between a post and a tie beam, brace tenons at both ends](docs/images/brace_arched.png) | ![Straight brace with its soffit cut to an arc, two pegs at the post, three at the tie](docs/images/brace_arched_soffit.png) |
 
@@ -229,7 +231,7 @@ trench, wind brace reach and drop are sheet cells; every value is chosen
 decided when the frame is made.
 
 Cruck frame (**Mortise > Cruck frame...**, or `features.make_cruck_frame(doc,
-bays, cruck, apex, plates, braces, roof, values)`), sources and every
+bays, cruck, apex, plates, braces, roof, values, sills=True)`), sources and every
 dimension's basis in `docs/cruck-sources.md` (Alcock, *Cruck Construction*,
 CBA 1981, with F. W. B. Charles on the carpentry; Law, Sobon, Ryan, TRADA):
 pairs of cruck blades, each a new **cruck blade** member (Member `Curve` =
@@ -249,10 +251,14 @@ crossing); `plates`: on the tie beam's ends (cogged) or on spurs tenoned
 into the blades (an open truss, no tie). Purlins are trenched into the
 blades' backs, wind braces (straight, curved or none) run between blades
 and purlins, common rafters lie on the purlins, birdsmouthed over plates
-and ridge; plates, purlins and ridge are bridle scarfed just past a truss
+and ridge. With `sills` (the default) each row of blade feet stands on a
+sill beam and is tenoned and pegged into it (Charles in Alcock p26:
+trusses reared onto sill-beams, the feet level and tenoned against
+spreading). Plates, purlins, ridge and sills are bridle scarfed just past a truss
 when longer than `MaxPieceLength`. Joints sit on a blade's straight legs:
 one reaching onto the bend is refused with advice. Every position and size
-is a cell of the frame's parameter spreadsheet. Known limit: blades keep
+is a cell of the frame's parameter spreadsheet. The frame's joints record
+the TRADA tradition its sizes were checked with. Known limit: blades keep
 their full depth to the apex, so a saddle or yoke apex gets a deep ridge.
 
 Cut list (**Mortise > Cut list**, or `features.cut_list(doc)`,
