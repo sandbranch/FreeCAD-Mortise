@@ -215,7 +215,14 @@ Apexes:
 Sills are on by default (`sills=True`, the panel's "Blades tenoned into
 sills"); off, the feet stand where the sill top would be, as on padstones
 (not modelled). End sills across the gable ends and wall posts tenoned
-into the sills (Charles p26) are not built.
+into the sills (Charles p26) are not built, on purpose (2026-12-09): the
+wall plate runs outboard of the blade feet (its centre PlateOutset in
+front of the foot line, outside the sill), so a post under it would stand
+off the sill, and the sources give the wall head no fixed form (Charles
+p26: a step in the blade, a tenon into its back, or post and blade both
+tenoned into the sill). Building one of those means choosing the wall
+frame as well; left until a source with a dimensioned wall-head detail
+turns up.
 
 Every joint a cruck frame makes records the TRADA tradition
 (`crucks.TRADITION`): the defaults above were tuned and checked against

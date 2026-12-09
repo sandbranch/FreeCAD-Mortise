@@ -2202,6 +2202,9 @@ blanks, joints listed as not exported.
 **Open:** (tapered blades: piece 21.) Upper, jointed
 and middle crucks, the
 wall-head knot, the rearing peg mortise, lap peg skew and draw not built.
+End sills and wall posts were deferred on purpose (2026-12-09): the plate
+lies outboard of the sill line, and the sources give no fixed wall-head
+detail (Charles p26 names three); see docs/cruck-sources.md.
 No BTLx mapping for blade joints. The blade shop drawing was looked at in
 piece 20 (below): its end views and joint notes overlapped; fixed.
 
