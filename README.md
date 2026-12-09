@@ -256,15 +256,17 @@ and purlins, common rafters lie on the purlins, birdsmouthed over plates
 and ridge. With `sills` (the default) each row of blade feet stands on a
 sill beam and is tenoned and pegged into it (Charles in Alcock p26:
 trusses reared onto sill-beams, the feet level and tenoned against
-spreading). `arch` (Curved or Straight) adds arch braces to an open truss
+spreading). Blades taper from `BladeDepth` at the foot to
+`BladeHeadDepth` along the head leg, narrowing through the bend (Sobon,
+*Hand Hewn* p70: tapered blades). `arch` (Curved or Straight) adds arch braces to an open truss
 (plates on spurs): from each blade's foot leg to the collar near its
 centre, two pegged brace tenons each end (Charles p26: "the perfect open
 arched-truss"). Plates, purlins, ridge and sills are bridle scarfed just past a truss
 when longer than `MaxPieceLength`. Joints sit on a blade's straight legs:
 one reaching onto the bend is refused with advice. Every position and size
 is a cell of the frame's parameter spreadsheet. The frame's joints record
-the TRADA tradition its sizes were checked with. Known limit: blades keep
-their full depth to the apex, so a saddle or yoke apex gets a deep ridge.
+the TRADA tradition its sizes were checked with. Known limit: a saddle or
+yoke apex still needs a fairly deep ridge (about 440 and 740 mm).
 
 Cut list (**Mortise > Cut list**, or `features.cut_list(doc)`,
 `make_cut_list_sheet(doc)`, `write_cut_list_csv(doc, path)`): one line per

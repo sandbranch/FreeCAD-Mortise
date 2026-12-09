@@ -163,6 +163,10 @@ class Member(_Proxy):
         _add(obj, "App::PropertyLength", "BendRadius", "Curve",
              "Cruck blade: radius of the bend between the legs, at the axis; 0 = auto "
              "(%g x the blade's depth, chosen)" % core.CRUCK_RADIUS_OF_DEPTH, 0)
+        _add(obj, "App::PropertyLength", "HeadDepth", "Curve",
+             "Cruck blade: depth of the head leg; 0 = the blade's own depth (no "
+             "taper). Smaller tapers the blade towards its head, the narrowing in "
+             "the bend (Sobon, Hand Hewn p70: tapered blades)", 0)
         _add(obj, "App::PropertyString", "Tree", "Curve",
              "Cruck blades sawn from one curved tree (mirror halves) share a mark "
              "here; the cut list gives the log they come from")
@@ -199,8 +203,9 @@ def curve_of(member, straight=None):
     plane)."""
     kind = getattr(member, "Curve", core.STRAIGHT)
     if kind == core.CRUCK:
+        head = member.HeadDepth.Value if hasattr(member, "HeadDepth") else 0.0
         return core.cruck_curve(straight, member.Elbow, member.BendRadius.Value,
-                                member.Label)
+                                member.Label, head)
     if kind == core.STRAIGHT or member.Rise.Value <= 0:
         return None
     return core.Curve(kind, member.CurveFace, member.Rise.Value, member.StraightEnds.Value)
@@ -892,6 +897,7 @@ def _build_frame(doc, label, table, vals, members, jdefs, tdefs):
             curve = {"Curve": core.CRUCK,
                      "Elbow": App.Vector(*(ev(c) for c in m.curve["Elbow"])),
                      "BendRadius": ev(m.curve["BendRadius"]),
+                     "HeadDepth": ev(m.curve.get("HeadDepth", 0.0)),
                      "Tree": m.curve.get("Tree", "")}
         elif m.curve:
             curve = {"Curve": m.curve["Curve"], "Rise": ev(m.curve["Rise"]),
@@ -915,6 +921,8 @@ def _build_frame(doc, label, table, vals, members, jdefs, tdefs):
             for axis, c in zip("xyz", m.curve["Elbow"]):
                 bind(mm, ".Elbow.%s" % axis, c)
             bind(mm, "BendRadius", m.curve["BendRadius"])
+            if "HeadDepth" in m.curve:
+                bind(mm, "HeadDepth", m.curve["HeadDepth"])
         elif m.curve:
             bind(mm, "Rise", m.curve["Rise"])
             bind(mm, "StraightEnds", m.curve.get("StraightEnds", 0.0))

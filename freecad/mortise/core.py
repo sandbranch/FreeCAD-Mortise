@@ -216,6 +216,7 @@ def member_frame(start, end, width, height, roll_deg=0.0, jowl=None, curve=None)
             arc_of(f)        # raises if the rise cannot be drawn
         elif curve.kind == CRUCK:
             bend_of(f)       # raises if the bend does not fit its legs
+            taper_of(f)      # and if a tapered bend does not
         elif curve.kind == ARCHED_SOFFIT:
             soffit_of(f)
         else:
@@ -454,19 +455,28 @@ class Curve:
     ``elbow`` along the chord from Start and ``rise`` off it towards the
     ``toward`` face; ``radius`` 0 = auto (CRUCK_RADIUS_OF_DEPTH x the
     section size in the plane of the bend, chosen). Joints may sit on the
-    side of either straight leg, not on the bend."""
+    side of either straight leg, not on the bend.
+
+    ``head`` (CRUCK only, piece 21): the head leg's depth, 0 = the member's
+    own (a blade as deep at the head as at the foot). A smaller one tapers
+    the blade: the foot leg keeps the full depth, the head leg is a prism
+    of the head depth on the same axis, and the bend narrows between them,
+    its outer and inner faces circular arcs each tangent to the faces of
+    both legs (radii R + d / 2 and R - d / 2, d the foot depth), so every
+    joint on either leg still sees a plain prism."""
     kind: str = STRAIGHT
     toward: str = "+z"
     rise: float = 0.0
     legs: float = 0.0
     elbow: float = 0.0
     radius: float = 0.0
+    head: float = 0.0
 
 
 CRUCK_RADIUS_OF_DEPTH = 5.0    # auto bend radius of a cruck blade (chosen)
 
 
-def cruck_curve(straight, elbow, radius=0.0, label="member"):
+def cruck_curve(straight, elbow, radius=0.0, label="member", head=0.0):
     """Curve of a cruck blade from its straight chord frame and its elbow
     point (global): None when the elbow lies on the chord. Raises when the
     elbow is out of the plane of the blade's depth (its y)."""
@@ -477,7 +487,13 @@ def cruck_curve(straight, elbow, radius=0.0, label="member"):
                          "its depth (its y); put it in the blade's plane" % (label, off_y))
     if abs(off_z) <= TOL:
         return None
-    return Curve(CRUCK, "+z" if off_z > 0 else "-z", abs(off_z), 0.0, along, radius)
+    if head < -TOL or head > straight.height + TOL:
+        raise ValueError("%s: head depth %.1f must lie between 0 (no taper) and the "
+                         "blade's depth %.1f" % (label, head, straight.height))
+    if head >= straight.height - TOL:
+        head = 0.0
+    return Curve(CRUCK, "+z" if off_z > 0 else "-z", abs(off_z), 0.0, along, radius,
+                 max(head, 0.0))
 
 
 def is_bent(f):
@@ -639,12 +655,20 @@ def bend_of(f):
                 knee)
 
 
-def _turned_frame(f, x_new, k, start, length):
+def _turned_frame(f, x_new, k, start, length, height=None):
     """f's section axes turned about k by the angle that takes f.x to
     x_new, as a straight frame from ``start`` along x_new."""
     deg = math.degrees(_signed_angle(f.x, x_new, k))
     return MemberFrame(start, x_new, f.y.rotated(k, deg), f.z.rotated(k, deg),
-                       length, f.width, f.height)
+                       length, f.width, f.height if height is None else height)
+
+
+def head_depth(f):
+    """Depth of a cruck blade's head leg (its own depth when not tapered)."""
+    cv = f.curve
+    if cv is not None and cv.kind == CRUCK and cv.head > 0:
+        return cv.head
+    return f.height
 
 
 def leg_frame(f, which):
@@ -657,7 +681,8 @@ def leg_frame(f, which):
         return end_frame(f, bool(which))
     b = bend_of(f)
     if which:
-        return _turned_frame(f, b.t1, b.k, b.knee, (f.end - b.knee).length)
+        return _turned_frame(f, b.t1, b.k, b.knee, (f.end - b.knee).length,
+                             head_depth(f))
     return _turned_frame(f, b.t0, b.k, f.start, (b.knee - f.start).length)
 
 
@@ -738,6 +763,114 @@ def joint_frames(a, b, label="joint"):
 
 
 @dataclass(frozen=True)
+class TaperedBend:
+    """The bend of a tapered cruck blade (Curve.head): a profile in the
+    plane of the bend through the axis, extruded ``width`` across it along
+    ``o`` (centred). ``loop``: the profile's boundary as ("line", a, b) and
+    ("arc", a, b, centre, radius) pieces in order, closed. ``s0`` / ``s1``:
+    where the foot leg's prism ends (along t0 from Start) and the head
+    leg's begins (along t1 from the knee). ``arcs``: (start point, centre)
+    of the outer and inner arc, each swept ``angle`` about ``k``."""
+    loop: tuple
+    o: Vec
+    width: float
+    k: Vec
+    angle: float
+    arcs: tuple
+    s0: float
+    s1: float
+    q0: Vec
+    q1: Vec
+
+    def area(self):
+        """Exact area of the profile (Green's theorem, arcs integrated)."""
+        e1 = self.arcs[0][0] - self.arcs[0][1]
+        e1 = e1.normalized()
+        e2 = self.k.cross(e1)
+        org = self.arcs[0][1]
+
+        def uv(p):
+            d = p - org
+            return d.dot(e1), d.dot(e2)
+        tot = 0.0
+        for piece in self.loop:
+            (ax, ay), (bx, by) = uv(piece[1]), uv(piece[2])
+            if piece[0] == "line":
+                tot += ax * by - bx * ay
+                continue
+            cx, cy = uv(piece[3])
+            r = piece[4]
+            fa = math.atan2(ay - cy, ax - cx)
+            fb = math.atan2(by - cy, bx - cx)
+            dphi = (fb - fa + math.pi) % (2 * math.pi) - math.pi
+            fb = fa + dphi
+            tot += (r * r * dphi + r * (cx * (math.sin(fb) - math.sin(fa))
+                                        - cy * (math.cos(fb) - math.cos(fa))))
+        return abs(tot) / 2.0
+
+
+def taper_of(f):
+    """TaperedBend of a tapered cruck blade, None when not tapered. Raises
+    ValueError when the narrowing bend does not fit between the legs."""
+    cv = f.curve
+    if cv is None or cv.kind != CRUCK or cv.head <= 0:
+        return None
+    b = bend_of(f)
+    g, half, o, osize = _face_axes(f, cv.toward)
+    d0, dh = 2 * half, cv.head
+    n0, n1 = b.k.cross(b.t0), b.k.cross(b.t1)
+    R = b.radius
+    s_n1t0 = b.t0.dot(n1)
+
+    def centre(r, off0, off1):
+        # distance r inside both face lines: off = the face's offset from
+        # the axis along n (+ inner, - outer)
+        u = off0 + r
+        v = (off1 + r - u * n0.dot(n1)) / s_n1t0
+        return b.knee + n0 * u + b.t0 * v
+    l0 = (b.knee - f.start).length
+    l1 = (f.end - b.knee).length
+    ro, ri = R + d0 / 2, R - d0 / 2
+    co = centre(ro, -d0 / 2, -dh / 2)
+    ci = centre(ri, d0 / 2, dh / 2)
+    to0, ti0 = co - n0 * ro, ci - n0 * ri          # tangent points on the foot leg
+    to1, ti1 = co - n1 * ro, ci - n1 * ri          # and on the head leg
+    s0 = min((to0 - f.start).dot(b.t0), (ti0 - f.start).dot(b.t0))
+    s1 = max((to1 - b.knee).dot(b.t1), (ti1 - b.knee).dot(b.t1))
+    if s0 <= TOL or s1 >= l1 - TOL or s0 >= l0 - TOL or s1 <= -(l0 - TOL):
+        raise ValueError("the tapered bend (radius %.1f, depth %.1f to %.1f) does not "
+                         "fit between the blade's legs; make the bend radius smaller"
+                         % (R, d0, dh))
+    q0 = f.start + b.t0 * s0
+    q1 = b.knee + b.t1 * s1
+    A = q0 - n0 * (d0 / 2)
+    F = q0 + n0 * (d0 / 2)
+    D = q1 - n1 * (dh / 2)
+    E = q1 + n1 * (dh / 2)
+    loop = []
+    for piece in (("line", A, to0), ("arc", to0, to1, co, ro), ("line", to1, D),
+                  ("line", D, E), ("line", E, ti1), ("arc", ti1, ti0, ci, ri),
+                  ("line", ti0, F), ("line", F, A)):
+        if piece[0] == "line" and (piece[2] - piece[1]).length < 1e-9:
+            continue
+        loop.append(piece)
+    return TaperedBend(tuple(loop), o, osize, b.k, b.angle, ((to0, co), (ti0, ci)),
+                       s0, s1, q0, q1)
+
+
+def straight_limits(f):
+    """Where a bent member's straight leg prisms end: (point on the foot
+    leg's axis, unit t0, point on the head leg's axis, unit t1). The bend's
+    tangent points, or for a tapered cruck blade the ends of the narrowing
+    bend."""
+    b = bend_of(f)
+    tb = taper_of(f) if f.curve.kind == CRUCK else None
+    if tb is None:
+        return b.p0, b.t0, b.p1, b.t1
+    return tb.q0, b.t0, tb.q1, b.t1
+
+
+@dataclass(frozen=True)
 class CurvedBody:
     """Body of a bent member (ARCHED_AXIS or CRUCK) between two planes
     (None: the nominal square end): leg prism, swept arc, leg prism. The
@@ -754,33 +887,53 @@ class CurvedBody:
         f0, f1 = end_frame(f, False), end_frame(f, True)
         sp = self.start_plane or Plane(f.start, b.t0)
         ep = self.end_plane or Plane(f.end, b.t1)
+        tb = taper_of(f) if f.curve.kind == CRUCK else None
+        q0, q1 = (b.p0, b.p1) if tb is None else (tb.q0, tb.q1)
+        corners1 = corners if tb is None else rect_corners(0.0, 0.0, f1.width, f1.height)
         try:
-            leg0 = clipped_prism(f.start, b.t0, f0.y, f0.z, corners, sp, Plane(b.p0, b.t0))
-            leg1 = clipped_prism(f.end, b.t1, f1.y, f1.z, corners, Plane(b.p1, b.t1), ep)
+            leg0 = clipped_prism(f.start, b.t0, f0.y, f0.z, corners, sp, Plane(q0, b.t0))
+            leg1 = clipped_prism(f.end, b.t1, f1.y, f1.z, corners1, Plane(q1, b.t1), ep)
         except ValueError:
             raise ValueError("a joint's shoulder cuts into the curved part of the member; "
                              "make its straight %s longer (now %.1f and %.1f)"
                              % ("legs" if f.curve.kind == CRUCK else "ends",
                                 b.leg0, b.leg1)) from None
+        if tb is not None:
+            return leg0, tb, leg1
         section = tuple(b.p0 + f0.y * u + f0.z * v for u, v in corners)
         return leg0, (section, b.centre, b.k, b.angle), leg1
 
     def volume(self):
         """Exact: the legs are hexahedra, the arc a rectangle swept about
         the bend axis with its centroid on the arc (Pappus)."""
-        leg0, _arc, leg1 = self.parts()
+        leg0, mid, leg1 = self.parts()
+        if isinstance(mid, TaperedBend):
+            return leg0.volume() + leg1.volume() + mid.area() * mid.width
         b = bend_of(self.frame)
         return (leg0.volume() + leg1.volume()
                 + self.frame.width * self.frame.height * b.arc_length)
+
+    def circles(self):
+        """(point, centre, axis, angle): the bend's edges, each the point
+        swept about the axis through the centre by the angle."""
+        _l0, mid, _l1 = self.parts()
+        if isinstance(mid, TaperedBend):
+            out = []
+            for p, c in mid.arcs:
+                for sgn in (0.5, -0.5):
+                    off = mid.o * (sgn * mid.width)
+                    out.append((p + off, c + off, mid.k, mid.angle))
+            return out
+        section, centre, axis, angle = mid
+        return [(p, centre, axis, angle) for p in section]
 
     def arc_points(self, dirs=(), n=32):
         """Points of the swept arc's corner circles: n + 1 samples each,
         plus, for every unit direction in ``dirs``, the exact extreme of
         each circle along it within the sweep (so a bounding box taken
         along those directions is exact)."""
-        _l0, (section, centre, axis, angle), _l1 = self.parts()
         pts = []
-        for p in section:
+        for p, centre, axis, angle in self.circles():
             for i in range(n + 1):
                 pts.append(centre + (p - centre).rotated(axis, math.degrees(angle) * i / n))
             r = p - centre
@@ -1435,16 +1588,16 @@ def _cruck_side_errors(t, name, cut):
         return ["joint %s acts on the side of the cruck blade but no leg was "
                 "chosen for it" % name]
     try:
-        b = bend_of(t)
+        p0, t0, p1, t1 = straight_limits(t)
     except ValueError as e:
         return [str(e)]
     pts = []
     for s in list(cut.regions) + list(cut.adds):
         pts += _solid_points(s)
     if cut.leg == 0:
-        over = max([(q - b.p0).dot(b.t0) for q in pts] or [0.0])
+        over = max([(q - p0).dot(t0) for q in pts] or [0.0])
     else:
-        over = max([(b.p1 - q).dot(b.t1) for q in pts] or [0.0])
+        over = max([(p1 - q).dot(t1) for q in pts] or [0.0])
     if over > TOL:
         return ["joint %s reaches %.1f mm onto the bend of the cruck blade; joints "
                 "on a blade's side must sit on a straight leg (move it, or make the "

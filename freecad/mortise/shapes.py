@@ -68,17 +68,41 @@ def cyl_solid(c):
     return Part.makeCylinder(c.radius, d.Length, vec(c.p0), d)
 
 
+def tapered_bend_solid(tb):
+    """Part.Solid of a core.TaperedBend: its profile (lines and exact
+    circular arcs) extruded across the blade's width."""
+    off = tb.o * (-tb.width / 2)
+    edges = []
+    for piece in tb.loop:
+        a, b = vec(piece[1] + off), vec(piece[2] + off)
+        if piece[0] == "line":
+            edges.append(Part.LineSegment(a, b).toShape())
+        else:
+            c, r = piece[3] + off, piece[4]
+            m = c + ((piece[1] + piece[2]) * 0.5 + off - c).normalized() * r
+            edges.append(Part.Arc(a, vec(m), b).toShape())
+    face = Part.Face(Part.Wire(edges))
+    solid = face.extrude(vec(tb.o * tb.width))
+    if solid.Volume < 0:
+        solid.reverse()
+    return solid
+
+
 def curved_solid(cb):
     """Part.Solid of a core.CurvedBody: leg prism + rectangle swept about
     the bend axis + leg prism, fused (the sweep is an exact surface of
     revolution, so the arc is not faceted)."""
-    leg0, (section, centre, axis, angle), leg1 = cb.parts()
-    pts = [vec(p) for p in section]
-    face = Part.Face(Part.makePolygon(pts + [pts[0]]))
+    leg0, mid, leg1 = cb.parts()
     import math
-    arc = face.revolve(vec(centre), vec(axis), math.degrees(angle))
-    if arc.ShapeType != "Solid":
-        arc = Part.Solid(arc) if arc.ShapeType == "Shell" else arc.Solids[0]
+    if isinstance(mid, core.TaperedBend):
+        arc = tapered_bend_solid(mid)
+    else:
+        section, centre, axis, angle = mid
+        pts = [vec(p) for p in section]
+        face = Part.Face(Part.makePolygon(pts + [pts[0]]))
+        arc = face.revolve(vec(centre), vec(axis), math.degrees(angle))
+        if arc.ShapeType != "Solid":
+            arc = Part.Solid(arc) if arc.ShapeType == "Shell" else arc.Solids[0]
     parts = [arc]
     for leg in (leg0, leg1):
         parts.append(hexa_solid(leg))

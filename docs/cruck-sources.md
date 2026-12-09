@@ -155,15 +155,16 @@ the basis. "Chosen" means no source gave a figure.
 | ApexHeight (head-leg axes meet) | 5600 | Alcock p58 (about as high as wide, 4.0-6.1 m to the apex), chosen |
 | BayLength | 4200 | chosen (the 16 ft bay is unreliable, Alcock p58) |
 | BladeWidth x BladeDepth | 200 x 300 | Alcock p58 (blades 0.28-0.38 m across), chosen |
+| BladeHeadDepth | 220 (the head leg; the blade narrows through the bend) | Sobon, Hand Hewn p70 (photo caption: "gently curved and tapered blades"), p71 (blades squared or halved from a curved trunk or branch, which narrows from butt to top); amount chosen: with 220 the purlin trenches and ridge seats still leave over half the head's depth, with the sizes below |
 | ElbowRise, ElbowInset | 2500 above the foot, 250 inside it | chosen (Charles p26: the elbow at wall-head level) |
 | BendRadius | 1200 | chosen |
 | Tie beam | 200 x 250, half lapped across both blades, 2 pegs | Charles p25 (half lap, up to four pegs) |
 | Collar | 150 x 200 at 0.6 of the head leg, lapped, 2 pegs | Charles p25 |
 | Lap pegs | 25 mm (TRADA large peg p52; Law's 1 in. in the placeholder profile), at most a quarter of the thinner member | Law pp79-82, TRADA p52 |
-| Purlin | 150 x 175, at 0.4 of the head leg, let 125 into the blade's back | Charles p25 (trenches cut out of the blades); sizes chosen |
+| Purlin | 150 x 175, at 0.4 of the head leg, let 100 into the blade's back (125 before the taper) | Charles p25 (trenches cut out of the blades); sizes chosen |
 | Wall plate | 200 x 200, centre 350 outside the feet, let down 50 over the tie end or spur | Charles p25 (plates on the tie's ends); sizes chosen |
 | Spur | 150 x 150, tenoned into the blade, plate cogged on it | Beds p62, HER "cruck spur"; size chosen |
-| Ridge | 150 wide | chosen |
+| Ridge | 150 wide; 130 deep on a crossed apex (its seat in the tapered heads stays under half their depth) | chosen |
 | Saddle | 200 x 200, its underside 150 below where the blades' inner faces would meet | chosen: the drop is what keeps the two head tenons apart |
 | Yoke | 150 x 200, its top 120 below the blade tips, the tips 15 clear of the ridge | chosen |
 | Apex tie (butted) | 150 x 150, 600 below the apex | chosen |
@@ -234,10 +235,15 @@ line up and run square to the lap. Common rafters lie on the purlins and are bir
 plates and the ridge, as in the principal truss roof.
 
 Known limits:
-- The blades keep their full depth to the apex. Real blades taper there
-  (Alcock p97 gives blade forms, no dimensions), so a saddle or a yoke
-  apex needs a deep ridge here (about 500 and 800 mm with the defaults)
-  to reach the common rafters. A tapered blade would fix it; not built.
+- Tapered blades (piece 21) are modelled as a full-depth foot leg, a head
+  leg of BladeHeadDepth on the same axis, and a bend that narrows between
+  them (its outer and inner faces circular arcs of radius R + d / 2 and
+  R - d / 2, each tangent to both legs' faces), so every joint still sits
+  on a plain prism. A grown blade tapers all along; here the legs are
+  straight prisms. A saddle or yoke apex still needs a fairly deep ridge
+  (about 440 and 740 mm at the defaults, 500 and 800 before the taper):
+  most of it is the purlins' projection above the backs and the saddle or
+  yoke drop, not the blade.
 - One bend per blade (a circular arc between two straight legs); a grown
   blade is irregular.
 - Joints sit on the straight legs only; one that reaches onto the bend is

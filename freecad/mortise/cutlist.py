@@ -102,9 +102,10 @@ def rows(timbers, joint_results, trees=None, kerf=TREE_KERF):
         elif cv is not None and cv.kind == core.CRUCK:
             b = core.bend_of(frame)
             notes.append("cruck blade, elbow %.0f off the chord, bend %.1f deg at "
-                         "radius %.0f, axis %.0f; blank %.0f x %.0f"
+                         "radius %.0f, axis %.0f%s; blank %.0f x %.0f"
                          % (cv.rise, math.degrees(b.angle), b.radius, b.axis_length(),
-                            W, H))
+                            ", tapered to %.0f at the head" % cv.head if cv.head > 0
+                            else "", W, H))
         elif cv is not None and cv.kind == core.ARCHED_SOFFIT:
             notes.append("soffit arched %.0f deep" % cv.rise)
         sec = "%.0f x %.0f" % (frame.width, frame.height)

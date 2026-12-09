@@ -179,6 +179,12 @@ class HalfLap(JointType):
         hi = max(a_c[1], b_c[1])
         pegs, warns, holes = [], [], []
         spots = [(-1.0 + 2.0 * (k + 1) / (count + 1)) for k in range(count)]
+        # the longer of the zone's two diagonals (an oblique crossing makes
+        # a parallelogram; the short one would crowd the pegs)
+        long_d = (f.pt(sb * 0.5, ta * 0.5, 0.0) - f.pt(-sb * 0.5, -ta * 0.5, 0.0)).length
+        other = (f.pt(sb * 0.5, -ta * 0.5, 0.0) - f.pt(-sb * 0.5, ta * 0.5, 0.0)).length
+        if other > long_d + core.TOL:
+            ta = -ta
         centres = [f.pt(sb * u * 0.5, ta * u * 0.5, 0.0) for u in spots]
         # the zone diagonal, inset to half the zone so a peg keeps its
         # timber at the zone's edges; spread evenly along it

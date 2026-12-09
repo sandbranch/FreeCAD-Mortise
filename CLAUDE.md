@@ -2199,8 +2199,7 @@ blanks, joints listed as not exported.
   `frame_cruck_2bay`, `cruck_truss_{crossed,saddle,yoke,butted,base}`,
   `cruck_apex_crossed`, `cruck_tie_lap`, `cruck_purlin_windbraces`.
 
-**Open:** blades keep full depth to the apex, so saddle and yoke get a deep
-ridge (about 500 and 800 mm); a tapered blade would fix it. Upper, jointed
+**Open:** (tapered blades: piece 21.) Upper, jointed
 and middle crucks, the
 wall-head knot, the rearing peg mortise, lap peg skew and draw not built.
 No BTLx mapping for blade joints. The blade shop drawing was looked at in
@@ -2310,3 +2309,45 @@ framing shelf for new frame generators (German Kehlbalkendach with
 stehender/liegender Stuhl from Holzer, US square rule frames from Beemer
 and Sobon, the reciprocal frame from Larsen, the Japanese wagoya, the Dutch
 barn H-bent). Its page references are not yet checked by hand.
+
+### Step 4, piece 21 (2026-12-09): tapered cruck blades
+
+Source: Sobon, *Hand Hewn* p70 (caption: "gently curved and tapered
+blades"), p71 (blades squared or halved from a curved trunk or branch).
+No figures anywhere: the amount is chosen.
+
+**Model** (`core.Curve.head`, Member `HeadDepth`, 0 = no taper; sheet
+`BladeHeadDepth` 220 against `BladeDepth` 300): the foot leg keeps the full
+depth, the head leg is a prism of the head depth on the same axis, and the
+bend narrows between them: `core.taper_of` gives a `TaperedBend`, a
+profile in the bend plane (outer arc radius R + d / 2 tangent to both legs'
+outer faces, inner arc R - d / 2 tangent to both inner faces, d the foot
+depth; lines between) extruded across the width. Why not a continuous
+taper: every joint on a leg is laid out in that leg's straight frame
+(`leg_frame(f, 1)` now has the head depth), so a prism keeps every joint
+type exact; a taper along the leg would make laps, trenches and tenons
+approximate. `straight_limits` moves the "onto the bend" limit to the ends
+of the narrowing. Area exact by Green's theorem with the arcs integrated
+(checked against a 4000-segment polygon to 1e-6, OCCT volume equal to
+1e-9 relative); OCCT builds it from lines and exact arcs (`shapes.
+tapered_bend_solid`). Old files: `HeadDepth` 0 = the old body exactly.
+
+**Retuned for the thinner heads (chosen, found with the sweeps):**
+`PurlinTrench` 125 -> 100, crossed apex `RidgeDepth` 150 -> 130 (their
+housings would take more than half the 220 head). Half lap pegs now run
+along the longer diagonal of the lap zone (an oblique collar lap made a
+long and a short diagonal; the short one put pegs 39.5 mm apart on one
+side). The ridge over a saddle or yoke dropped from about 500 / 800 to 440
+/ 740 mm: the rest is the purlins' projection and the saddle or yoke drop.
+
+**Verification (Flatpak 26.3.0):** pytest 317 passed (`test_crucks.py`:
+tapered blade at heads 260, 220, 150: legs and depths, arcs tangent to both
+legs' faces, exact area, volume bookkeeping, stock points; no-taper
+equivalence, refusals (head deeper than the blade; a radius whose plain
+bend fits but the narrowing does not; a lap reaching into the narrowing);
+layouts with no taper and with BladeDepth 340 / head 230 over every apex;
+all 60 variants clean). All 13 FreeCAD suites pass, legacy fixtures
+identical; cruck suite: OCCT blade == pure volume, slices across the head
+leg (200 x 220) and the foot leg (200 x 300), sheet edits BladeHeadDepth
+320 (no taper) and 240 with every frame check. Pictures re-rendered and
+looked at (`docs/images/cruck_truss_*.png`, `frame_cruck_*`).

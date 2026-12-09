@@ -214,15 +214,35 @@ def main():
     want = sorted({round(bend.radius - f.height / 2, 3), round(bend.radius + f.height / 2, 3)})
     chk(all(r in radii for r in want), "bend faces of radius R -+ depth/2 on the OCCT blade "
         "%s (found %s)" % (want, radii))
+    # tapered blade (piece 21): the plain OCCT body equals the pure one,
+    # and a slice square to the head leg is the head section
+    plain = shapes.member_solid(f)
+    pv = core.CurvedBody(f).volume()
+    chk(abs(plain.Volume - pv) / pv < 1e-9 and plain.isValid(),
+        "tapered blade body: OCCT %.3f == pure %.3f mm^3" % (plain.Volume, pv))
+    hl = core.leg_frame(f, 1)
+    tb = core.taper_of(f)
+    mid = tb.q1 + hl.x * ((f.end - tb.q1).length / 2)
+    sl = plain.slice(App.Vector(*hl.x), App.Vector(*mid).dot(App.Vector(*hl.x)))
+    area = Part.Face(sl[0]).Area if sl else 0.0
+    chk(abs(area - sv["BladeWidth"] * sv["BladeHeadDepth"]) < 1e-6,
+        "head leg section %.4f == %g x %g" % (area, sv["BladeWidth"], sv["BladeHeadDepth"]))
+    sl0 = plain.slice(App.Vector(*core.bend_of(f).t0),
+                      App.Vector(*(f.start + core.bend_of(f).t0 * 300)).dot(
+                          App.Vector(*core.bend_of(f).t0)))
+    a0 = Part.Face(sl0[0]).Area if sl0 else 0.0
+    chk(abs(a0 - sv["BladeWidth"] * sv["BladeDepth"]) < 1e-6,
+        "foot leg section %.4f == %g x %g" % (a0, sv["BladeWidth"], sv["BladeDepth"]))
     pegs = sum(j.LooseParts for j in made if j.JointType == "HalfLap")
     laps = [j for j in made if j.JointType == "HalfLap" and j.Pegs > 0]
     chk(pegs == 2 * len(laps) and len(laps) > 0, "two pegs in each pegged lap (%d in %d)"
         % (pegs, len(laps)))
     for name, value in (("Span", 5400), ("ApexHeight", 6000), ("ElbowRise", 2300),
-                        ("BendRadius", 1000), ("BladeDepth", 320), ("CollarLevel", 0.65)):
+                        ("BendRadius", 1000), ("BladeDepth", 320), ("CollarLevel", 0.65),
+                        ("BladeHeadDepth", 320), ("BladeHeadDepth", 240)):
         set_param(sheet, name, value)
         check_frame("C %s = %g" % (name, value), doc, sheet, timbers, topo,
-                    books=name in ("BladeDepth", "BendRadius"))
+                    books=name in ("BladeDepth", "BendRadius", "BladeHeadDepth"))
     log("\n-- C negative: a bend radius that reaches the tie lap")
     set_param(sheet, "BendRadius", 4000)
     doc.recompute()

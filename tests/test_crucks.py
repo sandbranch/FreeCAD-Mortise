@@ -11,10 +11,10 @@ from freecad.mortise.core import Vec
 from cruck_layout import lay_out, problems
 
 
-def blade(elbow=(0, 300, 2400), radius=1500.0, end=(0, 2500, 5500)):
+def blade(elbow=(0, 300, 2400), radius=1500.0, end=(0, 2500, 5500), head=0.0):
     straight = core.member_frame((0, 0, 0), end, 200, 300)
     return core.member_frame((0, 0, 0), end, 200, 300, 0.0, None,
-                             core.cruck_curve(straight, elbow, radius))
+                             core.cruck_curve(straight, elbow, radius, head=head))
 
 
 # ------------------------------------------------------------ blade
@@ -68,6 +68,93 @@ def test_side_joints_on_the_legs_and_not_on_the_bend():
     r = joints.layout_members("HalfLap", near, f)
     res = core.plan_cuts(f, [("tie", r.cuts[1])])
     assert any("onto the bend" in e for e in res.errors), res.errors
+
+
+def _profile_polygon(tb, n=4000):
+    """The tapered bend's profile as a fine polygon (arcs discretised)."""
+    pts = []
+    for pc in tb.loop:
+        if pc[0] == "line":
+            pts.append(pc[1])
+            continue
+        a, b, c = pc[1], pc[2], pc[3]
+        u, w = a - c, b - c
+        ang = math.atan2(u.cross(w).dot(tb.k), u.dot(w))
+        pts += [c + u.rotated(tb.k, math.degrees(ang) * i / n) for i in range(n)]
+    return pts
+
+
+@pytest.mark.parametrize("head", [260.0, 220.0, 150.0])
+def test_tapered_blade(head):
+    f = blade(head=head)
+    b, tb = core.bend_of(f), core.taper_of(f)
+    l0, l1 = core.leg_frame(f, 0), core.leg_frame(f, 1)
+    assert l0.height == 300 and abs(l1.height - head) < 1e-12 and l1.width == 200
+    # the head leg keeps the axis: same start and direction as untapered
+    u1 = core.leg_frame(blade(), 1)
+    assert (l1.start - u1.start).length < 1e-9 and (l1.x - u1.x).length < 1e-12
+    # the arcs are tangent to both legs' faces: each arc's ends lie on the
+    # face lines of the foot (depth 300) and head (depth head) legs
+    n0, n1 = b.k.cross(b.t0), b.k.cross(b.t1)
+    arcs = [pc for pc in tb.loop if pc[0] == "arc"]
+    assert len(arcs) == 2
+    for pc in arcs:
+        a, e, c, r = pc[1], pc[2], pc[3], pc[4]
+        assert abs((a - c).length - r) < 1e-9 and abs((e - c).length - r) < 1e-9
+        if abs((a - c).dot(b.t0)) > 1e-6:       # the loop runs the inner arc backwards
+            a, e = e, a
+        off0 = (a - f.start).dot(n0)
+        off1 = (e - b.knee).dot(n1)
+        assert abs(abs(off0) - 150) < 1e-9 and abs(abs(off1) - head / 2) < 1e-9
+        assert abs((a - c).dot(b.t0)) < 1e-9 and abs((e - c).dot(b.t1)) < 1e-9
+    # area exact against a fine polygon, and the volume adds up
+    poly = _profile_polygon(tb)
+    e1 = b.t0
+    e2 = b.k.cross(e1)
+    P = [((p - b.knee).dot(e1), (p - b.knee).dot(e2)) for p in poly]
+    A = 0.5 * abs(sum(P[i][0] * P[i - 1][1] - P[i - 1][0] * P[i][1] for i in range(len(P))))
+    assert abs(A - tb.area()) / A < 1e-6
+    body = core.CurvedBody(f)
+    leg0, _mid, leg1 = body.parts()
+    assert abs(body.volume() - (leg0.volume() + leg1.volume() + tb.area() * 200)) < 1e-6
+    # leg1 is a prism of the head section; leg0 of the foot section
+    assert abs(leg1.volume() / ((f.end - tb.q1).length * 200 * head) - 1) < 1e-9
+    assert abs(leg0.volume() / ((tb.q0 - f.start).length * 200 * 300) - 1) < 1e-9
+    # tapering removes timber
+    assert body.volume() < core.CurvedBody(blade()).volume()
+    # stock points cover the arcs' extremes and the whole profile
+    pts = body.arc_points((f.x, f.y, f.z))
+    assert max(p.dot(f.z) for p in pts) >= max(p.dot(f.z) for p in poly) - 1e-6
+
+
+def test_tapered_blade_limits_and_refusals():
+    straight = core.member_frame((0, 0, 0), (0, 2500, 5500), 200, 300)
+    # head depth equal to (or 0 for) the blade's own: no taper, same body
+    assert core.cruck_curve(straight, (0, 300, 2400), 1500, head=300).head == 0
+    assert core.taper_of(blade(head=300.0)) is None
+    assert abs(core.CurvedBody(blade(head=300.0)).volume()
+               - core.CurvedBody(blade()).volume()) < 1e-9
+    with pytest.raises(ValueError, match="head depth"):
+        core.cruck_curve(straight, (0, 300, 2400), 1500, head=320)
+    # the straight limits move to the ends of the narrowing bend
+    f = blade(head=180.0)
+    p0, _t0, p1, _t1 = core.straight_limits(f)
+    b = core.bend_of(f)
+    assert (p0 - f.start).length < (b.p0 - f.start).length + 1e-9
+    assert (p1 - b.knee).length > (b.p1 - b.knee).length - 1e-9
+    # a tie lapped on the head leg just beyond the bend: reaching into
+    # the narrowing is refused like reaching onto the bend
+    tb = core.taper_of(f)
+    zq = tb.q1.z
+    tie = core.member_frame((0, -500, zq + 80), (0, 3000, zq + 80), 200, 250)
+    r = joints.layout_members("HalfLap", tie, f)
+    res = core.plan_cuts(f, [("tie", r.cuts[1])])
+    assert any("onto the bend" in e for e in res.errors), res.errors
+    # a radius whose plain bend still fits but leaves no room for the
+    # narrowing one
+    blade(radius=9000.0)
+    with pytest.raises(ValueError, match="tapered bend"):
+        blade(radius=9000.0, head=150.0)
 
 
 # ------------------------------------------------------------ pegged lap, butt
@@ -137,7 +224,9 @@ def test_cruck_frames_lay_out_clean(kw, bays, braces):
                                     {"ElbowRise": 2200, "ElbowInset": 350},
                                     {"BladeDepth": 340, "BladeWidth": 220},
                                     {"PurlinLevel": 0.5, "CollarLevel": 0.7},
-                                    {"MaxPieceLength": 5000}])
+                                    {"MaxPieceLength": 5000},
+                                    {"BladeHeadDepth": 300},        # no taper
+                                    {"BladeHeadDepth": 230, "BladeDepth": 340}])
 @pytest.mark.parametrize("apex", crucks.APEXES)
 def test_cruck_frames_other_parameters(values, apex):
     F, cuts, results, _v = lay_out(bays=2, apex=apex, values=values)
@@ -168,7 +257,8 @@ def test_cruck_geometry():
     leg = core.leg_frame(a, 1)
     pur = F["PurlinA"]
     n = leg.z if leg.z.dot(Vec(0, -1, 1)) > 0 else -leg.z      # outward
-    back = (Vec(0, pur.start.y, pur.start.z) - leg.start).dot(n) - v["BladeDepth"] / 2
+    assert abs(leg.height - v["BladeHeadDepth"]) < 1e-9        # tapered head leg
+    back = (Vec(0, pur.start.y, pur.start.z) - leg.start).dot(n) - leg.height / 2
     assert abs(back - (v["PurlinDepth"] / 2 - v["PurlinTrench"])) < 1e-6
     # common rafters' underside on the purlins' top
     r = F["Rafter0_1A"]

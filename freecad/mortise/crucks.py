@@ -93,8 +93,12 @@ PARAMS = (
     ("BendRadius", 1200.0, "radius of the blade's bend at the elbow, at the axis "
                            "(chosen)"),
     ("BladeWidth", 200.0, "blade thickness, along the building (chosen)"),
-    ("BladeDepth", 300.0, "blade depth, in the truss (Alcock p58: 0.28-0.38 m "
-                          "across; chosen)"),
+    ("BladeDepth", 300.0, "blade depth at the foot, in the truss (Alcock p58: "
+                          "0.28-0.38 m across; chosen)"),
+    ("BladeHeadDepth", 220.0, "blade depth along the head leg: the blade tapers "
+                              "through the bend (Sobon, Hand Hewn p70: tapered "
+                              "blades; the tree narrows from butt to top; amount "
+                              "chosen). Equal to BladeDepth: no taper"),
     ("TieWidth", 200.0, "tie beam thickness"),
     ("TieHeight", 250.0, "tie beam depth"),
     ("TieBeyondPlate", 50.0, "tie beam past the wall plate's outer face"),
@@ -133,11 +137,12 @@ PARAMS = (
     ("PurlinLevel", 0.4, "purlin along the head leg, elbow 0 to apex 1"),
     ("PurlinWidth", 150.0, "purlin width, along the slope"),
     ("PurlinDepth", 175.0, "purlin depth, square to the slope"),
-    ("PurlinTrench", 125.0, "purlin let into the blade's back (Charles p25: in "
+    ("PurlinTrench", 100.0, "purlin let into the blade's back (Charles p25: in "
                             "trenches cut out of the blades); also the wind brace "
                             "thickness"),
     ("RidgeWidth", 150.0, "ridge width (the diagonal ridge of a butted apex: its side)"),
-    ("RidgeDepth", 150.0, "crossed apex: ridge depth"),
+    ("RidgeDepth", 130.0, "crossed apex: ridge depth (chosen: its seat in the "
+                         "tapered heads stays under half their depth)"),
     ("RidgeBirdsmouth", 30.0, "common rafters notched over the ridge's top edge"),
     ("RidgeSeat", 30.0, "saddle and yoke: ridge let into their top"),
     ("ApexReach", 40.0, "crossed apex: blade tips past the ridge's far side"),
@@ -216,7 +221,7 @@ class _G:
     """Expression geometry of the truss (side A; ``my`` mirrors a y to
     side B)."""
 
-    def __init__(self):
+    def __init__(self, upper_depth="BladeHeadDepth"):
         S = p("Span")
         self.half = "(%s / 2)" % S
         self.ky = p("ElbowInset")
@@ -229,7 +234,10 @@ class _G:
         self.s = "sin(%s)" % self.pitch
         self.c = "cos(%s)" % self.pitch
         self.g = "(%s - %s)" % (p("PurlinDepth"), p("PurlinTrench"))
-        self.hd = "(%s / 2)" % p("BladeDepth")
+        # half depth of what carries the roof on the head-leg line: the
+        # blades' head legs, or a base cruck's principals
+        self.hd = "(%s / 2)" % p(upper_depth)
+        self.fd = "(%s / 2)" % p("BladeDepth")          # foot leg
 
     def my(self, y):
         return _sum(p("Span"), "-(%s)" % y)
@@ -296,7 +304,7 @@ def cruck_frame(bays=1, cruck="Full", apex="Crossed", plates="Tie ends",
                          "on spurs")
     bays = int(bays)
     vals = values_for(cruck, values)
-    G = _G()
+    G = _G("PrincipalDepth" if cruck == "Base" else "BladeHeadDepth")
     if apex == "Butted" and frames.evaluate(G.tn, vals) < 1.0 - 1e-9:
         raise ValueError("a butted apex with a diagonal ridge needs a roof pitch over "
                          "45 deg (raise ApexHeight or the elbow)")
@@ -407,7 +415,7 @@ def cruck_frame(bays=1, cruck="Full", apex="Crossed", plates="Tie ends",
             foot = (x, my("0"), G.fz)
             elbow = (x, my(G.ky), G.kz)
             curve = {"Curve": core.CRUCK, "Elbow": elbow, "BendRadius": p("BendRadius"),
-                     "Tree": "Truss%d" % i}
+                     "HeadDepth": p("BladeHeadDepth"), "Tree": "Truss%d" % i}
             members.append(MemberDef(bl[sn], foot, None, p("BladeWidth"), p("BladeDepth"),
                                      curve=curve, role=ROLE))
             if sills:
@@ -608,8 +616,8 @@ def _arch_braces(i, x, arch, col, z_cl, upper, bl, sides, cruck, vals, G, member
     z_a = _sum(G.fz, "%s * %s" % (p("ArchFoot"), rise))
     y_a = "%s * %s" % (p("ArchFoot"), ky)
     # inward normal of the foot leg: (rise, -inset) / length
-    foot = (_sum(y_a, "%s * %s / %s" % (G.hd, rise, ln)),
-            _sum(z_a, "-%s * %s / %s" % (G.hd, ky, ln)))
+    foot = (_sum(y_a, "%s * %s / %s" % (G.fd, rise, ln)),
+            _sum(z_a, "-%s * %s / %s" % (G.fd, ky, ln)))
     z_cu = _sum(z_cl, "-%s / 2" % p("CollarDepth"))
     # the brace's half footprint on the collar underside, from the angle of
     # the line from the foot to the collar's centre
@@ -701,7 +709,8 @@ def member_frames(members, values=None):
         if m.curve and m.curve["Curve"] == core.CRUCK:
             straight = core.member_frame(start, end, w, h, roll)
             curve = core.cruck_curve(straight, tuple(ev(c) for c in m.curve["Elbow"]),
-                                     ev(m.curve["BendRadius"]))
+                                     ev(m.curve["BendRadius"]), m.name,
+                                     ev(m.curve.get("HeadDepth", 0.0)))
         elif m.curve:
             curve = core.Curve(m.curve["Curve"], m.curve["CurveFace"], ev(m.curve["Rise"]),
                                ev(m.curve.get("StraightEnds", 0.0)))
