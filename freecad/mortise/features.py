@@ -150,6 +150,22 @@ class Member(_Proxy):
         _add(obj, "App::PropertyLength", "StraightEnds", "Curve",
              "Straight length at each end, where the joints are laid out along the "
              "end's tangent; 0 = auto (the section size in the plane of the curve)", 0)
+        # cruck blade (piece 18; docs/cruck-sources.md)
+        enum = list(obj.getEnumerationsOfProperty("Curve") or [])
+        if enum != list(core.CURVE_KINDS):      # files from before the cruck blade
+            cur = obj.Curve
+            obj.Curve = list(core.CURVE_KINDS)
+            obj.Curve = cur
+        _add(obj, "App::PropertyVector", "Elbow", "Curve",
+             "Cruck blade: the elbow, where the straight foot leg (from Start) and "
+             "the straight head leg (to End) meet; it must lie in the plane of the "
+             "blade's depth (the member's z for Roll 0)")
+        _add(obj, "App::PropertyLength", "BendRadius", "Curve",
+             "Cruck blade: radius of the bend between the legs, at the axis; 0 = auto "
+             "(%g x the blade's depth, chosen)" % core.CRUCK_RADIUS_OF_DEPTH, 0)
+        _add(obj, "App::PropertyString", "Tree", "Curve",
+             "Cruck blades sawn from one curved tree (mirror halves) share a mark "
+             "here; the cut list gives the log they come from")
         _add(obj, "App::PropertyLength", "AxisLength", "Member",
              "Length along the (possibly curved) axis (result)", mode=1)
         _add(obj, "App::PropertyString", "Role", "Member",
@@ -162,8 +178,7 @@ class Member(_Proxy):
         f = frame_of(obj)
         if abs(obj.Length.Value - f.length) > 1e-9:
             obj.Length = f.length
-        ax = core.arc_of(f).axis_length() if (f.curve is not None and
-                                               f.curve.kind == core.ARCHED_AXIS) else f.length
+        ax = core.bend_of(f).axis_length() if core.is_bent(f) else f.length
         if abs(obj.AxisLength.Value - ax) > 1e-9:
             obj.AxisLength = ax
 
@@ -177,18 +192,29 @@ def jowl_of(member):
                      member.JowlLength.Value, member.JowlTaper.Value)
 
 
-def curve_of(member):
-    """core.Curve of a Member, or None for a straight one."""
+def curve_of(member, straight=None):
+    """core.Curve of a Member, or None for a straight one. A cruck blade's
+    curve is found from its Elbow point in the straight chord frame
+    ``straight`` (raises ValueError when the elbow is out of the blade's
+    plane)."""
     kind = getattr(member, "Curve", core.STRAIGHT)
+    if kind == core.CRUCK:
+        return core.cruck_curve(straight, member.Elbow, member.BendRadius.Value,
+                                member.Label)
     if kind == core.STRAIGHT or member.Rise.Value <= 0:
         return None
     return core.Curve(kind, member.CurveFace, member.Rise.Value, member.StraightEnds.Value)
 
 
 def frame_of(member):
+    jowl = jowl_of(member)
+    straight = None
+    if getattr(member, "Curve", core.STRAIGHT) == core.CRUCK:
+        straight = core.member_frame(member.Start, member.End, member.Width.Value,
+                                     member.Height.Value, member.Roll.Value)
     return core.member_frame(member.Start, member.End, member.Width.Value,
-                             member.Height.Value, member.Roll.Value, jowl_of(member),
-                             curve_of(member))
+                             member.Height.Value, member.Roll.Value, jowl,
+                             curve_of(member, straight))
 
 
 # -------------------------------------------------------------- traditions
@@ -374,24 +400,11 @@ def frames_of(joint):
 
 
 def joint_frames(a, b, label="joint"):
-    """The straight frames a joint between two member frames is laid out in:
-    an arched member is replaced by the tangent frame of the end that meets
-    the other member (core.end_frame), so every joint type works on curved
-    braces unchanged."""
-    def curved(f):
-        return f.curve is not None and f.curve.kind == core.ARCHED_AXIS
-    if not (curved(a) or curved(b)):
-        return a, b
-    conn = core.connect(a, b)
-    out = []
-    for f, at in ((a, conn.a_end), (b, conn.b_end)):
-        if curved(f):
-            if at is None:
-                raise ValueError("%s: a curved member takes joints at its ends only"
-                                 % label)
-            f = core.end_frame(f, at)
-        out.append(f)
-    return tuple(out)
+    """The straight frames a joint between two member frames is laid out in
+    (core.joint_frames without the legs): an arched brace's end tangent
+    frame, a cruck blade's leg frame."""
+    fa, fb, _la, _lb = core.joint_frames(a, b, label)
+    return fa, fb
 
 
 def connection_of(joint):
@@ -399,10 +412,13 @@ def connection_of(joint):
 
 
 def result_of(joint):
-    """joints.JointResult of a Joint, from Member parameters only."""
-    a, b = frames_of(joint)
-    jt = joints.get(joint.JointType)
-    return jt.layout(a, b, params_of(joint), core.connect(a, b))
+    """joints.JointResult of a Joint, from Member parameters only. Each
+    cut records the cruck blade leg it was laid out on (core.plan_cuts
+    checks it stays off the bend)."""
+    t, m = joint.TenonMember, joint.MortiseMember
+    frames_of(joint)          # the link checks
+    return joints.layout_frames(joint.JointType, frame_of(t), frame_of(m),
+                                params_of(joint), joint.Label)
 
 
 def layout_of(joint):
@@ -489,7 +505,10 @@ def cut_list(doc):
             if j.Name not in seen:
                 seen.add(j.Name)
                 jres.append((j.Label, r))
-    return cutlist.rows(ts, jres)
+    trees = {o.Label: o.Member.Tree for o in doc.Objects
+             if is_type(o, Timber) and o.Member is not None
+             and getattr(o.Member, "Tree", "")}
+    return cutlist.rows(ts, jres, trees)
 
 
 def write_cut_list_csv(doc, path):
@@ -813,12 +832,40 @@ def make_box_frame(doc=None, bays=1, braces="Straight", sills=True, values=None,
         raise ValueError("unknown frame parameters: %s" % ", ".join(sorted(unknown)))
     members, jdefs, tdefs = frames.box_frame(bays, braces, sills, roof, vals)
     frames.member_frames(members, vals)          # raises before anything is made
+    return _build_frame(doc, label, frames.PARAMS, vals, members, jdefs, tdefs)
+
+
+def make_cruck_frame(doc=None, bays=1, cruck="Full", apex="Crossed", plates="Tie ends",
+                     braces="Straight", roof="Common rafters", values=None,
+                     label="Cruck frame"):
+    """Build a cruck frame (crucks.cruck_frame: blade pairs on the cruck
+    blade member, tie and collar half lapped and pegged, the apex, plates on
+    the tie ends or on spurs, purlins trenched into the blades' backs, wind
+    braces, ridge, common rafters) driven by a Spreadsheet as the box frame.
+    Each truss's two blades carry the same Tree mark (mirror halves of one
+    tree). Returns (group, sheet, timbers by name, joints)."""
+    from . import crucks
+    doc = doc or App.ActiveDocument or App.newDocument()
+    unknown = set(values or {}) - set(crucks.DEFAULTS)
+    if unknown:
+        raise ValueError("unknown frame parameters: %s" % ", ".join(sorted(unknown)))
+    vals = crucks.values_for(cruck, values)
+    members, jdefs, tdefs = crucks.cruck_frame(bays, cruck, apex, plates, braces, roof,
+                                               values)
+    crucks.member_frames(members, vals)          # raises before anything is made
+    return _build_frame(doc, label, crucks.PARAMS, vals, members, jdefs, tdefs)
+
+
+def _build_frame(doc, label, table, vals, members, jdefs, tdefs):
+    """Sheet of parameters, Members bound to it, joints; shared by the frame
+    generators."""
+    from . import frames
     sheet = doc.addObject("Spreadsheet::Sheet", frames.SHEET)
     sheet.Label = label + " parameters"
     sheet.set("A1", "Parameter")
     sheet.set("B1", "Value (mm)")
     sheet.set("C1", "Meaning")
-    for row, (name, _d, doc_) in enumerate(frames.PARAMS, start=2):
+    for row, (name, _d, doc_) in enumerate(table, start=2):
         sheet.set("A%d" % row, name)
         sheet.set("B%d" % row, repr(float(vals[name])))
         sheet.setAlias("B%d" % row, name)
@@ -840,7 +887,12 @@ def make_box_frame(doc=None, bays=1, braces="Straight", sills=True, values=None,
             jowl = {k: (ev(v) if k in ("Size", "Length", "Taper") else v)
                     for k, v in m.jowl.items()}
         curve = None
-        if m.curve:
+        if m.curve and m.curve["Curve"] == core.CRUCK:
+            curve = {"Curve": core.CRUCK,
+                     "Elbow": App.Vector(*(ev(c) for c in m.curve["Elbow"])),
+                     "BendRadius": ev(m.curve["BendRadius"]),
+                     "Tree": m.curve.get("Tree", "")}
+        elif m.curve:
             curve = {"Curve": m.curve["Curve"], "Rise": ev(m.curve["Rise"]),
                      "CurveFace": m.curve["CurveFace"],
                      "StraightEnds": ev(m.curve.get("StraightEnds", 0.0))}
@@ -858,7 +910,11 @@ def make_box_frame(doc=None, bays=1, braces="Straight", sills=True, values=None,
         if m.jowl:
             for k in ("Size", "Length", "Taper"):
                 bind(mm, "Jowl" + k, m.jowl[k])
-        if m.curve:
+        if m.curve and m.curve["Curve"] == core.CRUCK:
+            for axis, c in zip("xyz", m.curve["Elbow"]):
+                bind(mm, ".Elbow.%s" % axis, c)
+            bind(mm, "BendRadius", m.curve["BendRadius"])
+        elif m.curve:
             bind(mm, "Rise", m.curve["Rise"])
             bind(mm, "StraightEnds", m.curve.get("StraightEnds", 0.0))
         group.addObject(t)

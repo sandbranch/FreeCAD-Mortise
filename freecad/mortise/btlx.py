@@ -835,9 +835,10 @@ def export_part(name, number, frame, plan, items):
     from . import cutlist
     (x0, x1), (y0, y1), (z0, z1) = cutlist.stock_bounds(frame, plan)
     part = Part(name, frame, ((x0, x1), (z0, z1), (-y1, -y0)))
-    if frame.curve is not None and frame.curve.kind == core.ARCHED_AXIS:
-        return PartExport(part, [], ["curved part: exported as its blank, joints not "
-                                     "mapped"], number)
+    if core.is_bent(frame):
+        return PartExport(part, [], ["%s: exported as its blank, joints not mapped"
+                                     % ("cruck blade" if frame.curve.kind == core.CRUCK
+                                        else "curved part")], number)
     procs, skipped = part_processings(part, items)
     if frame.curve is not None and frame.curve.kind == core.ARCHED_SOFFIT:
         skipped.append("arched soffit (not mapped)")

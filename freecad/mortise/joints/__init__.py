@@ -5,6 +5,7 @@ from .base import PROP, PROPS, JointResult, JointType  # noqa: F401
 from .birdsmouth import Birdsmouth
 from .brace_tenon import BraceTenon
 from .bridle_scarf import BridleScarf
+from .butt import Butt
 from .compound_brace import CompoundBrace
 from .half_lap import HalfLap
 from .halved_scarf import HalvedScarf
@@ -18,7 +19,7 @@ from .tusk_tenon import TuskTenon
 # step 3 types are appended, so the step 2 order (and defaults) stay
 TYPES = (MortiseTenon(), TuskTenon(), HalfLap(), Scarf(), BraceTenon(), HalvedScarf(),
          Cog(), LappedDovetail(), BridleScarf(), NotchedLap(), CompoundBrace(),
-         Birdsmouth(), Trench())
+         Birdsmouth(), Trench(), Butt())
 BY_NAME = {t.NAME: t for t in TYPES}
 DEFAULT = TYPES[0].NAME
 
@@ -73,3 +74,25 @@ def layout(type_name, a, b, **params):
         raise ValueError("unknown joint parameters: %s" % ", ".join(sorted(unknown)))
     p.update(params)
     return get(type_name).layout(a, b, p, core.connect(a, b))
+
+
+def layout_frames(type_name, a, b, params, label="joint"):
+    """Lay out a joint between two member frames as the FreeCAD layer does:
+    bent members are straightened first (core.joint_frames: an arched
+    brace's end tangent frame, a cruck blade's leg frame) and each cut
+    records the leg it sits on. params: a full parameter dict."""
+    from .. import core
+    fa, fb, la, lb = core.joint_frames(a, b, label)
+    res = get(type_name).layout(fa, fb, params, core.connect(fa, fb))
+    res.cuts[0].leg, res.cuts[1].leg = la, lb
+    return res
+
+
+def layout_members(type_name, a, b, **params):
+    """Pure entry point like ``layout`` for members that may be bent."""
+    p = defaults()
+    unknown = set(params) - set(p)
+    if unknown:
+        raise ValueError("unknown joint parameters: %s" % ", ".join(sorted(unknown)))
+    p.update(params)
+    return layout_frames(type_name, a, b, p)

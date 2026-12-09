@@ -6,7 +6,7 @@
 # success marker line that is grepped here.
 # The GUI test needs a real X server: Qt's offscreen platform in this
 # Flatpak has no OpenGL and saveImage() hangs, so it runs under xvfb-run.
-# Usage: tests/run_freecad_tests.sh [headless|joints|step3|tying|step4|frame|cutlist|drawings|btlx|legacy|ifc|gui]
+# Usage: tests/run_freecad_tests.sh [headless|joints|step3|tying|step4|frame|cruck|cutlist|drawings|btlx|legacy|ifc|gui]
 set -u
 cd "$(dirname "$0")/.."
 CAP="systemd-run --user --scope -q -p MemoryMax=2G -p MemorySwapMax=0"
@@ -53,6 +53,17 @@ if [ "$which" = all ] || [ "$which" = frame ]; then
       "$PWD/tests/fc_frame_test.py" >tests/out/fc_frame_stdout.txt 2>&1
   grep -E "FAIL|EXCEPTION|Traceback|== [0-9]+ failed|MORTISE_" tests/out/fc_frame_test.txt
   grep -q MORTISE_FRAME_OK tests/out/fc_frame_test.txt || status=1
+fi
+
+if [ "$which" = all ] || [ "$which" = cruck ]; then
+  timeout 1500 $CAP flatpak run --command=FreeCADCmd org.freecad.FreeCAD \
+      "$PWD/tests/fc_cruck_test.py" >tests/out/fc_cruck_stdout.txt 2>&1
+  grep -E "FAIL|EXCEPTION|Traceback|== [0-9]+ failed|MORTISE_" tests/out/fc_cruck_test.txt
+  grep -q MORTISE_CRUCK_OK tests/out/fc_cruck_test.txt || status=1
+  if python3 -c "import lxml" 2>/dev/null; then
+    python3 tests/validate_btlx.py tests/out/btlx_cruck.btlx | tail -2
+    python3 tests/validate_btlx.py tests/out/btlx_cruck.btlx | grep -q BTLX_VALID || status=1
+  fi
 fi
 
 if [ "$which" = all ] || [ "$which" = cutlist ]; then

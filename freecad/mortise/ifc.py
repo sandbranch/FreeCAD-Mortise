@@ -60,9 +60,19 @@ ROLE_CLASS = {
     "queenpost": ("IfcMember", "POST"),
     "strut": ("IfcMember", "STRUT"),
     "straining": ("IfcMember", "STRUT"),
+    # cruck frames (piece 18): a blade is post and principal rafter in one
+    # curved timber, which no IFC4 IfcMemberType names: USERDEFINED, with
+    # ObjectType "cruck" (the role)
+    "cruck": ("IfcMember", "USERDEFINED"),
+    "spur": ("IfcBeam", "BEAM"),
+    "saddle": ("IfcBeam", "BEAM"),
+    "yoke": ("IfcMember", "COLLAR"),
 }
 
 WOOD = {"TRADA green oak (UK)": "Oak (green, TRADA)"}
+#: chordal tolerance (mm) of the tessellated body written when IfcOpenShell
+#: cannot serialise a B-rep (see ``export``)
+TESSELLATION = 0.05
 DEFAULT_WOOD = "Timber"
 
 
@@ -102,7 +112,7 @@ def export(doc, path, timbers=None):
     import ifcopenshell.guid
     import ifcopenshell.util.element
     import FreeCAD as App
-    from . import features, shapes
+    from . import core, features, shapes
 
     run = ifcopenshell.api.run
     ts = timbers or [o for o in doc.Objects if features.is_type(o, features.Timber)]
@@ -152,6 +162,8 @@ def export(doc, path, timbers=None):
         inv = App.Matrix(*[float(v) for v in np.linalg.inv(m).flatten()])
         sh = shape.copy()
         sh.transformShape(inv, True)
+        if not hasattr(ifcopenshell.geom, "serialise"):
+            return mesh_rep(sh)
         pds = ifcopenshell.geom.serialise(f.schema, sh.exportBrepToString())
         if pds is None:
             raise ValueError("IfcOpenShell could not serialise the shape")
@@ -159,6 +171,22 @@ def export(doc, path, timbers=None):
         for rep in pds.Representations:
             rep.ContextOfItems = body
         return pds
+
+    def mesh_rep(sh):
+        """Fallback when IfcOpenShell has no B-rep serialiser (0.9.0, as in
+        the FreeCAD 26.3 Flatpak: ``serialise`` is commented out there):
+        the shape tessellated to TESSELLATION mm as an IfcTriangulatedFaceSet,
+        what FreeCAD 26.3's own exporter falls back to as well. Planar faces
+        stay exact; curved ones (peg holes, bends) are chordal."""
+        pts, tris = sh.tessellate(TESSELLATION)
+        plist = f.create_entity("IfcCartesianPointList3D",
+                                CoordList=[(p.x, p.y, p.z) for p in pts])
+        fs = f.create_entity("IfcTriangulatedFaceSet", Coordinates=plist, Closed=True,
+                             CoordIndex=[(a + 1, b + 1, c + 1) for a, b, c in tris])
+        rep = f.create_entity("IfcShapeRepresentation", ContextOfItems=body,
+                              RepresentationIdentifier="Body",
+                              RepresentationType="Tessellation", Items=[fs])
+        return f.create_entity("IfcProductDefinitionShape", Representations=[rep])
 
     def element(cls, name, ptype, shape, m, userdefined=None):
         el = run("root.create_entity", f, ifc_class=cls, name=name,
@@ -186,7 +214,7 @@ def export(doc, path, timbers=None):
         if role:
             el.ObjectType = role
         out_counts[cls] += 1
-        straight = fr.curve is None or fr.curve.kind != "Arched axis"
+        straight = not core.is_bent(fr)
         if straight:
             line = f.create_entity("IfcPolyline", Points=[
                 f.create_entity("IfcCartesianPoint", Coordinates=(0.0, 0.0, 0.0)),

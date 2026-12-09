@@ -214,6 +214,8 @@ def member_frame(start, end, width, height, roll_deg=0.0, jowl=None, curve=None)
         f = MemberFrame(start, x, y, z, length, float(width), float(height), None, curve)
         if curve.kind == ARCHED_AXIS:
             arc_of(f)        # raises if the rise cannot be drawn
+        elif curve.kind == CRUCK:
+            bend_of(f)       # raises if the bend does not fit its legs
         elif curve.kind == ARCHED_SOFFIT:
             soffit_of(f)
         else:
@@ -432,7 +434,9 @@ def solid_volume(s):
 STRAIGHT = "Straight"
 ARCHED_AXIS = "Arched axis"       # curved stock: the whole section follows an arc
 ARCHED_SOFFIT = "Arched soffit"   # straight timber, one face cut to an arc
-CURVE_KINDS = (STRAIGHT, ARCHED_AXIS, ARCHED_SOFFIT)
+CRUCK = "Cruck blade"             # elbowed stock: straight foot leg, bend, straight head
+CURVE_KINDS = (STRAIGHT, ARCHED_AXIS, ARCHED_SOFFIT, CRUCK)
+BENT_KINDS = (ARCHED_AXIS, CRUCK)
 
 
 @dataclass(frozen=True)
@@ -442,11 +446,43 @@ class Curve:
     to the arc (soffit). rise: the sagitta at mid length, of the axis from
     the chord (axis) or of the arc cut into the face (soffit). legs: the
     straight length at each end, where the joints are laid out along the
-    end's tangent (0 = auto: the section size in the plane of the curve)."""
+    end's tangent (0 = auto: the section size in the plane of the curve).
+
+    CRUCK (a cruck blade, piece 18; docs/cruck-sources.md): two straight
+    legs meeting at an elbow and a circular bend of ``radius`` between
+    them, tangent to both. The elbow (where the leg lines meet) lies
+    ``elbow`` along the chord from Start and ``rise`` off it towards the
+    ``toward`` face; ``radius`` 0 = auto (CRUCK_RADIUS_OF_DEPTH x the
+    section size in the plane of the bend, chosen). Joints may sit on the
+    side of either straight leg, not on the bend."""
     kind: str = STRAIGHT
     toward: str = "+z"
     rise: float = 0.0
     legs: float = 0.0
+    elbow: float = 0.0
+    radius: float = 0.0
+
+
+CRUCK_RADIUS_OF_DEPTH = 5.0    # auto bend radius of a cruck blade (chosen)
+
+
+def cruck_curve(straight, elbow, radius=0.0, label="member"):
+    """Curve of a cruck blade from its straight chord frame and its elbow
+    point (global): None when the elbow lies on the chord. Raises when the
+    elbow is out of the plane of the blade's depth (its y)."""
+    d = Vec.of(elbow) - straight.start
+    along, off_y, off_z = d.dot(straight.x), d.dot(straight.y), d.dot(straight.z)
+    if abs(off_y) > 1e-6 * max(1.0, straight.length):
+        raise ValueError("%s: the cruck blade's elbow lies %.3f mm out of the plane of "
+                         "its depth (its y); put it in the blade's plane" % (label, off_y))
+    if abs(off_z) <= TOL:
+        return None
+    return Curve(CRUCK, "+z" if off_z > 0 else "-z", abs(off_z), 0.0, along, radius)
+
+
+def is_bent(f):
+    """True for a member whose axis bends (arched axis, cruck blade)."""
+    return f.curve is not None and f.curve.kind in BENT_KINDS
 
 
 def _face_axes(f, face):
@@ -530,13 +566,110 @@ def arc_of(f):
     return Arc(g, k, phi, e, radius, centre, p0, p1, t0, t1)
 
 
+@dataclass(frozen=True)
+class Bend:
+    """Axis of a bent member (ARCHED_AXIS or CRUCK) as straight leg Start
+    -> p0 along t0, circular arc p0 -> p1 about ``centre`` (axis ``k``,
+    ``radius``, swept ``angle`` radians: t0 turned about k by angle gives
+    t1), straight leg p1 -> End along t1. ``knee``: where the two leg lines
+    meet (the elbow of a cruck blade). leg0 / leg1: the straight lengths."""
+    k: Vec
+    angle: float
+    radius: float
+    centre: Vec
+    p0: Vec
+    p1: Vec
+    t0: Vec
+    t1: Vec
+    leg0: float
+    leg1: float
+    knee: Vec
+
+    @property
+    def arc_length(self):
+        return self.radius * self.angle
+
+    def axis_length(self):
+        return self.leg0 + self.arc_length + self.leg1
+
+
+def _signed_angle(u, v, k):
+    return math.atan2(u.cross(v).dot(k), u.dot(v))
+
+
+def bend_of(f):
+    """Bend of a bent member frame (raises ValueError if it cannot be
+    drawn)."""
+    cv = f.curve
+    if cv.kind == ARCHED_AXIS:
+        a = arc_of(f)
+        knee = a.p0 + a.t0 * (a.radius * math.tan(a.phi))
+        return Bend(a.k, 2 * a.phi, a.radius, a.centre, a.p0, a.p1, a.t0, a.t1,
+                    a.legs, a.legs, knee)
+    if cv.kind != CRUCK:
+        raise ValueError("member is not bent")
+    g, half, _o, _os = _face_axes(f, cv.toward)
+    if cv.rise <= TOL:
+        raise ValueError("a cruck blade needs its elbow off the line from foot to head")
+    knee = f.start + f.x * cv.elbow + g * cv.rise
+    u0, u1 = knee - f.start, f.end - knee
+    l0, l1 = u0.length, u1.length
+    if l0 < TOL or l1 < TOL:
+        raise ValueError("the elbow coincides with an end of the blade")
+    t0, t1 = u0 / l0, u1 / l1
+    k = t0.cross(t1)
+    if k.length < 1e-9:
+        raise ValueError("the elbow lies on the line from foot to head")
+    k = k.normalized()
+    angle = _signed_angle(t0, t1, k)
+    radius = cv.radius if cv.radius > 0 else CRUCK_RADIUS_OF_DEPTH * 2 * half
+    if radius <= half + TOL:
+        raise ValueError("bend radius %.1f is not larger than half the blade's depth "
+                         "(%.1f): the inside of the bend would fold" % (radius, half))
+    tan_len = radius * math.tan(angle / 2)
+    for leg, name in ((l0, "foot"), (l1, "head")):
+        if tan_len >= leg - TOL:
+            raise ValueError("bend radius %.1f needs %.1f of straight %s leg either side "
+                             "of the elbow; that leg is only %.1f long"
+                             % (radius, tan_len, name, leg))
+    p0 = knee - t0 * tan_len
+    p1 = knee + t1 * tan_len
+    centre = p0 + k.cross(t0) * radius
+    return Bend(k, angle, radius, centre, p0, p1, t0, t1, l0 - tan_len, l1 - tan_len,
+                knee)
+
+
+def _turned_frame(f, x_new, k, start, length):
+    """f's section axes turned about k by the angle that takes f.x to
+    x_new, as a straight frame from ``start`` along x_new."""
+    deg = math.degrees(_signed_angle(f.x, x_new, k))
+    return MemberFrame(start, x_new, f.y.rotated(k, deg), f.z.rotated(k, deg),
+                       length, f.width, f.height)
+
+
+def leg_frame(f, which):
+    """Straight frame of one leg of a bent member: 0 the leg at Start, 1
+    the leg at End. A cruck blade's leg frames run from the foot to the
+    elbow (knee) and from the knee to the head, so a joint on the side of a
+    leg is laid out in it exactly; an arched brace's are the chord-long
+    tangent frames of ``end_frame``."""
+    if f.curve is not None and f.curve.kind == ARCHED_AXIS:
+        return end_frame(f, bool(which))
+    b = bend_of(f)
+    if which:
+        return _turned_frame(f, b.t1, b.k, b.knee, (f.end - b.knee).length)
+    return _turned_frame(f, b.t0, b.k, f.start, (b.knee - f.start).length)
+
+
 def end_frame(f, at_end):
     """Straight frame a joint at one end of a member is laid out in. A
     straight member is its own frame; an arched member's end frame runs
     along the end's tangent (the straight leg), so every joint type works
-    on curved braces unchanged."""
-    if f.curve is None or f.curve.kind != ARCHED_AXIS:
+    on curved braces unchanged; a cruck blade's is its leg frame."""
+    if not is_bent(f):
         return f
+    if f.curve.kind == CRUCK:
+        return leg_frame(f, 1 if at_end else 0)
     a = arc_of(f)
     deg = math.degrees(a.phi) * (1.0 if at_end else -1.0)
     x = f.x.rotated(a.k, deg)
@@ -546,38 +679,125 @@ def end_frame(f, at_end):
     return MemberFrame(start, x, y, z, f.length, f.width, f.height)
 
 
+def leg_of(f, partner):
+    """Which leg (0 or 1) of a cruck blade a partner member meets: the leg
+    whose segment (foot to knee, knee to head) the partner's axis passes
+    nearest, measured at the closest points within the segments."""
+    best = None
+    for which in (0, 1):
+        lf = leg_frame(f, which)
+        cr = lf.x.cross(partner.x)
+        if cr.length < 1e-9:
+            off = partner.start - lf.start
+            d = (off - lf.x * off.dot(lf.x)).length
+            t = min(max(off.dot(lf.x), 0.0), lf.length)
+        else:
+            t, u = _closest_params(lf.start, lf.x, partner.start, partner.x)
+            t = min(max(t, 0.0), lf.length)
+            q = lf.start + lf.x * t
+            d = ((q - partner.start) - partner.x * (q - partner.start).dot(partner.x)).length
+        if best is None or d < best[0] - TOL:
+            best = (d, which)
+    return best[1]
+
+
+def joint_frames(a, b, label="joint"):
+    """The straight frames a joint between two member frames is laid out
+    in, and the leg of each it sits on: (fa, fb, leg_a, leg_b). An arched
+    brace is replaced by the tangent frame of the end that meets the other
+    member (it takes joints at its ends only); a cruck blade by the frame
+    of the leg the other member meets (ends or sides). Leg is None for a
+    straight member."""
+    def bent(f):
+        return is_bent(f)
+    if not (bent(a) or bent(b)):
+        return a, b, None, None
+
+    def straightened(f, other):
+        if f.curve.kind == CRUCK:
+            which = leg_of(f, other)
+            return leg_frame(f, which), which
+        return f, None
+    sa, la = straightened(a, b) if bent(a) else (a, None)
+    sb, lb = straightened(b, a) if bent(b) else (b, None)
+    conn = connect(sa, sb)
+    out = []
+    for f, s, leg, at in ((a, sa, la, conn.a_end), (b, sb, lb, conn.b_end)):
+        if bent(f) and f.curve.kind == ARCHED_AXIS:
+            if at is None:
+                raise ValueError("%s: a curved member takes joints at its ends only"
+                                 % label)
+            s, leg = end_frame(f, at), (1 if at else 0)
+        elif bent(f) and at is not None and leg != (1 if at else 0):
+            raise ValueError("%s: the joint sits at the %s end of the cruck blade's %s "
+                             "leg, at the bend; move it onto a straight leg"
+                             % (label, "upper" if at else "lower",
+                                "head" if leg else "foot"))
+        out.append((s, leg))
+    return out[0][0], out[1][0], out[0][1], out[1][1]
+
+
 @dataclass(frozen=True)
 class CurvedBody:
-    """Body of an ARCHED_AXIS member between two planes (None: the nominal
-    square end): leg prism, swept arc, leg prism. The planes must cut the
-    legs (a shoulder on the curve itself raises ValueError)."""
+    """Body of a bent member (ARCHED_AXIS or CRUCK) between two planes
+    (None: the nominal square end): leg prism, swept arc, leg prism. The
+    planes must cut the legs (a shoulder on the curve itself raises
+    ValueError)."""
     frame: MemberFrame
     start_plane: Plane = None
     end_plane: Plane = None
 
     def parts(self):
         f = self.frame
-        a = arc_of(f)
+        b = bend_of(f)
         corners = rect_corners(0.0, 0.0, f.width, f.height)
         f0, f1 = end_frame(f, False), end_frame(f, True)
-        sp = self.start_plane or Plane(f.start, a.t0)
-        ep = self.end_plane or Plane(f.end, a.t1)
+        sp = self.start_plane or Plane(f.start, b.t0)
+        ep = self.end_plane or Plane(f.end, b.t1)
         try:
-            leg0 = clipped_prism(f.start, a.t0, f0.y, f0.z, corners, sp, Plane(a.p0, a.t0))
-            leg1 = clipped_prism(f.end, a.t1, f1.y, f1.z, corners, Plane(a.p1, a.t1), ep)
+            leg0 = clipped_prism(f.start, b.t0, f0.y, f0.z, corners, sp, Plane(b.p0, b.t0))
+            leg1 = clipped_prism(f.end, b.t1, f1.y, f1.z, corners, Plane(b.p1, b.t1), ep)
         except ValueError:
             raise ValueError("a joint's shoulder cuts into the curved part of the member; "
-                             "make its straight ends longer (now %.1f)" % a.legs) from None
-        section = tuple(a.p0 + f0.y * u + f0.z * v for u, v in corners)
-        return leg0, (section, a.centre, a.k, 2 * a.phi), leg1
+                             "make its straight %s longer (now %.1f and %.1f)"
+                             % ("legs" if f.curve.kind == CRUCK else "ends",
+                                b.leg0, b.leg1)) from None
+        section = tuple(b.p0 + f0.y * u + f0.z * v for u, v in corners)
+        return leg0, (section, b.centre, b.k, b.angle), leg1
 
     def volume(self):
         """Exact: the legs are hexahedra, the arc a rectangle swept about
         the bend axis with its centroid on the arc (Pappus)."""
         leg0, _arc, leg1 = self.parts()
-        a = arc_of(self.frame)
+        b = bend_of(self.frame)
         return (leg0.volume() + leg1.volume()
-                + self.frame.width * self.frame.height * a.arc_length)
+                + self.frame.width * self.frame.height * b.arc_length)
+
+    def arc_points(self, dirs=(), n=32):
+        """Points of the swept arc's corner circles: n + 1 samples each,
+        plus, for every unit direction in ``dirs``, the exact extreme of
+        each circle along it within the sweep (so a bounding box taken
+        along those directions is exact)."""
+        _l0, (section, centre, axis, angle), _l1 = self.parts()
+        pts = []
+        for p in section:
+            for i in range(n + 1):
+                pts.append(centre + (p - centre).rotated(axis, math.degrees(angle) * i / n))
+            r = p - centre
+            r = r - axis * r.dot(axis)
+            c = p - r
+            if r.length < EPS:
+                continue
+            e1 = r.normalized()
+            e2 = axis.cross(e1)
+            for d in dirs:
+                for sgn in (1.0, -1.0):
+                    th = math.atan2(sgn * d.dot(e2), sgn * d.dot(e1))
+                    if th < 0:
+                        th += 2 * math.pi
+                    if th <= angle + 1e-12:
+                        pts.append(c + (e1 * math.cos(th) + e2 * math.sin(th)) * r.length)
+        return pts
 
 
 @dataclass(frozen=True)
@@ -1133,6 +1353,8 @@ class MemberCut:
     warnings: list = field(default_factory=list)
     shares: tuple = ()           # cut nouns of other joints this cut may overlap
                                  # (a ridge seat in a halved apex: ("lap",))
+    leg: object = None           # cruck blade: the leg (0 foot, 1 head) the joint
+                                 # was laid out on (set by the caller)
 
 
 @dataclass
@@ -1168,11 +1390,15 @@ def plan_cuts(t, items):
         elif cut.end is False and sp is None:
             sp = cut.end_plane
     cv = t.curve
-    if cv is not None and cv.kind == ARCHED_AXIS:
+    if cv is not None and cv.kind in BENT_KINDS:
         for name, cut in items:
-            if cut.end is None:
+            if cut.end is not None:
+                continue
+            if cv.kind == ARCHED_AXIS:
                 errors.append("joint %s acts on the side of a curved member; a curved "
                               "member takes joints at its ends only" % name)
+            else:
+                errors.extend(_cruck_side_errors(t, name, cut))
         body = CurvedBody(t, sp, ep)
         try:
             body.parts()
@@ -1192,6 +1418,38 @@ def plan_cuts(t, items):
         warnings.extend("%s: %s" % (name, w) for w in cut.warnings)
     return MemberPlan(body, adds, subs, errors, warnings,
                       extras=[jw] if jw is not None else [], pre_cuts=pre)
+
+
+def _solid_points(s):
+    if isinstance(s, Cyl):
+        return list(s.hull().vertices)
+    return list(s.vertices)
+
+
+def _cruck_side_errors(t, name, cut):
+    """A side joint on a cruck blade must lie on the straight leg it was
+    laid out on: every point of what it removes or adds on the near side
+    of that leg's end of the bend (exact: the solids are convex and lie in
+    the leg's prism)."""
+    if cut.leg not in (0, 1):
+        return ["joint %s acts on the side of the cruck blade but no leg was "
+                "chosen for it" % name]
+    try:
+        b = bend_of(t)
+    except ValueError as e:
+        return [str(e)]
+    pts = []
+    for s in list(cut.regions) + list(cut.adds):
+        pts += _solid_points(s)
+    if cut.leg == 0:
+        over = max([(q - b.p0).dot(b.t0) for q in pts] or [0.0])
+    else:
+        over = max([(b.p1 - q).dot(b.t1) for q in pts] or [0.0])
+    if over > TOL:
+        return ["joint %s reaches %.1f mm onto the bend of the cruck blade; joints "
+                "on a blade's side must sit on a straight leg (move it, or make the "
+                "bend radius smaller)" % (name, over)]
+    return []
 
 
 def _plural(noun):

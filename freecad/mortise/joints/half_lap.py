@@ -13,10 +13,19 @@ At an end the member is trimmed at the partner's far side (the joint, not
 the nominal end point, decides where the member stops, as for a tenon).
 The lap face must be parallel to a face of each member: lap normal along
 the member's y or z.
+
+Pegs (piece 18, the half laps of a cruck truss's tie beam and collar):
+F. W. B. Charles (Alcock, Cruck Construction 1981, p25) describes up to
+four pegs per lap, driven in from the top, not on one horizontal line but
+scattered so the beam does not split along the grain. Here the pegs run
+square to the lap face through both members, spread along the diagonal of
+the crossing zone (so no two share a line along either member: chosen),
+their diameter from the tradition (``lap_peg_diameter``). The skew Charles
+describes is not modelled; holes line up (no drawbore).
 """
 
-from .. import core
-from .base import JointResult, JointType
+from .. import core, traditions
+from .base import JointResult, JointType, auto
 
 TOOL = 1.0  # mm, cutting tools reach this far past the member's own faces
 
@@ -34,7 +43,7 @@ class HalfLap(JointType):
     LABEL = "Half lap"
     KINDS = (core.CROSSING, core.CORNER, core.END_SIDE, core.SIDE_END)
     ROLES = ("first", "second")
-    USES = ("Tradition", "LapDepth", "LapFlip")
+    USES = ("Tradition", "LapDepth", "LapFlip", "Pegs", "PegDiameter")
     VARIANTS = {core.CROSSING: "cross lap", core.CORNER: "end lap",
                 core.END_SIDE: "tee lap", core.SIDE_END: "tee lap"}
 
@@ -130,6 +139,9 @@ class HalfLap(JointType):
                                          else (cut.end_plane, None)))
             if body.volume() < core.TOL:
                 raise ValueError("nothing left of the %s member" % label)
+        pegs, warns, holes = self._pegs(a, b, p, f, n, sb, ta, a_perp, b_perp, wa, wb,
+                                        (a_lo, a_hi), (b_lo, b_hi), a_rng, b_rng,
+                                        cut_a, cut_b)
         area = a.x.cross(b.x).length * (2 * sb) * (2 * ta)
         variant = self.VARIANTS[kind]
         summary = ("%s, lap face %.1f mm from the bottom of the shared depth, "
@@ -137,11 +149,75 @@ class HalfLap(JointType):
                    % (variant.capitalize(), plane - lo, a_rng[1] - a_rng[0],
                       b_rng[1] - b_rng[0],
                       core.math.degrees(core.math.acos(min(1.0, abs(a.x.dot(b.x)))))))
+        if pegs:
+            summary += ", %d peg%s of %.1f mm" % (len(pegs), "s" if len(pegs) > 1 else "",
+                                                  2 * pegs[0].radius)
         return JointResult(self.NAME, kind, (cut_a, cut_b), display=[a_reg, b_reg],
-                           summary=summary,
+                           loose=pegs, summary=summary, warnings=warns,
                            results={"Variant": variant},
                            expected={"removed_a": area * (a_rng[1] - a_rng[0]),
                                      "removed_b": area * (b_rng[1] - b_rng[0]),
                                      "zone_area": area, "plane": plane,
-                                     "shared": hi - lo},
+                                     "shared": hi - lo, "holes": holes},
                            detail={"frame": f, "plane": plane, "lo": lo, "hi": hi})
+
+    def _pegs(self, a, b, p, f, n, sb, ta, a_perp, b_perp, wa, wb, a_c, b_c, a_rng, b_rng,
+              cut_a, cut_b):
+        """Pegs square to the lap face through both members, on the
+        diagonal of the crossing zone. Adds the hole tools and regions to
+        the cuts; returns (pegs, warnings, [(centre, member a hole, member
+        b hole)])."""
+        count = int(p.get("Pegs") or 0)
+        if count <= 0:
+            return [], [], []
+        trad = traditions.get(p.get("Tradition") or traditions.DEFAULT)
+        d = auto(p.get("PegDiameter"),
+                 trad.get("lap_peg_diameter", width=min(wa, wb)))
+        r = d / 2
+        edge = trad.get("peg_edge_min", diameter=d)
+        lo = min(a_c[0], b_c[0])
+        hi = max(a_c[1], b_c[1])
+        pegs, warns, holes = [], [], []
+        spots = [(-1.0 + 2.0 * (k + 1) / (count + 1)) for k in range(count)]
+        centres = [f.pt(sb * u * 0.5, ta * u * 0.5, 0.0) for u in spots]
+        # the zone diagonal, inset to half the zone so a peg keeps its
+        # timber at the zone's edges; spread evenly along it
+        for c in centres:
+            c = c - n * c.dot(n)
+            for m, cut, (m_lo, m_hi), rng, perp, w, name in (
+                    (a, cut_a, a_c, a_rng, a_perp, wa, "first"),
+                    (b, cut_b, b_c, b_rng, b_perp, wb, "second")):
+                off = abs((c - m.start).dot(perp))
+                if edge is not None and w / 2 - off - r < edge - core.TOL:
+                    warns.append("a lap peg has %.1f mm of timber to the %s member's "
+                                 "edge, less than %.1f" % (w / 2 - off - r, name, edge))
+            ah = self._hole(c, n, r, a_c, a_rng)
+            bh = self._hole(c, n, r, b_c, b_rng)
+            for cut, h in ((cut_a, ah), (cut_b, bh)):
+                if h is not None:
+                    cut.subs.append(h[0])
+                    cut.regions.extend(h[1])
+            pegs.append(core.Cyl(c + n * lo, c + n * hi, r))
+            holes.append((c, ah[1] if ah else None, bh[1] if bh else None))
+        if len(centres) > 1:
+            gap = min((centres[i] - centres[i + 1]).length for i in range(len(centres) - 1))
+            sp = trad.get("peg_spacing_min", diameter=d)
+            if sp is not None and gap < sp - core.TOL:
+                warns.append("lap pegs %.1f mm apart (centres), less than %.1f"
+                             % (gap, sp))
+        return pegs, warns, holes
+
+    @staticmethod
+    def _hole(c, n, r, m_c, removed):
+        """(tool, [regions]) of a peg hole through a member across the lap:
+        the tool runs right through it (1 mm past both faces); the regions
+        are what is left of the member along the peg: the part beyond the
+        lap and, when the member is deeper than the lap (a dado), the
+        bridge on the other side too."""
+        m_lo, m_hi = m_c
+        keep = [(lo, hi) for lo, hi in ((m_lo, removed[0]), (removed[1], m_hi))
+                if hi - lo > core.TOL]
+        if not keep:
+            return None
+        return (core.Cyl(c + n * (m_lo - TOOL), c + n * (m_hi + TOOL), r),
+                [core.Cyl(c + n * lo, c + n * hi, r) for lo, hi in keep])

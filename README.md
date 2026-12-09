@@ -56,6 +56,16 @@ TRADA's *Green oak in construction* (2007). Tested on FreeCAD 1.1.4
 | ![TechDraw page: the four reference sides and both ends of a girt, start end at left in each, overall 1978, running dimensions from the start end to the tenon shoulders and peg holes, title block at the bottom right](docs/images/shop_girt_techdraw.png) | ![Jowl post page at 1:20: two faces with running dimensions to the foot and head tenons, plate notch and brace mortises, in staircase rows](docs/images/shop_post_techdraw.png) |
 | **Shop drawing of a curved brace** | **Shop drawing of a tie beam** |
 | ![Curved brace page: tenons at both ends, peg holes, running dimensions](docs/images/shop_curved_brace_techdraw.png) | ![Tie beam page: cog slots, jowl tenon mortises, brace mortises, running dimensions](docs/images/shop_tie_techdraw.png) |
+| **Cruck frame, two bays, crossed apex, curved wind braces** | **One cruck truss seen along the building** |
+| ![Two bay cruck frame: three pairs of elbowed blades, tie beams with the wall plates on their ends, collars, purlins, ridge, common rafters, curved wind braces](docs/images/frame_cruck_2bay.png) | ![Cruck truss: two elbowed blades crossing at the apex with the ridge in the fork, a collar and a tie beam half lapped and pegged across them, wall plates on the tie's ends, purlins in the blades' backs](docs/images/cruck_truss_crossed.png) |
+| **Crossed apex: blades halved, ridge seated in the fork** | **Tie beam half lapped across a blade, two staggered pegs, plate cogged on the tie end** |
+| ![Close up of the crossed apex from above: the blades halved over each other and pegged, the ridge housed in the fork, the collar laps below](docs/images/cruck_apex_crossed.png) | ![Tie beam lapped across the blade foot with two pegs off one line, the wall plate notched over the tie's end](docs/images/cruck_tie_lap.png) |
+| **Saddle apex** | **Yoke apex, plates on spurs (open truss)** |
+| ![Cruck truss with the blades tenoned up into a level saddle and the ridge housed on it](docs/images/cruck_truss_saddle.png) | ![Cruck truss with a yoke lapped across both blades below their tips, the ridge between the tips on the yoke, wall plates on spurs tenoned into the blades](docs/images/cruck_truss_yoke.png) |
+| **Butted apex with an apex tie and a diagonal ridge** | **Base cruck: blades into a high tie, principals above** |
+| ![Cruck truss with the blades butting on the centre plane, an apex tie lapped across both, a diagonal ridge in the tips](docs/images/cruck_truss_butted.png) | ![Base cruck: the blades end tenoned under a high tie beam, principal rafters above on their line, crossed at the apex, plates on spurs](docs/images/cruck_truss_base.png) |
+| **Purlin over three cruck blades, curved wind braces** | |
+| ![Purlin across three blades seen from inside, let into their backs, curved wind braces from each blade to the purlin, a bridle scarf past the middle truss](docs/images/cruck_purlin_windbraces.png) | |
 | **Arched brace (Fig 5.19)** | **Arched soffit, three pegs at the tie (Fig 5.28)** |
 | ![Curved brace between a post and a tie beam, brace tenons at both ends](docs/images/brace_arched.png) | ![Straight brace with its soffit cut to an arc, two pegs at the post, three at the tie](docs/images/brace_arched_soffit.png) |
 
@@ -218,6 +228,33 @@ trench, wind brace reach and drop are sheet cells; every value is chosen
 (the book gives none). Where scarfs go and how many rafters a bay gets are
 decided when the frame is made.
 
+Cruck frame (**Mortise > Cruck frame...**, or `features.make_cruck_frame(doc,
+bays, cruck, apex, plates, braces, roof, values)`), sources and every
+dimension's basis in `docs/cruck-sources.md` (Alcock, *Cruck Construction*,
+CBA 1981, with F. W. B. Charles on the carpentry; Law, Sobon, Ryan, TRADA):
+pairs of cruck blades, each a new **cruck blade** member (Member `Curve` =
+"Cruck blade": a straight foot leg, a circular bend of `BendRadius` at the
+`Elbow` point, a straight head leg), the two blades of a truss mirror
+halves carrying one `Tree` mark. `cruck`: Full (blades from the ground),
+Raised (feet on a wall) or Base (blades tenoned up into a high tie beam,
+principal rafters above on the line of the blades' head legs). `apex`:
+Crossed (blades half lapped and pegged where they cross, the ridge seated
+in the fork), Saddle (blades tenoned up into a level saddle, the ridge
+housed on it), Yoke (a yoke lapped across both blades, the ridge between
+the tips on the yoke) or Butted (blades cut on the centre plane, new joint
+type **Butt**, an apex tie lapped across both, a diagonal ridge in the
+tips). The tie beam and collar are half lapped across the blades and
+pegged (the half lap now takes `Pegs`, spread along the diagonal of the
+crossing); `plates`: on the tie beam's ends (cogged) or on spurs tenoned
+into the blades (an open truss, no tie). Purlins are trenched into the
+blades' backs, wind braces (straight, curved or none) run between blades
+and purlins, common rafters lie on the purlins, birdsmouthed over plates
+and ridge; plates, purlins and ridge are bridle scarfed just past a truss
+when longer than `MaxPieceLength`. Joints sit on a blade's straight legs:
+one reaching onto the bend is refused with advice. Every position and size
+is a cell of the frame's parameter spreadsheet. Known limit: blades keep
+their full depth to the apex, so a saddle or yoke apex gets a deep ridge.
+
 Cut list (**Mortise > Cut list**, or `features.cut_list(doc)`,
 `make_cut_list_sheet(doc)`, `write_cut_list_csv(doc, path)`): one line per
 timber with its section, the stock length including its tenons, laps and
@@ -226,7 +263,10 @@ depth including the bow) and the joints on it; a line per joint with pegs
 (diameter, finished length through the timbers, count) and per wedge;
 totals of pegs per diameter, stock per section, timber volume. The command
 fills a `CutList` spreadsheet and, for a saved document, writes
-`<document>_cutlist.csv` beside it. Lengths are finished sizes: add your
+`<document>_cutlist.csv` beside it. Cruck blades also get a "Tree" line
+per pair: the log both are sawn from (two blade thicknesses and a 5 mm
+kerf wide, as long and deep as the blank), noting whether the two are
+mirror halves. Lengths are finished sizes: add your
 own allowance for trimming and green oak over-length.
 
 Shop drawings (**Mortise > Shop drawings**, or
@@ -304,9 +344,12 @@ own solid, and the files validate against the published schema.
 IFC export (**Mortise > Export IFC**, or `ifc.export(doc, path)`): an IFC4
 file through IfcOpenShell, which ships with FreeCAD's BIM workbench. Each
 timber is an IfcColumn (posts), IfcBeam (plates, sills, ties, ridge) or
-IfcMember (braces, rafters, principals, collars, purlins) with its final
+IfcMember (braces, rafters, principals, collars, purlins; cruck blades
+USERDEFINED "cruck") with its final
 machined shape as an exact B-rep (tenons, mortises, laps, peg holes,
-curved braces), placed in its member frame, with an Axis line, a wood
+curved braces; with IfcOpenShell 0.9, as in the FreeCAD 26.3 Flatpak,
+which has no B-rep serialiser, a triangulated body to 0.05 mm instead,
+as FreeCAD's own exporter does), placed in its member frame, with an Axis line, a wood
 material and its rectangular section (IfcMaterialProfileSetUsage), the
 stock length and net volume. Pegs and wedges are IfcMechanicalFasteners,
 each joint an IfcRelConnectsWithRealizingElements between its two timbers
@@ -463,7 +506,9 @@ roofs, an old shop drawing page), rebuilds everything with the current
 code and compares every timber's volume, bounding box and centre of mass
 with what the old commit built. Where a newer version changes what an
 "auto" value means, `freecad/mortise/legacy.py` sets the old value when
-the file is opened (so far only for files from before step 3). Each
+the file is opened (files from before step 3, and half laps from before
+the cruck frames, which get no pegs from a hidden count left by another
+joint type). Each
 object carries a hidden format number for later migration steps.
 
 ## Code layout
@@ -478,6 +523,8 @@ object carries a hidden format number for later migration steps.
   registry; adding a type means adding a module there.
 - `freecad/mortise/frames.py`: the box frame layout as expressions in the
   frame parameters (pure Python).
+- `freecad/mortise/crucks.py`: the cruck frame layout as expressions in
+  its parameters (pure Python).
 - `freecad/mortise/cutlist.py`: cut list rows, stock extents, CSV (pure
   Python).
 - `freecad/mortise/drawings.py`: TechDraw shop drawing pages, DXF/SVG export.
@@ -498,14 +545,15 @@ object carries a hidden format number for later migration steps.
 ```sh
 python3 -m pytest tests              # pure core, joint types, traditions, BTLx; no FreeCAD needed
                                      # (BTLx schema validation fetches the schema and needs lxml)
-tests/run_freecad_tests.sh           # headless, joint library, step 3, tying joints, step 4, frame, cut list, drawings, BTLx, old files, IFC and GUI tests in Flatpak FreeCAD
+tests/run_freecad_tests.sh           # headless, joint library, step 3, tying joints, step 4, frame, cruck frame, cut list, drawings, BTLx, old files, IFC and GUI tests in Flatpak FreeCAD
 ```
 
 The FreeCAD runner caps memory at 2 GB, runs the GUI test under `xvfb-run`
 and greps success markers (FreeCAD exits 0 even on exceptions). Logs and
 screenshots go to `tests/out/`; `tests/shots_tying.py` redraws the tie
 lap, jowl and tying joint pictures from the GUI test's saved document,
-`tests/shots_step4.py` the step 4 brace pictures. `.github/workflows/test.yml` runs pytest
+`tests/shots_step4.py` the step 4 brace pictures, `tests/shots_crucks.py`
+the cruck frame pictures. `.github/workflows/test.yml` runs pytest
 and the same FreeCAD suites against the official FreeCAD 1.1.4 AppImage
 (extracted, cached), grepping the same markers.
 

@@ -251,6 +251,23 @@ class BoxFrameCommand:
         taskpanels.show_frame_panel()
 
 
+class CruckFrameCommand:
+    def GetResources(self):
+        return {"Pixmap": features.icon("timber"),
+                "MenuText": "Cruck frame...",
+                "ToolTip": "Generate a cruck frame: pairs of curved blades (full, "
+                           "raised or base crucks) with a crossed, saddle, yoke or "
+                           "butted apex, lapped and pegged tie beams and collars, "
+                           "trenched purlins, wind braces and a ridge, all driven by a "
+                           "parameter spreadsheet"}
+
+    def IsActive(self):
+        return not Gui.Control.activeDialog()
+
+    def Activated(self):
+        taskpanels.show_cruck_panel()
+
+
 class CutListCommand:
     def GetResources(self):
         return {"MenuText": "Cut list",
@@ -394,6 +411,7 @@ Gui.addCommand("Mortise_ShopDrawings", ShopDrawingsCommand())
 Gui.addCommand("Mortise_CutList", CutListCommand())
 Gui.addCommand("Mortise_Report", ReportCommand())
 Gui.addCommand("Mortise_BoxFrame", BoxFrameCommand())
+Gui.addCommand("Mortise_CruckFrame", CruckFrameCommand())
 Gui.addCommand("Mortise_Joint", JointCommand())
 Gui.addCommand("Mortise_MortiseTenon", MortiseTenonCommand())
 Gui.addCommand("Mortise_RepairLinks", RepairLinksCommand())
@@ -402,7 +420,8 @@ Gui.addCommand("Mortise_TyingJoint", TyingJointCommand())
 
 TOOLBAR = ["Mortise_NewTimber", "Mortise_Joint", "Mortise_MortiseTenon",
            "Mortise_TyingJoint"]
-MENU = TOOLBAR + ["Separator", "Mortise_BoxFrame", "Separator", "Mortise_CutList",
+MENU = TOOLBAR + ["Separator", "Mortise_BoxFrame", "Mortise_CruckFrame",
+                  "Separator", "Mortise_CutList",
                   "Mortise_Report", "Mortise_ShopDrawings", "Mortise_ExportBTLx",
                   "Mortise_ExportIFC",
                   "Separator", "Mortise_Tradition", "Mortise_RepairLinks"]

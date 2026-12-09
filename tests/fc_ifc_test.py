@@ -47,6 +47,15 @@ def main():
     log("IfcOpenShell", ifcopenshell.version)
     chk(ifc.available(), "IfcOpenShell available")
 
+    # IfcOpenShell 0.8 (FreeCAD 1.1.4) serialises exact advanced B-reps;
+    # 0.9.0 (the FreeCAD 26.3 Flatpak) has no serialiser, and ifc.export
+    # writes tessellated bodies (ifc.TESSELLATION mm chordal error)
+    exact = hasattr(ifcopenshell.geom, "serialise")
+    tol_v, tol_b = (1e-6, 1e-3) if exact else (2e-4, ifc.TESSELLATION + 0.01)
+    # (timbers: a 2e-4 relative volume bound covers the chordal loss of
+    # peg holes and bends, measured worst under 1e-4)
+    rep_type = "AdvancedBrep" if exact else "Tessellation"
+    log("   bodies written as", rep_type)
     settings = ifcopenshell.geom.settings()
     settings.set("iterator-output", ifcopenshell.ifcopenshell_wrapper.SERIALIZED)
 
@@ -88,7 +97,7 @@ def main():
             dv = abs(s.Volume - t.Shape.Volume) / t.Shape.Volume
             db = bbox_diff(s.BoundBox, t.Shape.BoundBox)
             worst_v, worst_b = max(worst_v, dv), max(worst_b, db)
-            if dv > 1e-6 or db > 1e-3 or not s.isValid() or s.ShapeType != "Solid":
+            if dv > tol_v or db > tol_b or not s.isValid() or s.ShapeType != "Solid":
                 bad.append("%s dv %.2e db %.2e valid %s %s" % (t.Label, dv, db, s.isValid(),
                                                              s.ShapeType))
         for b in bad[:8]:
@@ -150,7 +159,9 @@ def main():
                 want_b["%s peg %d" % (j.Label, k + 1)] = shapes.solid(s).BoundBox
     dv = max(abs(occ_of(f_).Volume - want_v[f_.Name]) / want_v[f_.Name] for f_ in fas)
     db = max(bbox_diff(occ_of(f_).BoundBox, want_b[f_.Name]) for f_ in fas)
-    chk(dv < 1e-6 and db < 1e-3, "peg bodies read back at the pegs' volume (worst %.1e) "
+    # a peg is all curved surface: a 0.05 mm chord loses up to about 1e-3
+    # of a 19 mm peg's volume when tessellated
+    chk(dv < (1e-6 if exact else 1e-3) and db < tol_b, "peg bodies read back at the pegs' volume (worst %.1e) "
         "and place (worst %.1e mm)" % (dv, db))
     # material and section
     bad = []
@@ -235,8 +246,8 @@ def main():
         % (len(axes), len(curved)))
     brep = [r for t in curved for r in by_guid[t.Name].Representation.Representations
             if r.RepresentationIdentifier == "Body"]
-    chk(brep and all(r.RepresentationType == "AdvancedBrep" for r in brep),
-        "curved braces as exact advanced B-reps")
+    chk(brep and all(r.RepresentationType == rep_type for r in brep),
+        "curved braces as %s bodies" % rep_type)
     validate(path, "F")
     App.closeDocument(doc.Name)
 

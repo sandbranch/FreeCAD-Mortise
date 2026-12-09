@@ -118,7 +118,7 @@ def member_solid(frame, start_plane=None, end_plane=None):
     """Body plus jowl (or its curve), unmachined, between two planes
     (default: the nominal ends)."""
     cv = frame.curve
-    if cv is not None and cv.kind == core.ARCHED_AXIS:
+    if core.is_bent(frame):
         return curved_solid(core.CurvedBody(frame, start_plane, end_plane))
     shape = hexa_solid(core.member_body(frame, start_plane, end_plane))
     if cv is not None and cv.kind == core.ARCHED_SOFFIT:

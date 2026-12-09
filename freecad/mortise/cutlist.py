@@ -42,11 +42,12 @@ def _stock_points(plan):
     pts = []
     body = plan.body
     if isinstance(body, core.CurvedBody):
-        leg0, (section, centre, axis, angle), leg1 = body.parts()
+        leg0, _arc, leg1 = body.parts()
+        f = body.frame
         pts += list(leg0.vertices) + list(leg1.vertices)
-        for p in section:
-            for k in range(0, 33):
-                pts.append(centre + (p - centre).rotated(axis, math.degrees(angle) * k / 32))
+        # samples plus the exact extremes along the chord frame's axes, so
+        # a box taken in that frame is exact for any bend
+        pts += body.arc_points((f.x, f.y, f.z))
     else:
         pts += list(body.vertices)
     for s in list(plan.extras) + list(plan.tenons):
@@ -59,21 +60,7 @@ def stock_extents(frame, plan):
     its member frame (chord frame for a curved member): the body, jowl and
     every added solid (tenons, laps, blades). Exact for these convex
     solids, curved bodies included."""
-    pts = []
-    body = plan.body
-    if isinstance(body, core.CurvedBody):
-        leg0, (section, centre, axis, angle), leg1 = body.parts()
-        pts += list(leg0.vertices) + list(leg1.vertices)
-        # the arc's extreme across the chord is at mid length (k = 16), by
-        # symmetry, so these samples catch it exactly
-        for p in section:
-            for k in range(0, 33):
-                pts.append(centre + (p - centre).rotated(axis, math.degrees(angle) * k / 32))
-    else:
-        pts += list(body.vertices)
-    for s in list(plan.extras) + list(plan.tenons):
-        pts += list(_verts(s))
-    loc = [frame.to_local(p) for p in pts]
+    loc = [frame.to_local(p) for p in _stock_points(plan)]
     ext = [max(v[i] for v in loc) - min(v[i] for v in loc) for i in range(3)]
     return tuple(ext)
 
@@ -87,14 +74,23 @@ def _span(s):
     return max((p - q).length for p in v for q in v)
 
 
-def rows(timbers, joint_results):
+#: saw kerf between the two blades of a cruck pair sawn from one tree
+#: (chosen; Charles in Alcock 1981 p26 and Law p4: pairs split from one
+#: tree, no kerf given)
+TREE_KERF = 5.0
+
+
+def rows(timbers, joint_results, trees=None, kerf=TREE_KERF):
     """timbers: [(name, frame, plan, [joint names], volume_m3 or None)].
-    joint_results: [(joint name, JointResult)]. Returns a list of dicts
-    keyed by COLUMNS."""
+    joint_results: [(joint name, JointResult)]. trees: optional {timber
+    name: tree mark} of cruck blades sawn in pairs from one tree. Returns a
+    list of dicts keyed by COLUMNS."""
     out = []
     stock = {}
+    blanks = {}
     for name, frame, plan, jnames, vol in timbers:
         L, W, H = stock_extents(frame, plan)
+        blanks[name] = (L, W, H, vol, frame)
         notes = []
         if frame.jowl is not None:
             notes.append("jowl %.0f at the %s" % (frame.jowl.size,
@@ -103,6 +99,12 @@ def rows(timbers, joint_results):
         if cv is not None and cv.kind == core.ARCHED_AXIS:
             notes.append("curved stock, rise %.0f, axis %.0f; blank %.0f x %.0f"
                          % (cv.rise, core.arc_of(frame).axis_length(), W, H))
+        elif cv is not None and cv.kind == core.CRUCK:
+            b = core.bend_of(frame)
+            notes.append("cruck blade, elbow %.0f off the chord, bend %.1f deg at "
+                         "radius %.0f, axis %.0f; blank %.0f x %.0f"
+                         % (cv.rise, math.degrees(b.angle), b.radius, b.axis_length(),
+                            W, H))
         elif cv is not None and cv.kind == core.ARCHED_SOFFIT:
             notes.append("soffit arched %.0f deep" % cv.rise)
         sec = "%.0f x %.0f" % (frame.width, frame.height)
@@ -111,7 +113,7 @@ def rows(timbers, joint_results):
                     "Length (mm)": round(L, 1), "Count": 1, "Diameter (mm)": "",
                     "Joints": "; ".join(jnames), "Notes": "; ".join(notes),
                     "Volume (m3)": round(vol, 6) if vol is not None else ""})
-        key = (sec, "curved" if cv is not None and cv.kind == core.ARCHED_AXIS else "")
+        key = (sec, "curved" if core.is_bent(frame) else "")
         n, tot = stock.get(key, (0, 0.0))
         stock[key] = (n + 1, tot + L)
     pegs = {}
@@ -145,12 +147,48 @@ def rows(timbers, joint_results):
                     "Section (mm)": sec, "Width (mm)": "", "Height (mm)": "",
                     "Length (mm)": round(tot, 0), "Count": n, "Diameter (mm)": "",
                     "Joints": "", "Notes": "total length", "Volume (m3)": ""})
+    out += tree_rows(blanks, trees or {}, kerf)
     vols = [t[4] for t in timbers if t[4] is not None]
     if vols:
         out.append({"Kind": "Total volume", "Name": "all timbers", "Section (mm)": "",
                     "Width (mm)": "", "Height (mm)": "", "Length (mm)": "",
                     "Count": len(vols), "Diameter (mm)": "", "Joints": "",
                     "Notes": "machined volume", "Volume (m3)": round(sum(vols), 6)})
+    return out
+
+
+def tree_rows(blanks, trees, kerf=TREE_KERF):
+    """One "Tree" line per tree mark: the log a pair of cruck blades is
+    sawn from, halved through the plane of the bend (the blades' thickness
+    side by side, a kerf between), as long and as deep as the longer and
+    deeper blank. The pair must be mirror halves: equal blanks and machined
+    volumes (to 0.5 mm and 1e-6 m3), else the note says how they differ."""
+    by = {}
+    for name, mark in trees.items():
+        if mark and name in blanks:
+            by.setdefault(mark, []).append(name)
+    out = []
+    for mark in sorted(by):
+        names = sorted(by[mark])
+        bl = [blanks[n] for n in names]
+        L = max(b[0] for b in bl)
+        H = max(b[2] for b in bl)
+        W = sum(b[1] for b in bl) + kerf * (len(bl) - 1)
+        notes = ["%d blades sawn from one tree, kerf %.0f" % (len(bl), kerf)]
+        if len(bl) == 2:
+            a, b = bl
+            same = all(abs(a[i] - b[i]) <= 0.5 for i in range(3)) and (
+                a[3] is None or b[3] is None or abs(a[3] - b[3]) <= 1e-6)
+            notes.append("mirror halves" if same else
+                         "NOT mirror halves: blanks %.0f x %.0f x %.0f and %.0f x %.0f x "
+                         "%.0f" % (a[0], a[1], a[2], b[0], b[1], b[2]))
+        elif len(bl) != 2:
+            notes.append("a tree gives two blades; %d share this mark" % len(bl))
+        out.append({"Kind": "Tree", "Name": mark, "Section (mm)": "%.0f x %.0f" % (W, H),
+                    "Width (mm)": round(W, 1), "Height (mm)": round(H, 1),
+                    "Length (mm)": round(L, 1), "Count": 1, "Diameter (mm)": "",
+                    "Joints": "; ".join(names), "Notes": "; ".join(notes),
+                    "Volume (m3)": ""})
     return out
 
 

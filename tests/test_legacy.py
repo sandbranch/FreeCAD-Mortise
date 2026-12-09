@@ -89,3 +89,14 @@ if __name__ == "__main__" and "--update" in sys.argv:
     with open(SNAP, "w") as fh:
         json.dump(snapshot(), fh, indent=1, sort_keys=True)
     print("wrote", SNAP)
+
+
+def test_lap_pegs_step():
+    """Format 2: an old half lap holding a hidden peg count from another
+    type gets none; other joints and newer files are left alone."""
+    vals = {"JointType": "HalfLap", "Pegs": 2, "DrawboreOffset": 3.0}
+    get = vals.__getitem__
+    assert legacy.updates("Joint", set(), 1, get) == {"Pegs": 0}
+    assert legacy.updates("Joint", set(), 2, get) == {}
+    vals["JointType"] = "MortiseTenon"
+    assert legacy.updates("Joint", set(), 1, get) == {}

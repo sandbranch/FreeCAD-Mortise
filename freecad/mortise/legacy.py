@@ -32,6 +32,13 @@ Steps so far:
   rebuild with every timber's volume, bounding box and centre of mass
   equal (tests/fc_legacy_test.py), so no step was needed; the number marks
   where later steps start.
+- Format 2 (2026-12-09, cruck frames, step 4 piece 18): the half lap
+  takes pegs (``Pegs``, ``PegDiameter``). ``Pegs`` is shared by every
+  joint type, so a half lap in an older file that was switched from a
+  pegged mortise and tenon still holds that count, hidden, and would
+  suddenly get pegs: such a half lap gets ``Pegs`` 0. Nothing else
+  changed: ``lap_peg_diameter`` is a new tradition rule only half laps
+  with pegs ask for.
 
 Rule for future changes: a new Member or Joint property whose default
 changes the geometry of an object saved without it, a changed meaning of
@@ -49,7 +56,7 @@ from __future__ import annotations
 #: Hidden integer property on Members, Joints and Timbers.
 FORMAT_PROP = "MortiseFormat"
 #: The current format (see the module docstring for what each one means).
-FORMAT = 1
+FORMAT = 2
 
 #: Placeholder tradition name (traditions.LEGACY), kept here as a literal
 #: so a later rename of the tradition does not change what old files get.
@@ -67,9 +74,18 @@ def _before_traditions(get):
 #: number that introduced the step, function(get) -> {property: value},
 #: note). ``get(name)`` returns a property's current value (lengths as
 #: floats) after the missing properties were added with their defaults.
+def _before_lap_pegs(get):
+    if get("JointType") == "HalfLap" and int(get("Pegs")) != 0:
+        return {"Pegs": 0}
+    return {}
+
+
 STEPS = (
     ("Joint", "Tradition", _before_traditions,
      "before step 3: step 2 auto values, DrawboreOffset 0 meant no drawbore"),
+    ("Joint", 2, _before_lap_pegs,
+     "before piece 18: half laps had no pegs; a hidden Pegs count left from "
+     "another type is cleared"),
 )
 
 

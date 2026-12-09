@@ -305,6 +305,7 @@ def run():
     run_step3(chk)
     run_tying(chk)
     run_step4(chk)
+    run_cruck(chk)
     guard.stop()
 
 
@@ -386,7 +387,8 @@ def run_joints(chk):
     select(xa, xb)
     Gui.runCommand("Mortise_Joint")
     p = taskpanels.ACTIVE
-    chk(p.type_names() == ["HalfLap", "Cog", "LappedDovetail", "Birdsmouth", "Trench"]
+    chk(p.type_names() == ["HalfLap", "Cog", "LappedDovetail", "Birdsmouth", "Trench",
+                         "Butt"]
         and p.joint.JointType == "HalfLap",
         "crossing offers %s, a level crossing picks the half lap" % p.type_names())
     chk("cross lap" in p.status.text().lower(), "status: %s" % p.status.text())
@@ -396,7 +398,7 @@ def run_joints(chk):
     select(la, lb)
     Gui.runCommand("Mortise_Joint")
     p = taskpanels.ACTIVE
-    chk(p.type_names() == ["HalfLap"], "corner offers only %s" % p.type_names())
+    chk(p.type_names() == ["HalfLap", "Butt"], "corner offers only %s" % p.type_names())
     p.checks["LapFlip"].setChecked(True)
     Gui.updateGui()
     chk(p.joint.LapFlip and p.joint.Variant == "end lap", "end lap, flipped")
@@ -851,6 +853,52 @@ def run_step4(chk):
         "after reopening, selecting the page projects it (was empty: %s); the %d stored "
         "dimensions measured again on the new projection differ by %.4f; overall %.1f"
         % (empty, nm, worst, ov.getRawValue()))
+    App.closeDocument(doc.Name)
+
+
+def run_cruck(chk):
+    """Piece 18: the Cruck frame command builds a cruck frame from its panel
+    in one undo step; a base cruck switches the plates to spurs."""
+    import FreeCAD as App
+    import FreeCADGui as Gui
+
+    from freecad.mortise import core, features, taskpanels
+
+    log("\n== piece 18: cruck frame command")
+    doc = App.newDocument("MortiseGuiCruck")
+    doc.UndoMode = 1
+    n0 = len(doc.UndoNames)
+    chk(Gui.Command.get("Mortise_CruckFrame").isActive(), "Cruck frame command active")
+    Gui.runCommand("Mortise_CruckFrame")
+    Gui.updateGui()
+    cp = taskpanels.ACTIVE
+    chk(isinstance(cp, taskpanels.CruckFramePanel), "cruck panel shown")
+    cp.combos["cruck"].setCurrentText("Base")
+    chk(cp.combos["plates"].currentText() == "Spurs", "a base cruck puts the plates on "
+        "spurs")
+    cp.combos["cruck"].setCurrentText("Full")
+    cp.combos["apex"].setCurrentText("Yoke")
+    cp.combos["braces"].setCurrentText("None")
+    cp.combos["roof"].setCurrentText("None")
+    cp.fields["Span"].setValue(5200)
+    cp.accept()
+    Gui.updateGui()
+    chk(taskpanels.ACTIVE is None, "panel closed")
+    ts = [o for o in doc.Objects if features.is_type(o, features.Timber)]
+    blades = [t for t in ts if t.Member.Curve == core.CRUCK]
+    chk(len(blades) == 4 and doc.getObject("Yoke0") is not None,
+        "cruck frame made: %d timbers, %d blades, yokes" % (len(ts), len(blades)))
+    chk(doc.UndoNames[0] == "Cruck frame" and len(doc.UndoNames) == n0 + 1,
+        "one undo step: %s" % doc.UndoNames[:2])
+    chk(fc.recompute(log, doc, "cruck gui"), "clean")
+    chk(abs(doc.getObject("Blade0B").Member.Start.y - 5200) < 1e-9, "span from the panel")
+    chk(not [t.Label for t in ts if t.Warnings], "no warnings")
+    doc.undo()
+    doc.recompute()
+    chk(not [o for o in doc.Objects if features.is_type(o, features.Timber)],
+        "undo removes the frame")
+    doc.redo()
+    chk(fc.recompute(log, doc, "cruck redo"), "redo clean")
     App.closeDocument(doc.Name)
 
 

@@ -585,3 +585,78 @@ def show_frame_panel(doc=None):
         Gui.Control.closeDialog()
     Gui.Control.showDialog(p)
     return p
+
+
+# ------------------------------------------------------------- cruck frame
+class CruckFramePanel(FramePanel):
+    """Cruck frame generator (crucks.py): type, apex, plates, braces, roof,
+    bays and the main sizes; OK builds the frame in one undo step. All
+    other sizes stay live in the frame's parameter Spreadsheet."""
+
+    def __init__(self, doc):
+        global ACTIVE
+        from . import crucks
+        self.doc = doc
+        self.form = QtGui.QWidget()
+        self.form.setWindowTitle("Cruck frame")
+        lay = QtGui.QFormLayout(self.form)
+        self.bays = QtGui.QSpinBox()
+        self.bays.setRange(1, 20)
+        self.bays.setValue(1)
+        lay.addRow("Bays", self.bays)
+        self.combos = {}
+        for key, label, items in (("cruck", "Cruck", crucks.CRUCKS),
+                                  ("apex", "Apex", crucks.APEXES),
+                                  ("plates", "Wall plates on", crucks.PLATES),
+                                  ("braces", "Wind braces", crucks.BRACES),
+                                  ("roof", "Roof", crucks.ROOFS)):
+            c = QtGui.QComboBox()
+            c.addItems(list(items))
+            lay.addRow(label, c)
+            self.combos[key] = c
+        self.combos["cruck"].currentTextChanged.connect(self._cruck_changed)
+        self.fields = {}
+        for name in ("BayLength", "Span", "ApexHeight", "ElbowRise", "BendRadius",
+                     "BladeWidth", "BladeDepth"):
+            sp = _spin(crucks.DEFAULTS[name], 1.0)
+            lay.addRow(name, sp)
+            self.fields[name] = sp
+        note = QtGui.QLabel("Pairs of cruck blades (mirror halves of one tree), the tie "
+                            "beam and collar half lapped and pegged (Charles in Alcock "
+                            "1981), purlins trenched into the blades' backs, wind "
+                            "braces, the ridge in the apex, common rafters. A base "
+                            "cruck stops at a high tie beam, with principals above, and "
+                            "carries its plates on spurs. All sizes stay editable in "
+                            "the frame's parameter spreadsheet.")
+        note.setWordWrap(True)
+        lay.addRow(note)
+        self.result = None
+        ACTIVE = self
+
+    def _cruck_changed(self, text):
+        if text == "Base":
+            self.combos["plates"].setCurrentText("Spurs")
+
+    def build(self):
+        vals = {k: sp.value() for k, sp in self.fields.items()}
+        kw = {k: c.currentText() for k, c in self.combos.items()}
+        self.doc.openTransaction("Cruck frame")
+        try:
+            self.result = features.make_cruck_frame(self.doc, self.bays.value(),
+                                                    values=vals, **kw)
+        except ValueError as e:
+            self.doc.abortTransaction()
+            App.Console.PrintWarning("Mortise: %s\n" % e)
+            return False
+        self.doc.commitTransaction()
+        self.doc.recompute()
+        return True
+
+
+def show_cruck_panel(doc=None):
+    doc = doc or App.ActiveDocument or App.newDocument()
+    p = CruckFramePanel(doc)
+    if Gui.Control.activeDialog():
+        Gui.Control.closeDialog()
+    Gui.Control.showDialog(p)
+    return p

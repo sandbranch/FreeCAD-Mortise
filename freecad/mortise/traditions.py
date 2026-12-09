@@ -185,6 +185,13 @@ PLACEHOLDER = Tradition(
         "dovetail_slope": Rule(const(6.0), CHOSEN, "each side splayed 1 in 6"),
         "blade_thickness": Rule(lambda half, **_: half / 2, CHOSEN,
                                 "half the thickness it is cut from"),
+        # pegs through a half lap (piece 18, cruck tie and collar laps):
+        # Charles (Alcock 1981, p25): up to four pegs, driven from the top,
+        # staggered, not in one line; Law (Roundwood Timber Framing pp79-82):
+        # 1 in. oak pegs
+        "lap_peg_diameter": Rule(lambda width, **_: min(P["scarf_peg_diameter"], width / 4),
+                                 SOURCED, "1 in. (25.4 mm) oak pegs, Law pp79-82; at "
+                                 "most a quarter of the thinner member (chosen cap)"),
     })
 
 
@@ -245,6 +252,10 @@ TRADA = Tradition(
         # edge-halved and face-halved scarfs, p50); only the peg follows it
         "scarf_peg_diameter": Rule(lambda width, **_: min(19.0, width / 4), SOURCED,
                                    "19 mm pegs, p52 (book has no splayed scarf)"),
+        "lap_peg_diameter": Rule(lambda width, **_: min(25.0, width / 4), SOURCED,
+                                 "25 mm (1 in.) for large pegs, p52 (a cruck's tie and "
+                                 "collar laps); at most a quarter of the thinner member "
+                                 "(chosen cap)"),
         "preferred_scarf": Rule(const("HalvedScarf"), SOURCED,
                                 "the book's bending scarfs are halved ones (p50 Fig "
                                 "5.30); it has no splayed scarf"),

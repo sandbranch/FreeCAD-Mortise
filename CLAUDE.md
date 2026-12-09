@@ -2105,3 +2105,103 @@ convention was not probed separately (the anchor is computed from the base
 view's projected vertices).
 
 **Not started:** BTLx FreeContour reader/export (task 5).
+
+### Step 4, piece 18 (2026-12-09): cruck frames
+
+David's all-time favourite frame. Sources first: `docs/cruck-sources.md`
+(Alcock, *Cruck Construction*, CBA RR 42, 1981, with F. W. B. Charles's
+carpentry chapter pp24-27; the VAG cruck database codes; Alcock and
+Woodward on Bedfordshire; TRADA; Ryan; Sobon, *Hand Hewn*; Law,
+*Roundwood Timber Framing*; HER "cruck spur"; Cook). Facts and figures
+only, with pages; what no source gives is marked chosen there and in the
+sheet. Brunskill, Hewett, Brown and the CBA illustrated glossary were not
+available.
+
+**Environment change found on the way:** the Flatpak updated itself to
+**FreeCAD 26.3.0** (2026-12-06) with **IfcOpenShell 0.9.0**, which has no
+`ifcopenshell.geom.serialise` (commented out in `geom/main.py`). The IFC
+export (piece 15) failed there. `ifc.mesh_rep` now writes an
+IfcTriangulatedFaceSet from `Shape.tessellate(0.05)` when `serialise` is
+missing (FreeCAD 26.3's own BIM exporter falls back the same way, read in
+its `exportIFC.py`); `fc_ifc_test.py` checks exact B-reps on 0.8 and the
+tessellated bodies on 0.9 (timbers worst 7.7e-6 relative volume, pegs
+under 1e-3). Every other suite passed unchanged on 26.3. CI still pins the
+1.1.4 AppImage.
+
+**Cruck blade member** (`core.CRUCK`, Member `Curve` "Cruck blade",
+`Elbow` point, `BendRadius`, `Tree` mark): straight foot leg, circular bend
+tangent to both legs, straight head leg (`core.bend_of`, `Bend`,
+`leg_frame`, `cruck_curve`). Unlike an arched brace it takes joints on the
+side of either leg: `core.joint_frames` lays the joint out in the leg's
+straight frame and records the leg on each `MemberCut`; `plan_cuts`
+refuses any region or added solid reaching past the leg's tangent point
+("onto the bend ... move it, or make the bend radius smaller"), and an end
+joint at a leg's knee end is refused up front. `CurvedBody` and the cut
+list's stock extents handle both bent kinds (`arc_points` adds the exact
+extremes). A3 intact: the curve comes from Member parameters only.
+
+**Joint changes:** `HalfLap` takes `Pegs` / `PegDiameter` (Charles p25: up
+to four pegs per lap, scattered, not on one line): pegs square to the lap
+face through both members, spread along the zone's diagonal, holes in each
+member's remaining material incl. a dado bridge (the first frame
+bookkeeping run was off by exactly that bridge hole, 12272 mm^3 per peg);
+tradition rule `lap_peg_diameter` (TRADA 25 mm, p52; placeholder 1 in.,
+Law), spacing and edge warnings. Skew and drawbore of Charles's pegs not
+modelled. New type `Butt` (corner, or two members drawn past each other):
+both ends trimmed on the bisecting plane. Legacy: format 2, a half lap
+from an older file with a hidden nonzero `Pegs` (left by a type switch)
+gets 0; snapshot updated (only additions: the new rule).
+
+**Generator** (`crucks.py`, pure; `features.make_cruck_frame`, shared
+`_build_frame` with the box frame; command Mortise > Cruck frame...):
+`cruck` Full / Raised / Base, `apex` Crossed (D) / Saddle (C) / Yoke (H) /
+Butted (A/B), `plates` Tie ends / Spurs (spurs: open truss, no tie),
+`braces` Straight / Curved / None, `roof` Common rafters / None. 58 sheet
+parameters. Plate height comes from the rafter plane (purlin tops), so
+eaves follow pitch and purlin sizes. Defaults tuned with the conflict
+checks over 60 variants and 24 other parameter sets; notable: SaddleDrop
+150 (the two head tenons otherwise meet in the saddle), raised feet keep
+the elbow at 2500, base cruck tie at 3500 with purlins 0.6, collar 0.8,
+wind braces 900 / 450, straight ends 250, and no collar under a saddle,
+yoke or apex tie on a base cruck. Butted needs pitch over 45 deg (refused
+otherwise): the diagonal ridge's side corners rest on the rafters, no
+birdsmouth. IFC: blades IfcMember USERDEFINED "cruck", spurs and saddles
+IfcBeam, yokes COLLAR. Cut list: one "Tree" line per pair (two blade
+thicknesses + 5 mm kerf, chosen), mirror-halves check. BTLx: blades as
+blanks, joints listed as not exported.
+
+**Verification (2026-12-09, Flatpak FreeCAD 26.3.0):**
+- `python3 -m pytest tests`: 281 passed (93 new in `tests/test_crucks.py`:
+  bend geometry, refusals, legs, pegged lap incl. bridge holes and the
+  spacing warning, butt, 60 layouts (5 type and plate combinations x 4
+  apexes x 3 bay and brace sets)
+  and 24 parameter sets with zero plan errors, conflicts and warnings,
+  geometry (feet, elbow, apex, plate on tie, purlin trench, rafters on the
+  purlins, tree marks), variants and errors, tree lines, IFC roles; pure
+  helper `tests/cruck_layout.py`).
+- `tests/run_freecad_tests.sh`: all 13 suites passed (headless 399, joints
+  435, step 3 284, tying 550, step 4 436, frame 250, **cruck 161**, cut list
+  33, drawings 157, BTLx 429, legacy 169 (all 22 old fixtures identical),
+  IFC 29, GUI 158), BTLx files `BTLX_VALID`. Cruck suite: C one bay full
+  crossed through six sheet edits, a refused bend radius and recovery; A
+  saddle, yoke, butted; S two bays spurs curved braces (scarfed plates,
+  purlins, ridge); B base and raised; E exports; R save, reopen, full
+  recompute, undo/redo. Each step: clean recompute (0.6 to 3.4 s), every
+  Member and bend where the layout puts it, valid single solids, **zero
+  interference between any two timbers**, no warnings, union of the plain
+  timbers == timbers + clearances + peg holes; blade bend faces of radius R
+  -+ depth/2 found on the OCCT shape, the two blades of a truss equal in
+  volume. E: stock lengths == shapes, tree lines, four shop drawing pages
+  (overall == cut list, remeasured 0), BTLx schema valid, IFC element per
+  timber and `ifcopenshell.validate` clean. GUI: the command builds a yoke
+  frame from its panel in one undo step, Base switches plates to spurs.
+- Pictures (`tests/shots_crucks.py`), looked at, in `docs/images/`:
+  `frame_cruck_2bay`, `cruck_truss_{crossed,saddle,yoke,butted,base}`,
+  `cruck_apex_crossed`, `cruck_tie_lap`, `cruck_purlin_windbraces`.
+
+**Open:** blades keep full depth to the apex, so saddle and yoke get a deep
+ridge (about 500 and 800 mm); a tapered blade would fix it. Upper, jointed
+and middle crucks, arch braces from blade to tie (Charles p26), the
+wall-head knot, the rearing peg mortise, lap peg skew and draw not built.
+No BTLx mapping for blade joints. The blade shop drawing was checked by
+its numbers, not looked at as a picture.
