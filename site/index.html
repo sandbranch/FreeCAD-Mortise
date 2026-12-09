@@ -78,6 +78,7 @@ code{font-size:.92em;background:light-dark(#f4eee4,#2a231c);padding:1px 5px;bord
 pre{background:#1d1712;color:#ece5da;padding:14px 16px;border-radius:6px;overflow-x:auto;font-size:14px;line-height:1.5}
 .cols{columns:2 300px;column-gap:40px}
 .cols li{break-inside:avoid}
+.wip{display:inline-block;vertical-align:middle;margin-left:12px;padding:3px 10px 2px;border:1.5px solid var(--glass);border-radius:3px;color:var(--glass);font:600 15px/1.3 Barlow,sans-serif;letter-spacing:.06em;text-transform:uppercase}
 .note{border-left:3px solid var(--glass);padding:4px 0 4px 14px;color:var(--mute);font-size:15px}
 .dark .note{color:#c3b8aa}
 footer .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:28px}
@@ -88,7 +89,7 @@ footer li{margin-bottom:4px}
 </style>
 </head>
 <body>
-<nav><div class="wrap"><b>Mortise <span>for FreeCAD</span></b><a href="#joints">Joints</a><a href="#traditions">Traditions</a><a href="#braces">Braces</a><a href="#frames">Frames</a><a href="#outputs">Drawings and export</a><a href="#install">Install</a><a href="https://github.com/sandbranch/FreeCAD-Mortise">GitHub</a></div></nav>
+<nav><div class="wrap"><b>Mortise <span>for FreeCAD</span></b><a href="#joints">Joints</a><a href="#traditions">Traditions</a><a href="#braces">Braces</a><a href="#frames">Frames</a><a href="#crucks">Crucks</a><a href="#outputs">Drawings and export</a><a href="#install">Install</a><a href="https://github.com/sandbranch/FreeCAD-Mortise">GitHub</a></div></nav>
 
 <header class="band dark hero"><div class="wrap">
   <div class="top">
@@ -200,7 +201,38 @@ footer li{margin-bottom:4px}
   <p class="note" style="margin-top:16px">The book gives no truss dimensions: every size, level and depth in the roofs is chosen, and sits in a spreadsheet cell you can change.</p>
 </div></section>
 
-<section class="band" id="outputs"><div class="wrap">
+<section class="band" id="crucks"><div class="wrap">
+  <div class="two">
+    <div>
+      <h2>Cruck frames <span class="wip">Work in progress</span></h2>
+      <p>A cruck truss is two great curved blades, the mirror halves of one tree, rising from the ground to the ridge and carrying the whole roof. <b>Cruck frame</b> builds one of any number of bays from a parameter spreadsheet, like the box frame. Its sources are listed with page numbers in <a href="https://github.com/sandbranch/FreeCAD-Mortise/blob/main/docs/cruck-sources.md">docs/cruck-sources.md</a>: N. W. Alcock, <i>Cruck Construction</i> (CBA 1981), with F. W. B. Charles on cruck carpentry, Richard Law, Jack Sobon, Hugh Ryan and TRADA.</p>
+      <p>Each blade is a new kind of timber: a straight foot, a bend at the elbow, a straight head. Joints sit on either straight leg, and one that would reach onto the bend is refused with a message saying what to change. The tie beam and collar are half lapped across the blades and pegged, the pegs scattered rather than in a line, as Charles describes. Purlins are let into the blades' backs, wind braces run between blades and purlins, and common rafters lie on the purlins.</p>
+    </div>
+    <figure><img src="img/frame_cruck_2bay.jpg" alt="A two bay cruck frame: three pairs of elbowed blades, tie beams with the wall plates on their ends, collars, purlins, ridge, common rafters and curved wind braces" loading="lazy"><figcaption><b>Two bays, crossed apex, curved wind braces.</b> Plates, purlins and ridge are scarfed just past a truss.</figcaption></figure>
+  </div>
+  <div class="scroll" style="margin-top:26px"><table class="stack">
+    <thead><tr><th>Choice</th><th>Options</th><th>From</th></tr></thead>
+    <tbody>
+      <tr><td data-l="Choice">Cruck</td><td data-l="Options">Full (blades from the ground), raised (feet on a wall), base (blades into a high tie beam, principal rafters above)</td><td data-l="From">Alcock pp2-4</td></tr>
+      <tr><td data-l="Choice">Apex</td><td data-l="Options">Crossed with the ridge in the fork, saddle, yoke, butted with an apex tie and a diagonal ridge</td><td data-l="From">Alcock Fig 49, pp95-97</td></tr>
+      <tr><td data-l="Choice">Wall plates</td><td data-l="Options">On the tie beam's ends, or on spurs tenoned into the blades (an open truss)</td><td data-l="From">Charles p25; cruck spur, Bedfordshire p62</td></tr>
+      <tr><td data-l="Choice">Wind braces</td><td data-l="Options">Straight, curved or none</td><td data-l="From">Charles p25</td></tr>
+    </tbody>
+  </table></div>
+  <div class="grid four">
+    <figure><img src="img/cruck_truss_crossed.jpg" alt="One cruck truss seen along the building: two elbowed blades crossing at the apex, a collar and a tie beam lapped across them, wall plates on the tie's ends" loading="lazy"><figcaption><b>Crossed apex</b>, plates on the tie.</figcaption></figure>
+    <figure><img src="img/cruck_truss_saddle.jpg" alt="Cruck truss with the blades tenoned up into a level saddle carrying the ridge" loading="lazy"><figcaption><b>Saddle</b> apex.</figcaption></figure>
+    <figure><img src="img/cruck_truss_yoke.jpg" alt="Cruck truss with a yoke lapped across the blades below their tips, the ridge between them, plates on spurs" loading="lazy"><figcaption><b>Yoke</b> apex, plates on spurs.</figcaption></figure>
+    <figure><img src="img/cruck_truss_butted.jpg" alt="Cruck truss with the blades butting at the centre, an apex tie lapped across them and a diagonal ridge" loading="lazy"><figcaption><b>Butted</b> apex, diagonal ridge.</figcaption></figure>
+    <figure><img src="img/cruck_truss_base.jpg" alt="Base cruck: the blades end under a high tie beam, principal rafters above, plates on spurs" loading="lazy"><figcaption><b>Base cruck</b>, principals above the tie.</figcaption></figure>
+    <figure><img src="img/cruck_apex_crossed.jpg" alt="Close up of a crossed apex: the blades halved over each other and pegged, the ridge housed in the fork" loading="lazy"><figcaption><b>Blades halved</b> at the apex, pegged.</figcaption></figure>
+    <figure><img src="img/cruck_tie_lap.jpg" alt="A tie beam half lapped across a blade foot with two pegs off one line, the wall plate notched over the tie's end" loading="lazy"><figcaption><b>Tie lap</b>, two scattered pegs.</figcaption></figure>
+    <figure><img src="img/cruck_purlin_windbraces.jpg" alt="A purlin across three blades with curved wind braces from each blade to the purlin" loading="lazy"><figcaption><b>Curved wind braces</b> under a purlin.</figcaption></figure>
+  </div>
+  <p class="note" style="margin-top:16px">Work in progress: every generated variant is checked for zero interference between any two timbers, and the cut list gives one line per tree a blade pair is sawn from. Not there yet: the blades keep their full depth to the apex, so a saddle or yoke apex gets a very deep ridge; upper, jointed and middle crucks and arch braces are not built; BTLx exports the blades as plain blanks.</p>
+</div></section>
+
+<section class="band" id="outputs" style="border-top:1px solid var(--rule)"><div class="wrap">
   <div class="two">
     <div>
       <h2>From model to workshop</h2>
@@ -245,6 +277,7 @@ features.make_joint(beam, post, Through=False, TenonLength=120, Pegs=1)</pre>
       <li><b>English tying joint</b>: jowl post, wall plate and tie beam at once.</li>
       <li><b>Joint tradition...</b>: the tradition new joints start with.</li>
       <li><b>Box frame...</b>: a whole frame.</li>
+      <li><b>Cruck frame...</b>: a whole cruck frame (work in progress).</li>
       <li><b>Cut list</b>, <b>Frame report</b>, <b>Shop drawings</b>.</li>
       <li><b>Export BTLx</b>, <b>Export IFC</b>.</li>
       <li><b>Repair joint links</b>: normally never needed.</li>
@@ -272,6 +305,7 @@ features.make_joint(beam, post, Through=False, TenonLength=120, Pegs=1)</pre>
       <li>Rectangular timbers only; gable roofs only.</li>
       <li>Joint detail pages on the shop drawings are started, not finished.</li>
       <li>A curved brace takes joints at its ends only; the king post's flared head is not modelled.</li>
+      <li>Cruck frames are work in progress: no tapered blades yet, no upper, jointed or middle crucks.</li>
     </ul>
     <p class="note">Cut list lengths are finished sizes: add your own allowance for trimming and green oak over-length.</p>
   </div>
