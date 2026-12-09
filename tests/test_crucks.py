@@ -240,6 +240,56 @@ def test_cruck_sills():
     assert not any(j.name.endswith("Foot") and j.name.startswith("Blade") for j in js)
 
 
+@pytest.mark.parametrize("cruck", ["Full", "Raised"])
+@pytest.mark.parametrize("apex", crucks.APEXES)
+@pytest.mark.parametrize("arch", ["Curved", "Straight"])
+def test_arch_braces_lay_out_clean(cruck, apex, arch):
+    F, cuts, results, v = lay_out(2, cruck, apex, "Spurs", "Curved", arch=arch)
+    assert problems(F, cuts, results) == []
+    assert results["ArchBrace1ABlade"].type_name == "BraceTenon"
+    assert "2 peg" in results["ArchBrace1ACollar"].summary
+
+
+@pytest.mark.parametrize("values", [{"ArchBraceRise": 200}, {"ArchGap": 150},
+                                    {"ArchBraceDepth": 240, "ArchBraceWidth": 120},
+                                    {"ArchFoot": 0.3}, {"Span": 5500, "ApexHeight": 6100},
+                                    {"BladeDepth": 340, "BladeWidth": 220}])
+def test_arch_braces_other_parameters(values):
+    for arch in ("Curved", "Straight"):
+        F, cuts, results, _v = lay_out(2, "Full", "Crossed", "Spurs", "Curved",
+                                       values=values, arch=arch)
+        assert problems(F, cuts, results) == []
+
+
+def test_arch_brace_geometry():
+    F, _c, _r, v = lay_out(1, "Full", "Crossed", "Spurs", "None", arch="Curved")
+    for sn, sy in (("A", 1.0), ("B", -1.0)):
+        br, blade, col = F["ArchBrace0" + sn], F["Blade0" + sn], F["Collar0"]
+        leg = core.leg_frame(blade, 0)
+        # foot on the foot leg's inner face at ArchFoot of the way to the elbow
+        t = (br.start - leg.start).dot(leg.x)
+        knee = core.bend_of(blade).knee
+        assert abs(t - v["ArchFoot"] * (knee - blade.start).length) < 1e-6
+        off = (br.start - leg.start) - leg.x * t
+        assert abs(off.length - v["BladeDepth"] / 2) < 1e-6 and off.y * sy > 0
+        # head on the collar's underside
+        assert abs(br.end.z - (col.start.z - v["CollarDepth"] / 2)) < 1e-6
+        # bows into the corner: the arc's middle lies nearer the elbow
+        a = core.arc_of(br)
+        mid = a.centre + (((a.p0 + a.p1) * 0.5) - a.centre).normalized() * a.radius
+        chord = (br.start + br.end) * 0.5
+        assert (mid - knee).length < (chord - knee).length - 50
+    # the two heads clear of each other by 2 x ArchGap on the collar underside
+    ya, yb = F["ArchBrace0A"].end.y, F["ArchBrace0B"].end.y
+    assert yb - ya > 2 * v["ArchGap"] + v["ArchBraceDepth"]
+    with pytest.raises(ValueError, match="open truss"):
+        crucks.cruck_frame(1, arch="Curved")                   # tie ends: closed
+    with pytest.raises(ValueError, match="open truss"):
+        crucks.cruck_frame(1, cruck="Base", plates="Spurs", arch="Straight")
+    ms, _j, _t = crucks.cruck_frame(1, plates="Spurs")
+    assert not any(m.name.startswith("Arch") for m in ms)     # none by default
+
+
 def test_tree_lines_in_the_cut_list():
     F, cuts, results, v = lay_out(bays=1)
     ts = []

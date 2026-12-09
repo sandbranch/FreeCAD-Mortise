@@ -877,6 +877,12 @@ def run_cruck(chk):
     chk(cp.combos["plates"].currentText() == "Spurs", "a base cruck puts the plates on "
         "spurs")
     cp.combos["cruck"].setCurrentText("Full")
+    cp.combos["plates"].setCurrentText("Tie ends")
+    cp.combos["arch"].setCurrentText("Curved")
+    chk(cp.combos["plates"].currentText() == "Spurs", "arch braces put the plates on "
+        "spurs (an open truss)")
+    cp.combos["arch"].setCurrentText("None")
+    cp.combos["plates"].setCurrentText("Tie ends")
     cp.combos["apex"].setCurrentText("Yoke")
     cp.combos["braces"].setCurrentText("None")
     cp.combos["roof"].setCurrentText("None")

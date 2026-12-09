@@ -102,7 +102,8 @@ one 1 in oak peg wedged both sides (typical, roundwood).
 | Pegs in the laps | up to four, driven from the top, each skewed a different way, not in a horizontal line but at random so the beam does not split along the grain; often not through the blade; tapered; drawbored, or a slightly larger auger for the beam | Charles p25 | rule, typical |
 | Tie or collar | a tie beam and/or collar beam ties the blades (closed truss); open truss without | Dictionary of Architecture, Alcock p97 | description |
 | Collar | horizontal transverse roof timber connecting a pair of cruck blades, between apex and wall plate | TRADA glossary | description |
-| Arch braces | in the best trusses, blades and braces joined with multi-pegged mortise and tenons, continuous from the brace foot to the centre of the cross beam | Charles p26; Sobon p70 (braces from blades to the collar) | description |
+| Arch braces | in the best trusses, blades and braces joined with multi-pegged mortise and tenons, continuous from the brace foot to the centre of the cross beam (chamfered or moulded inner edges), "the perfect open arched-truss"; the system's final flowering, not its origin | Charles p26; Sobon p70 (photo caption: a small student-built cruck with arch braces from the blades to the collar) | description |
+| Arch-braced crucks | plotted as a sign of good workmanship; recorded systematically in Wales, where high-quality carpentry with arch braces is told apart from lesser work | Alcock p61 and Fig 35 (distribution map), p97 (catalogue note, after P Smith 1975) | description |
 | Butterpat (modern, roundwood) | cruck to tie beam: a square notch in the tie with a slight dovetail, scribed to the blade, 1 in oak peg wedged both sides | Law pp80-81 | description, typical |
 
 ## Wall plates, spurs and purlins
@@ -178,6 +179,19 @@ on a wall), base cruck (blades tenoned up into a high tie beam, principal
 rafters above on the line of the blades' head legs; plates on spurs).
 Upper, jointed and middle crucks are not built (the jointed cruck is a post
 and rafter joint, a later piece).
+
+Arch braces (`arch` Curved or Straight, piece 20): open trusses only
+(plates on spurs, full or raised cruck; refused otherwise, Charles's open
+arched truss), from each blade's foot leg at ArchFoot 0.4 of the way from
+the foot to the elbow, to the collar's underside, ArchGap 50 clear of its
+centre (the head moves out with the brace's depth and angle), 150 x 200,
+curved ones bowing ArchBraceRise 120 into the corner towards the elbow with
+400 mm straight ends. A brace tenon with two pegs at each end (Charles:
+multi-pegged). Sizes, ArchFoot and the gap all chosen: ArchFoot 0.4 keeps
+the foot on the straight foot leg of a raised cruck (1300 long), the
+straight ends of 400 keep the collar shoulder off the curve for deeper
+braces and bigger rises (found by laying out every apex over nine
+parameter sets).
 
 Apexes:
 - D crossed: the blades half lapped where they cross and pegged, running on

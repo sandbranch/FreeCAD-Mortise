@@ -837,7 +837,7 @@ def make_box_frame(doc=None, bays=1, braces="Straight", sills=True, values=None,
 
 def make_cruck_frame(doc=None, bays=1, cruck="Full", apex="Crossed", plates="Tie ends",
                      braces="Straight", roof="Common rafters", values=None,
-                     label="Cruck frame", sills=True):
+                     label="Cruck frame", sills=True, arch="None"):
     """Build a cruck frame (crucks.cruck_frame: blade pairs on the cruck
     blade member, tie and collar half lapped and pegged, the apex, plates on
     the tie ends or on spurs, purlins trenched into the blades' backs, wind
@@ -852,7 +852,7 @@ def make_cruck_frame(doc=None, bays=1, cruck="Full", apex="Crossed", plates="Tie
         raise ValueError("unknown frame parameters: %s" % ", ".join(sorted(unknown)))
     vals = crucks.values_for(cruck, values)
     members, jdefs, tdefs = crucks.cruck_frame(bays, cruck, apex, plates, braces, roof,
-                                               values, sills)
+                                               values, sills, arch)
     crucks.member_frames(members, vals)          # raises before anything is made
     return _build_frame(doc, label, crucks.PARAMS, vals, members, jdefs, tdefs)
 

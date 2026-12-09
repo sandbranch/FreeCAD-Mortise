@@ -59,11 +59,15 @@ def main(f):
                           ("Yoke", "yoke", dict(bays=1, plates="Spurs")),
                           ("Butted", "butted", dict(bays=1)),
                           ("Crossed", "base", dict(bays=1, cruck="Base", plates="Spurs")),
-                          ("Yoke", "raised", dict(bays=1, cruck="Raised"))):
+                          ("Yoke", "raised", dict(bays=1, cruck="Raised")),
+                          ("Crossed", "arch", dict(bays=2, plates="Spurs", braces="Curved",
+                                                   arch="Curved"))):
         d = App.newDocument(tag)
         _g, _s, ts, js = features.make_cruck_frame(d, apex=apex, **kw)
         d.recompute()
         bare = [t for n, t in ts.items() if not n.startswith("Rafter")]
+        if tag == "arch":
+            f.write("%s\n" % shot("frame_cruck_arch", bare, (1, 1.6, -0.8)))
         if tag == "crossed":
             f.write("%s\n" % shot("frame_cruck_2bay", list(ts.values()), (1, 1.6, -0.8)))
             f.write("%s\n" % shot("frame_cruck_2bay_bare", bare, (1, 1.6, -0.8)))

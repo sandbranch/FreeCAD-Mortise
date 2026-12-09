@@ -2,8 +2,8 @@
 piece 18. Sources, types, apex forms and every dimension's basis are in
 docs/cruck-sources.md; the short version is below.
 
-``cruck_frame(bays, cruck, apex, plates, braces, roof, values, sills)``
-returns members
+``cruck_frame(bays, cruck, apex, plates, braces, roof, values, sills,
+arch)`` returns members
 and joints like ``frames.box_frame``: every coordinate and size an
 expression in the parameters (``PARAMS``), bound to the FrameParams sheet
 by ``features.make_cruck_frame``, so the frame stays parametric (A3:
@@ -56,6 +56,13 @@ under each row of blade feet, its top at FootLevel, the blade foot
 tenoned into it (blind, one drawbored peg, the tenon's long side along the
 sill), scarfed like the plates. Without sills the feet stand on padstones
 (not modelled; Addyman p38: padstones in northern England).
+
+arch (open trusses only, plates on spurs; Charles p26: blades and braces
+joined by multi-pegged mortise and tenons continuous from the brace foot
+to the centre of the cross beam, "the perfect open arched-truss"; Sobon,
+Hand Hewn p70): "Curved" or "Straight" arch braces from each blade's
+foot leg (ArchFoot) to the collar's underside, ArchGap clear of its
+centre, a pegged brace tenon at each end; "None" by default.
 
 The ridge's top reaches the common rafters (RidgeBirdsmouth into them),
 so for the saddle and the yoke the ridge's depth follows from where the
@@ -111,6 +118,18 @@ PARAMS = (
     ("CollarWidth", 150.0, "collar thickness"),
     ("CollarDepth", 200.0, "collar depth"),
     ("CollarOverhang", 50.0, "collar and apex tie past the blades' backs"),
+    ("ArchFoot", 0.4, "arch brace foot on the blade's inner face, along the foot "
+                       "leg, foot 0 to elbow 1 (chosen: low enough for a raised cruck's short "
+                      "foot leg)"),
+    ("ArchGap", 50.0, "clear gap on the collar's underside between its centre and "
+                      "each arch brace (chosen; Charles p26: the braces run on to "
+                      "the centre)"),
+    ("ArchBraceWidth", 150.0, "arch brace thickness (chosen)"),
+    ("ArchBraceDepth", 200.0, "arch brace depth (chosen)"),
+    ("ArchBraceRise", 120.0, "curved arch braces: bow into the corner (chosen)"),
+    ("ArchStraightEnds", 400.0, "curved arch braces: straight length at each end "
+                                "(chosen: shorter ones put the collar shoulder on "
+                                "the curve for deeper braces or a bigger rise)"),
     ("PurlinLevel", 0.4, "purlin along the head leg, elbow 0 to apex 1"),
     ("PurlinWidth", 150.0, "purlin width, along the slope"),
     ("PurlinDepth", 175.0, "purlin depth, square to the slope"),
@@ -157,6 +176,7 @@ CRUCKS = ("Full", "Raised", "Base")
 APEXES = ("Crossed", "Saddle", "Yoke", "Butted")
 PLATES = ("Tie ends", "Spurs")
 BRACES = ("Straight", "Curved", "None")
+ARCHES = ("None", "Curved", "Straight")
 ROOFS = ("Common rafters", "None")
 BASE_LEVELS = {"PurlinLevel": 0.6, "CollarLevel": 0.8, "WindBraceDrop": 450.0,
                "WindBraceReach": 900.0, "BraceStraightEnds": 250.0}
@@ -256,16 +276,21 @@ def _pieces(vals, bays, gap_e, gap_v):
 
 
 def cruck_frame(bays=1, cruck="Full", apex="Crossed", plates="Tie ends",
-                braces="Straight", roof="Common rafters", values=None, sills=True):
+                braces="Straight", roof="Common rafters", values=None, sills=True,
+                arch="None"):
     """Members and joints of a cruck frame (see module doc). Returns
     (members, joints, [])."""
     if int(bays) < 1:
         raise ValueError("a frame needs at least one bay")
     for v, allowed, what in ((cruck, CRUCKS, "cruck"), (apex, APEXES, "apex"),
                              (plates, PLATES, "plates"), (braces, BRACES, "braces"),
-                             (roof, ROOFS, "roof")):
+                             (roof, ROOFS, "roof"), (arch, ARCHES, "arch")):
         if v not in allowed:
             raise ValueError("%s must be one of %s" % (what, ", ".join(allowed)))
+    if arch != "None" and (cruck == "Base" or plates != "Spurs"):
+        raise ValueError("arch braces belong to an open truss (Charles p26, the open "
+                         "arched truss): put the plates on spurs, on a full or raised "
+                         "cruck")
     if cruck == "Base" and plates != "Spurs":
         raise ValueError("a base cruck stops at a high tie beam: put the wall plates "
                          "on spurs")
@@ -454,6 +479,9 @@ def cruck_frame(bays=1, cruck="Full", apex="Crossed", plates="Tie ends",
                                      p("CollarWidth"), p("CollarDepth"), role="collar"))
             for sn, _my in sides:
                 joints.append(JointDef(col + sn, col, upper[sn], dict(lap)))
+            if arch != "None":
+                _arch_braces(i, x, arch, col, z_cl, upper, bl, sides, cruck, vals, G,
+                             members, joints)
         # --- apex
         ridge = piece("Ridge", xv)
         ends = {}
@@ -563,6 +591,56 @@ def cruck_frame(bays=1, cruck="Full", apex="Crossed", plates="Tie ends",
     for j in joints:
         j.params.setdefault("Tradition", TRADITION)
     return members, joints, []
+
+
+def _arch_braces(i, x, arch, col, z_cl, upper, bl, sides, cruck, vals, G, members,
+                 joints):
+    """Arch braces of an open truss (Charles in Alcock p26: blades and
+    braces joined by multi-pegged mortise and tenons, continuous from the
+    brace foot to the centre of the cross beam, "the perfect open
+    arched-truss"; Sobon, Hand Hewn p70: braces from the blades to the
+    collar): from the blade's inner face at ArchFoot along the foot leg to
+    the collar's underside ArchGap from its centre, a brace tenon with two
+    pegs at each end. Curved ones bow ArchBraceRise into the corner between
+    blade and collar."""
+    rise, ky = p("ElbowRise"), p("ElbowInset")
+    ln = "sqrt(%s * %s + %s * %s)" % (rise, rise, ky, ky)
+    z_a = _sum(G.fz, "%s * %s" % (p("ArchFoot"), rise))
+    y_a = "%s * %s" % (p("ArchFoot"), ky)
+    # inward normal of the foot leg: (rise, -inset) / length
+    foot = (_sum(y_a, "%s * %s / %s" % (G.hd, rise, ln)),
+            _sum(z_a, "-%s * %s / %s" % (G.hd, ky, ln)))
+    z_cu = _sum(z_cl, "-%s / 2" % p("CollarDepth"))
+    # the brace's half footprint on the collar underside, from the angle of
+    # the line from the foot to the collar's centre
+    sa = "sin(atan(((%s) - (%s)) / ((%s) - (%s))))" % (z_cu, foot[1], G.half, foot[0])
+    head = (_sum(G.half, "-" + p("ArchGap"), "-%s / 2 / %s" % (p("ArchBraceDepth"), sa)),
+            z_cu)
+    kw = {"JointType": "BraceTenon", "Pegs": 2}
+    ev = lambda e: frames.evaluate(e, vals)  # noqa: E731
+    for sn, my in sides:
+        nm = "ArchBrace%d%s" % (i, sn)
+        curve = None
+        if arch == "Curved":
+            # bow into the corner between the blade's inner face and the
+            # collar's underside: pick the member face that points there
+            fy, fz, hy, hz = (ev(c) for c in (foot + head))
+            sy = 1.0 if sn == "A" else -1.0
+            f0 = core.member_frame((0.0, 0.0, fz), (0.0, sy * (hy - fy), hz), 1.0, 1.0)
+            # the corner: where the blade's inner face line (through the
+            # elbow) meets the collar underside; take the elbow's inner point
+            kz, kyv = ev(G.kz), ev(G.ky)
+            corner = (sy * (kyv - fy), kz + (hz - kz) * 0.5)
+            mid = (sy * (hy - fy) / 2, (fz + hz) / 2)
+            face = "+z" if (f0.z.y * (corner[0] - mid[0]) + f0.z.z * (corner[1] - mid[1])
+                            > 0) else "-z"
+            curve = {"Curve": core.ARCHED_AXIS, "Rise": p("ArchBraceRise"),
+                     "StraightEnds": p("ArchStraightEnds"), "CurveFace": face}
+        members.append(MemberDef(nm, (x, my(foot[0]), foot[1]), (x, my(head[0]), head[1]),
+                                 p("ArchBraceWidth"), p("ArchBraceDepth"), curve=curve,
+                                 role="brace"))
+        joints.append(JointDef(nm + "Blade", nm, bl[sn], dict(kw)))
+        joints.append(JointDef(nm + "Collar", nm, col, dict(kw)))
 
 
 def upper_at(upper, blades, sn, cruck, vals, level):

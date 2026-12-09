@@ -2201,7 +2201,7 @@ blanks, joints listed as not exported.
 
 **Open:** blades keep full depth to the apex, so saddle and yoke get a deep
 ridge (about 500 and 800 mm); a tapered blade would fix it. Upper, jointed
-and middle crucks, arch braces from blade to tie (Charles p26), the
+and middle crucks, the
 wall-head knot, the rearing peg mortise, lap peg skew and draw not built.
 No BTLx mapping for blade joints. The blade shop drawing was checked by
 its numbers, not looked at as a picture.
@@ -2256,3 +2256,37 @@ default). Pictures looked at: `docs/images/cruck_sill_foot.png`,
 `cruck_sill_foot_apart.png` (slot along the sill top, peg hole in its
 side, the 38 mm tenon), and the frame and truss pictures re-rendered with
 sills.
+
+### Step 4, piece 20 (2026-12-09): arch-braced cruck trusses
+
+Sources (pages checked in the PDFs): Charles in Alcock p26 (blades and
+braces joined by multi-pegged mortise and tenons, continuous from the
+brace foot to the centre of the cross beam, "the perfect open
+arched-truss"); Sobon, *Hand Hewn* p70 (caption: arch braces from the
+blades to the collar). A first layout from the head leg to the collar
+left the brace only 15 deg off the blade; real arch braces belong to open
+hall trusses and rise from low on the blade, so they were moved.
+
+**Built:** `cruck_frame(..., arch="Curved"|"Straight")` (panel combo
+"Arch braces (open truss)", which switches the plates to spurs; default
+None): open trusses only (spurs, full or raised; a tie-end or base cruck
+truss is refused with a message), from each blade's foot leg at
+`ArchFoot` 0.4 (foot 0, elbow 1) on its inner face to the collar's
+underside, `ArchGap` 50 clear of the centre (head y = centre - gap -
+depth / 2 / sin of the foot-to-centre angle, so deeper braces move out),
+150 x 200, BraceTenon with two pegs at each end. Curved: ARCHED_AXIS bowing
+`ArchBraceRise` 120 towards the elbow (CurveFace chosen from the
+evaluated geometry, checked by `test_arch_brace_geometry`), straight ends
+`ArchStraightEnds` 400. Values found with the conflict checks over every
+apex x full/raised x curved/straight and nine parameter sets.
+
+**Verification (Flatpak 26.3.0):** pytest `test_crucks.py` 117 (23 new:
+16 layouts, 6 parameter sets x 2, geometry: foot on the foot leg's inner
+face at ArchFoot, head on the collar underside, bow nearer the elbow than
+the chord, heads clear by 2 x gap + depth, refusals, none by default).
+`run_freecad_tests.sh cruck` 0 failed with new section H (full cruck
+curved arch braces, then ArchBraceRise 160; raised cruck straight, then
+ArchFoot 0.3: zero interference, bookkeeping, no warnings); GUI 0 failed
+(arch braces switch the plates to spurs). Pictures looked at:
+`docs/images/cruck_truss_arch.png` (pointed arch from the foot legs to
+the collar centre), `frame_cruck_arch.png`.

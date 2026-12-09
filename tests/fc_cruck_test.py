@@ -277,6 +277,24 @@ def main():
         check_frame("B %s edited" % cr, bdoc, bsheet, btimbers, topo_b, books=False)
         others.append(bdoc)
 
+    # ------------------------------------------------------------ H
+    for cr, arch, edit in (("Full", "Curved", ("ArchBraceRise", 160)),
+                           ("Raised", "Straight", ("ArchFoot", 0.3))):
+        log("\n== H: %s cruck, open truss with %s arch braces" % (cr, arch.lower()))
+        topo_h = dict(bays=1, cruck=cr, plates="Spurs", arch=arch)
+        hdoc = App.newDocument("CruckArch" + cr)
+        _g, hsheet, htimbers, _m = features.make_cruck_frame(hdoc, **topo_h)
+        arches = sorted(n for n in htimbers if n.startswith("ArchBrace"))
+        chk(len(arches) == 4, "an arch brace from each blade to the collar %s" % arches)
+        if arch == "Curved":
+            chk(all(htimbers[n].Member.Curve == core.ARCHED_AXIS for n in arches),
+                "curved arch braces")
+        check_frame("H %s defaults" % cr, hdoc, hsheet, htimbers, topo_h)
+        set_param(hsheet, *edit)
+        check_frame("H %s %s = %g" % ((cr,) + edit), hdoc, hsheet, htimbers, topo_h,
+                    books=False)
+        others.append(hdoc)
+
     # ------------------------------------------------------------ E
     log("\n== E: exports of a one bay frame, spurs, yoke apex")
     from freecad.mortise import cutlist, drawings, ifc

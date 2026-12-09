@@ -609,12 +609,14 @@ class CruckFramePanel(FramePanel):
                                   ("apex", "Apex", crucks.APEXES),
                                   ("plates", "Wall plates on", crucks.PLATES),
                                   ("braces", "Wind braces", crucks.BRACES),
-                                  ("roof", "Roof", crucks.ROOFS)):
+                                  ("roof", "Roof", crucks.ROOFS),
+                                  ("arch", "Arch braces (open truss)", crucks.ARCHES)):
             c = QtGui.QComboBox()
             c.addItems(list(items))
             lay.addRow(label, c)
             self.combos[key] = c
         self.combos["cruck"].currentTextChanged.connect(self._cruck_changed)
+        self.combos["arch"].currentTextChanged.connect(self._arch_changed)
         self.sills = QtGui.QCheckBox("Blades tenoned into sills")
         self.sills.setChecked(True)
         lay.addRow(self.sills)
@@ -640,6 +642,14 @@ class CruckFramePanel(FramePanel):
     def _cruck_changed(self, text):
         if text == "Base":
             self.combos["plates"].setCurrentText("Spurs")
+            self.combos["arch"].setCurrentText("None")
+
+    def _arch_changed(self, text):
+        if text != "None":
+            # arch braces belong to an open truss: plates on spurs
+            self.combos["plates"].setCurrentText("Spurs")
+            if self.combos["cruck"].currentText() == "Base":
+                self.combos["cruck"].setCurrentText("Full")
 
     def build(self):
         vals = {k: sp.value() for k, sp in self.fields.items()}

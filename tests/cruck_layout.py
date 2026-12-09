@@ -7,10 +7,11 @@ TRADA = traditions.TRADA.name
 
 
 def lay_out(bays=1, cruck="Full", apex="Crossed", plates="Tie ends", braces="Straight",
-            roof="Common rafters", values=None, sills=True, tradition=None):
+            roof="Common rafters", values=None, sills=True, tradition=None, arch="None"):
     """Returns (frames, {member: [(joint, MemberCut)]}, results, vals)."""
     vals = crucks.values_for(cruck, values)
-    ms, js, _ = crucks.cruck_frame(bays, cruck, apex, plates, braces, roof, values, sills)
+    ms, js, _ = crucks.cruck_frame(bays, cruck, apex, plates, braces, roof, values, sills,
+                                   arch)
     F = crucks.member_frames(ms, vals)
     cuts = {n: [] for n in F}
     results = {}
