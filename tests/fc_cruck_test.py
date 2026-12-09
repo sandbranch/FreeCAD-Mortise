@@ -33,6 +33,7 @@ Sections
      ifcopenshell.validate clean)
   R  save, reopen, forced full recompute, undo and redo of a sheet edit
 """
+import json
 import os
 import sys
 import time
@@ -355,6 +356,43 @@ def main():
     chk(rm < 1e-6, "every dimension measured again on the projection (worst %.2e)" % rm)
     bad = [v.Label for _p, vs, _d in out for v in vs.values() if "Invalid" in v.State]
     chk(bad == [], "every view valid %s" % bad[:4])
+    # the right column of each page: the joint notes overlap no dimension
+    # label and no end view, and stay above the title block (a bent blade's
+    # end views are tall and its far-end labels reach into the column)
+    from freecad.mortise import dimlayout, sheet
+    clash = []
+    for p_, vs, ds in out:
+        data = json.loads(drawings.overlay_of(p_).DimensionData)
+        font = data["font"]
+        tx = [t_ for t_ in data["texts"]]
+        k0 = next(i for i, t_ in enumerate(tx) if t_[2] == "Joints:")
+        notes = [(t_[0], t_[1] - 0.3 * t_[3], t_[0] + 0.62 * t_[3] * len(t_[2]),
+                  t_[1] + t_[3], t_[2]) for t_ in tx[k0:]]
+        boxes = []
+        for key, dl in ds.items():
+            for d_ in dl:
+                kind, (cx, cy), _pa, _pb, val = drawings.dim_geometry(d_)
+                w = dimlayout.text_width(val, font)
+                th = 1.25 * font
+                boxes.append((cx - w / 2, cy - th / 2, cx + w / 2, cy + th / 2, d_.Name)
+                             if kind == "DistanceX" else
+                             (cx - th / 2, cy - w / 2, cx + th / 2, cy + w / 2, d_.Name))
+        for lab in ("start end", "end end"):
+            v = vs[lab]
+            bx = drawings._extent(v)
+            sc_ = v.Scale
+            x, y = drawings._val(v.X), drawings._val(v.Y)
+            boxes.append((x + bx[0] * sc_, y + bx[2] * sc_, x + bx[1] * sc_,
+                          y + bx[3] * sc_, lab))
+        floor = sheet.tb_box()[3]
+        for nb in notes:
+            if nb[1] < floor:
+                clash.append((p_.Label, nb[4], "title block"))
+            for b_ in boxes:
+                if nb[0] < b_[2] and b_[0] < nb[2] and nb[1] < b_[3] and b_[1] < nb[3]:
+                    clash.append((p_.Label, nb[4], b_[4]))
+    chk(clash == [], "joint notes clear of labels, end views and the title block %s"
+        % clash[:4])
     for p_, _v, _d in out:
         if "Blade0A" in p_.Label:
             drawings.export_dxf(p_, os.path.join(fc.OUT, "shop_cruck_blade.dxf"))

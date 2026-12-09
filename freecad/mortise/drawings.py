@@ -642,19 +642,30 @@ def _page_steps(timber, name=None, chain=True, style="baseline", replace=True, d
                       2.5, 0.0, "start"])
         y -= h + below + VIEW_GAP
     col = PAGE_W - RIGHT_ROOM
+    # end views hang from a line under their captions; a bent member's end
+    # view is as tall as its bend, so the notes start under the lower one
+    end_top, end_low = PAGE_H - TOP - 12, PAGE_H - TOP - 48
     for k, lab in enumerate(("start end", "end end")):
-        views[lab].X = col + 20 + k * 40
-        views[lab].Y = PAGE_H - TOP - 30
+        v = views[lab]
+        try:
+            bx = _extent(v)
+        except ValueError:          # nothing projected
+            bx = (0.0, 0.0, 0.0, 0.0)
+        h = (bx[3] - bx[2]) * sc
+        v.X = col + 20 + k * 40 - (bx[1] + bx[0]) / 2 * sc
+        v.Y = end_top - h / 2 - (bx[3] + bx[2]) / 2 * sc
+        end_low = min(end_low, end_top - h)
         texts.append([col + 20 + k * 40, PAGE_H - TOP - 8, "%s %s" % (rs_of[lab], lab),
                       2.5, 0.0, "middle"])
     # notes: joints on this timber, in the right column under the end views
-    ny = NOTE_TOP
+    ny = min(NOTE_TOP, end_low - 8.0)
     notes = ["Joints:"] + ["%s  %s" % (j.Label, j.JointType) for j, _r in results]
     if len(notes) > 16:
         notes = notes[:15] + ["... %d more" % (len(notes) - 15)]
+    note_lines = []
     for ln in notes:
         for part in _wrap(ln, 46):
-            texts.append([col + 2, ny, part, 2.5, 0.0, "start"])
+            note_lines.append([col + 2, ny, part, 2.5, 0.0, "start"])
             ny -= 4.0
     # title block fields
     try:
@@ -710,6 +721,34 @@ def _page_steps(timber, name=None, chain=True, style="baseline", replace=True, d
                               (lo_x - FIRST - PITCH * font * it["row"], it["at"]))
                            for n, it in enumerate(across)]
         out.plans[lab] = (along, across)
+    if note_lines:
+        # running labels beyond the far end can reach into the right
+        # column: the notes go into the first gap under the end views that
+        # holds them all, clear of those labels, above the title block
+        busy = []
+        for key, ds in out.items():
+            for d_ in ds:
+                if getattr(d_, "Type", "") != "DistanceX" or not isinstance(d_, Dim):
+                    continue
+                half = 0.36 * font * len("%.1f" % d_.value) + 1.0
+                if d_.at[0] + half > col:
+                    busy.append((d_.at[1] - 0.9 * font - 1.0, d_.at[1] + 0.9 * font + 1.0))
+        floor = sheet.tb_box()[3] + 4.0
+        need = 4.0 * len(note_lines) + 1.0
+        top = note_lines[0][1] + 2.5
+        while True:
+            hit = [b_ for b_ in busy if b_[0] < top and b_[1] > top - need]
+            if not hit or top - need < floor:
+                break
+            top = min(b_[0] for b_ in hit)
+        if top - need < floor:            # no gap: under the lowest label
+            top = min([note_lines[0][1] + 2.5] + [b_[0] for b_ in busy])
+        shift = top - (note_lines[0][1] + 2.5)
+        kept = [[x_, y_ + shift] + rest for x_, y_, *rest in note_lines
+                if y_ + shift > floor]
+        if len(kept) < len(note_lines) and kept:
+            kept[-1][2] = "... %d more lines" % (len(note_lines) - len(kept) + 1)
+        texts += kept
     if dims == "svg":
         import json
         data = dict(font=font, texts=texts,

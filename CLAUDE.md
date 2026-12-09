@@ -2203,8 +2203,8 @@ blanks, joints listed as not exported.
 ridge (about 500 and 800 mm); a tapered blade would fix it. Upper, jointed
 and middle crucks, the
 wall-head knot, the rearing peg mortise, lap peg skew and draw not built.
-No BTLx mapping for blade joints. The blade shop drawing was checked by
-its numbers, not looked at as a picture.
+No BTLx mapping for blade joints. The blade shop drawing was looked at in
+piece 20 (below): its end views and joint notes overlapped; fixed.
 
 ### Step 4, piece 19 (2026-12-09): cruck sills
 
@@ -2290,3 +2290,23 @@ ArchFoot 0.3: zero interference, bookkeeping, no warnings); GUI 0 failed
 (arch braces switch the plates to spurs). Pictures looked at:
 `docs/images/cruck_truss_arch.png` (pointed arch from the foot legs to
 the collar centre), `frame_cruck_arch.png`.
+
+**Shop drawings of bent members (same day).** Looked at the blade, arch
+brace and sill pages (`docs/images/shop_cruck_blade_techdraw.png`). A bent
+blade's end views are as tall as its bend, and they sat in a fixed slot:
+they ran over their captions and the joint notes; and the first view's
+far-end running labels reached into the right column over the notes (the
+spur page too). Now the end views hang from a line under their captions by
+their projected extent, and the notes go into the first gap under them
+that holds them all, clear of every label reaching into the column, above
+the title block (a "... n more lines" line if nothing fits). New check in
+the cruck suite (E): no note line overlaps a dimension label or end view
+or the title block on the blade, yoke, spur and collar pages; it fails on
+the old code (blade and spur) and passes now. Drawings, cruck and GUI
+suites 0 failed.
+
+**Frame survey.** `docs/frame-survey.md`: a first pass over the timber
+framing shelf for new frame generators (German Kehlbalkendach with
+stehender/liegender Stuhl from Holzer, US square rule frames from Beemer
+and Sobon, the reciprocal frame from Larsen, the Japanese wagoya, the Dutch
+barn H-bent). Its page references are not yet checked by hand.
