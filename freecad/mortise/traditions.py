@@ -228,6 +228,57 @@ PLACEHOLDER = Tradition(
         "okkake_taper": Rule(lambda depth, **_: depth / 10.0, SOURCED,
                              "the step leans 1/20 to 1/10 of the depth, p178 (the figure "
                              "draws 1/10)"),
+        # American square rule joints (American tradition piece). Beemer,
+        # Learn to Timber Frame (Storey 2016), printed pages; the only source
+        # for these joints, so every tradition gets the book's values.
+        "whd_housing": Rule(const(1.0 * INCH), SOURCED,
+                            "wedged half dovetail: diminished housing, a nominal 1 in. "
+                            "shoulder at the tie's bottom, p98 and p115"),
+        "whd_flare": Rule(const(1.5 * INCH), EXAMPLE,
+                          "the dovetail's bottom from 6 in. under the top at the "
+                          "housing to the tie's 7 1/2 in. at the far face, p100"),
+        "whd_wedge_room": Rule(const(2.5 * INCH), SOURCED,
+                               "mortise top 2 1/2 in. over the tie's top at the far "
+                               "face, p101"),
+        "whd_wedge_slope": Rule(const(8.0 / 0.75), SOURCED,
+                                "mortise top and wedge falling 3/4 in. in 8, p102 and "
+                                "p104"),
+        "whd_wedge_length": Rule(const(12.0 * INCH), SOURCED,
+                                 "six 12 in. hardwood wedges, p104"),
+        "whd_wedge_wide": Rule(const(2.75 * INCH), SOURCED,
+                               "wedge 2 3/4 in. at the wide end, timber list p88 (the "
+                               "p104 drawing reads 2 1/2 in.; only 2 3/4 lets it stand "
+                               "a few inches out of the outside face, p104, and exit on "
+                               "the inside, p103)"),
+        "whd_setback": Rule(const(0.25 * INCH), SOURCED,
+                            "1/4 in. off the tenon's end so it will not stand out of the "
+                            "post as the post shrinks, p115"),
+        "whd_peg_diameter": Rule(const(1.0 * INCH), SOURCED,
+                                 "1 in. pin, p80 and p103"),
+        "whd_peg_back": Rule(const(2.0 * INCH), SOURCED,
+                             "pin 2 in. off the housing, p103"),
+        "whd_peg_drop": Rule(const(4.0 * INCH), SOURCED,
+                             "pin 4 in. down from the tie's top, p103"),
+        "steplap_lap": Rule(const(2.0 * INCH), SOURCED,
+                            "step lap seat: lap 2 in. deep square to the roof, the "
+                            "rafter tail 2 in. thick, p119 and p124 (5 x 5 rafters)"),
+        "steplap_step": Rule(const(1.5 * INCH), SOURCED,
+                             "step 1 1/2 in. deep square to the roof, p119"),
+        "seat_relief": Rule(const(4.0 * INCH), SOURCED,
+                            "reduction carried straight 4 in. to clear the timber's "
+                            "inside face, p92 (joists; rafters the same way, p125)"),
+        "seat_return": Rule(const(11.0 * INCH), EXAMPLE,
+                            "then back to full depth over the next 10 to 12 in., p92 "
+                            "(midpoint; drawn straight, the book curves it)"),
+        "pocket_depth": Rule(lambda depth, **_: depth * 4.5 / 7.0, EXAMPLE,
+                             "5 x 7 joists reduced to 4 1/2 in. from the top, p92"),
+        "pocket_reach": Rule(lambda depth, **_: depth * 3.0 / 8.0, EXAMPLE,
+                             "pocket backs 5 in. in from the outside of the 8 x 8 sill, "
+                             "so 3 in. into it, p91"),
+        "pocket_gap": Rule(const(INCH / 8.0), SOURCED,
+                           "joists cut an extra 1/8 in. short at each end, p92"),
+        "bridle_peg_distance": Rule(const(1.5 * INCH), SOURCED,
+                                    "rafter peak: pin 1 1/2 in. off each shoulder, p123"),
         "splice_pin": Rule(lambda width, **_: width / 8.0, EXAMPLE,
                            "square pins; a 15 mm square pin hole in the 120 mm kanawa "
                            "and shiribasami tsugi, p179-180"),
@@ -413,7 +464,64 @@ JAPANESE = Tradition(
     ))
 
 
-TRADITIONS = (TRADA, PLACEHOLDER, HOLZER, JAPANESE)
+# ------------------------------------------------- American square rule
+# Will Beemer, Learn to Timber Frame, Storey 2016 (printed pages; PDF page =
+# printed + 1), the rules of thumb of ch. 5 (pp78-80) and the core frame of
+# ch. 6, which is Jack Sobon's garden shed (Timber Frame Construction,
+# Storey 1984) with other sizes. Base: the placeholder, whose peg spacing
+# and relish come from American sources (TFEC, Sobon, TFG); TRADA's green
+# oak drying checks are left out (eastern white pine, no figure checked).
+AMERICAN = Tradition(
+    "US square rule (Beemer)",
+    "Will Beemer, Learn to Timber Frame, Storey Publishing 2016",
+    {
+        "tenon_thickness": Rule(lambda width, **_: min(
+            (2.0 if width > 8.0 * INCH + core.TOL else 1.5) * INCH, width / 2), SOURCED,
+            "mortise width about a quarter of the timber, never over a third: 1 1/2 in. "
+            "for 5 to 8 in. timbers, 2 in. only for bigger ones, p79 (the 8 x 8 sills "
+            "take 1 1/2 in., p107); read off the tenon member here; at most half of it "
+            "(chosen cap)"),
+        "tenon_width": Rule(lambda height, **_: height, SOURCED,
+                            "tenon usually the full width of the timber, p78"),
+        "tenon_face_distance": Rule(const(1.5 * INCH), SOURCED,
+                                    "mortises 1 1/2 in. off the reference face, p80, "
+                                    "p107 (used only when TenonFace is set)"),
+        "blind_length": Rule(lambda available, clearance=0.0, **_: min(
+            3.0 * INCH - INCH / 8, (available - clearance) * 2.0 / 3.0), EXAMPLE,
+            "braces and girts 3 in. nominal, cut 1/8 in. under, p80 (post feet 2 in., "
+            "post tops 4 in., sill tenons 5 in.: set on the joint); at most 2/3 of "
+            "the depth behind the shoulder (chosen cap)"),
+        "mortise_clearance": Rule(const(INCH / 8), EXAMPLE,
+                                  "tenons cut 1/8 in. under nominal, mortises slightly "
+                                  "deeper, p80"),
+        "peg_diameter": Rule(lambda thickness, length=0.0, **_: 1.0 * INCH
+                             if length >= 5.0 * INCH - INCH / 4 else thickness / 2,
+                             SOURCED, "pin diameter half the tenon thickness (3/4 in. "
+                             "in 1 1/2 in. tenons), 1 in. for larger tenons (5 in. "
+                             "sill tenons, the wedged half dovetail), p80"),
+        "peg_distance": Rule(const(1.5 * INCH), SOURCED,
+                             "pins 1 1/2 in. off the shoulder, centred on the tenon, "
+                             "p80"),
+        "drawbore_offset": Rule(const(INCH / 8), SOURCED,
+                                "tenon hole offset 1/8 in. towards the shoulder, pp75-77 "
+                                "(a heavy 1/8 for 3/4 in. pins in softwood, p76)"),
+        "cross_grain_shrinkage": Rule(const(None), CHOSEN,
+                                      "no drying check: TRADA's 4 % is for green oak, "
+                                      "the book frames green eastern white pine (p82) "
+                                      "and gives no figure"),
+    },
+    base=PLACEHOLDER,
+    notes=(
+        "Square rule: every joint is laid out from the reference faces to a "
+        "smaller perfect timber within; members drawn here are exact, so the "
+        "1/2 in. reductions are not modelled, only the housings, pp78-80.",
+        "Tie beams and plates are 10 1/2 in. apart on the posts; no more than "
+        "2 ft without a bigger post, p116.",
+        "Braces: 30 in. legs here, 24 in. the least, 36 in. common, p108.",
+    ))
+
+
+TRADITIONS = (TRADA, PLACEHOLDER, HOLZER, JAPANESE, AMERICAN)
 BY_NAME = {t.name: t for t in TRADITIONS}
 NAMES = tuple(t.name for t in TRADITIONS)
 DEFAULT = TRADA.name          # new joints (David, 2026-11-28: TRADA for now)

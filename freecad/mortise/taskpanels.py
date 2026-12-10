@@ -784,6 +784,66 @@ class WagoyaPanel(FramePanel):
         return True
 
 
+class SquareRulePanel(FramePanel):
+    """American square rule frame generator (square_rule.py, Beemer's core
+    frame): bays and the main sizes; OK builds the frame in one undo step.
+    All other sizes stay live in the frame's parameter Spreadsheet."""
+
+    def __init__(self, doc):
+        global ACTIVE
+        from . import square_rule
+        self.doc = doc
+        self.form = QtGui.QWidget()
+        self.form.setWindowTitle("Square rule frame")
+        lay = QtGui.QFormLayout(self.form)
+        self.bays = QtGui.QSpinBox()
+        self.bays.setRange(1, 20)
+        self.bays.setValue(2)
+        lay.addRow("Bays", self.bays)
+        self.fields = {}
+        for name in ("BayLength", "Width", "PlateHeight", "TieHeight", "PostSize",
+                     "Pitch"):
+            sp = (_spin(square_rule.DEFAULTS[name], 1.0, 24.0, " in 12")
+                  if name == "Pitch" else _spin(square_rule.DEFAULTS[name], 1.0))
+            lay.addRow(name, sp)
+            self.fields[name] = sp
+        note = QtGui.QLabel("Will Beemer's core frame (Learn to Timber Frame, ch. 6), "
+                            "12 x 16 ft in two bays at the defaults: sills, posts, "
+                            "plates, tie beams with wedged half dovetails, 30 in. "
+                            "braces, girts, door posts, joists in drop-in pockets, "
+                            "rafters with step laps and tongue and fork peaks. Sizes "
+                            "in mm (the book's inches converted); joints use the US "
+                            "square rule tradition; all sizes stay editable in the "
+                            "frame's parameter spreadsheet.")
+        note.setWordWrap(True)
+        lay.addRow(note)
+        self.result = None
+        ACTIVE = self
+
+    def build(self):
+        vals = {k: sp.value() for k, sp in self.fields.items()}
+        self.doc.openTransaction("Square rule frame")
+        try:
+            self.result = features.make_square_rule_frame(self.doc, self.bays.value(),
+                                                          values=vals)
+        except ValueError as e:
+            self.doc.abortTransaction()
+            App.Console.PrintWarning("Mortise: %s\n" % e)
+            return False
+        self.doc.commitTransaction()
+        self.doc.recompute()
+        return True
+
+
+def show_square_rule_panel(doc=None):
+    doc = doc or App.ActiveDocument or App.newDocument()
+    p = SquareRulePanel(doc)
+    if Gui.Control.activeDialog():
+        Gui.Control.closeDialog()
+    Gui.Control.showDialog(p)
+    return p
+
+
 def show_wagoya_panel(doc=None):
     doc = doc or App.ActiveDocument or App.newDocument()
     p = WagoyaPanel(doc)

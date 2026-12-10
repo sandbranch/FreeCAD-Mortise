@@ -60,15 +60,20 @@ def test_types_offered_per_kind():
     assert names[core.END_SIDE] == [("MortiseTenon", "ok"), ("TuskTenon", "ok"),
                                     ("HalfLap", "ok"), ("BraceTenon", "ok")] + tie + [
                                         ("NotchedLap", "ok"), ("CompoundBrace", "ok"),
-                                        ("Birdsmouth", "ok"), ("Trench", "ok")]
+                                        ("Birdsmouth", "ok"), ("Trench", "ok"),
+                                        ("WedgedHalfDovetail", "ok"), ("StepLap", "ok"),
+                                        ("DropInPocket", "ok")]
     assert names[core.SIDE_END] == [("MortiseTenon", "swap"), ("TuskTenon", "swap"),
                                     ("HalfLap", "ok"), ("BraceTenon", "swap")] + tie + [
                                         ("NotchedLap", "swap"), ("CompoundBrace", "swap"),
-                                        ("Birdsmouth", "ok"), ("Trench", "ok")]
+                                        ("Birdsmouth", "ok"), ("Trench", "ok"),
+                                        ("WedgedHalfDovetail", "swap"), ("StepLap", "ok"),
+                                        ("DropInPocket", "swap")]
     assert names[core.CROSSING] == [("HalfLap", "ok")] + tie + [("Birdsmouth", "ok"),
                                                                 ("Trench", "ok"),
-                                                                ("Butt", "ok")]
-    assert names[core.CORNER] == [("HalfLap", "ok"), ("Butt", "ok")]
+                                                                ("Butt", "ok"),
+                                                                ("StepLap", "ok")]
+    assert names[core.CORNER] == [("HalfLap", "ok"), ("Butt", "ok"), ("TongueFork", "ok")]
     assert names[core.COLLINEAR] == [("Scarf", "ok"), ("HalvedScarf", "ok"),
                                      ("BridleScarf", "ok"), ("KamaTsugi", "ok"),
                                      ("OkkakeDaisen", "ok")]

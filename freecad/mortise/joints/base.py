@@ -208,6 +208,41 @@ PROPS = (
          "Two", ("Two", "None")),
     Prop("PinSize", "length", "Japanese splice",
          "Side of the square pins; 0 = auto (from the tradition)"),
+    # American square rule (Beemer, Learn to Timber Frame, ch. 6)
+    Prop("DiminishDepth", "length", "Square rule",
+         "Wedged half dovetail: the diminished housing, nothing at the tie's top and "
+         "this deep at its bottom (the tie's seat); 0 = auto (from the tradition)"),
+    Prop("DovetailFlare", "length", "Square rule",
+         "Wedged half dovetail: how much deeper the tenon is at the post's far face "
+         "than where it leaves the housing; 0 = auto (from the tradition)"),
+    Prop("WedgeRoom", "length", "Square rule",
+         "Wedged half dovetail: the mortise runs this far above the tie's top at the "
+         "far face, falling 1 in WedgeSlope towards the inside; 0 = auto (from the "
+         "tradition)"),
+    Prop("TenonSetBack", "length", "Square rule",
+         "Wedged half dovetail: the tenon stops this short of the post's far face; "
+         "0 = auto (from the tradition)"),
+    Prop("SeatLap", "length", "Square rule",
+         "Step lap seat: the rafter keeps this much of its depth over the plate's "
+         "outer edge (square to the roof); 0 = auto (from the tradition)"),
+    Prop("SeatStep", "length", "Square rule",
+         "Step lap seat: depth of the step behind the lap, square to the roof; 0 = "
+         "auto (from the tradition)"),
+    Prop("SeatRelief", "length", "Square rule",
+         "Step lap seat and joist pocket: the reduced underside runs on this far past "
+         "the timber it sits on; 0 = auto (from the tradition)"),
+    Prop("SeatReturn", "length", "Square rule",
+         "Step lap seat and joist pocket: length of the slope back to full depth; "
+         "0 = auto (from the tradition)"),
+    Prop("PocketDepth", "length", "Square rule",
+         "Joist pocket: the joist keeps this much of its depth from the top at its "
+         "end, and the pocket is that deep; 0 = auto (from the tradition)"),
+    Prop("PocketReach", "length", "Square rule",
+         "Joist pocket: how far the pocket runs into the sill from its face; 0 = auto "
+         "(from the tradition)"),
+    Prop("PocketGap", "length", "Square rule",
+         "Joist pocket: the joist stops this short of the pocket's back; 0 = auto "
+         "(from the tradition)"),
     Prop("SeatInLap", "bool", "Housing",
          "Trenched housing: the housed member is halved over another one here "
          "(a ridge seated in the apex of halved principal rafters), so the "

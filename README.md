@@ -36,6 +36,8 @@ TRADA's *Green oak in construction* (2007). Tested on FreeCAD 1.1.4
 | ![200 post, 150 x 100 beam, 38 mm full-depth tenon 89 long, one 19 mm peg](docs/images/joint_trada_aiii1.png) | ![Bridle scarf: tongue and fork, splayed abutments, two staggered pegs; assembled above, apart below](docs/images/joint_bridle_scarf.png) |
 | **Kama tsugi (Nakahara p176)** | **Okkake daisen tsugi (Nakahara p178)** |
 | ![Gooseneck splice: assembled, and the male lifted out of the female's housing and seat](docs/images/joint_kama_tsugi.png) | ![Okkake splice: assembled, then the two halves apart showing the sloping faces, the step and the tip tongues, and the two square pins](docs/images/joint_okkake_daisen.png) |
+| **Drop-in joist pocket (Beemer pp89-93)** | **Step lap rafter seat, side (Beemer pp118-122)** |
+| ![Joist lifted out of the sill: the pocket open at the top, the joist end reduced and returning to full depth](docs/images/joint_drop_in_pocket_apart.png) | ![Rafter on the plate seen along the plate: the top through the plate's outer edge, the seat reduced, the tail thinned](docs/images/joint_step_lap.png) |
 | **Cog: tie beam over a wall plate (Fig 5.27b)** | **Lapped dovetail (Fig 5.27a)** |
 | ![Cog: assembled, the plate housed around the cog, the tie turned over to show the slot](docs/images/joint_cog.png) | ![Lapped dovetail: assembled, the plate's dovetail housing widening outwards, the tie turned over](docs/images/joint_lapped_dovetail.png) |
 | **English tying joint (p116, Fig 5.31)** | **Exploded: jowl post, plate, tie** |
@@ -93,9 +95,9 @@ lives) and restart FreeCAD. The workbench is called **Mortise**.
 
   | The timbers meet | Joint types offered |
   |---|---|
-  | end of one against the side of the other | mortise and tenon, tusk tenon, tee lap, brace tenon (picked first when the end comes in more than 10 deg off square), cog and lapped dovetail (a tie end lying over a plate), notched lap |
-  | crossing, both run on past each other | cross lap, cog, lapped dovetail (a crossing at different heights gets the cog on TRADA) |
-  | corner, both ends meet at an angle | end lap |
+  | end of one against the side of the other | mortise and tenon, tusk tenon, tee lap, brace tenon (picked first when the end comes in more than 10 deg off square), cog and lapped dovetail (a tie end lying over a plate), notched lap, wedged half dovetail, step lap rafter seat, drop-in joist pocket |
+  | crossing, both run on past each other | cross lap, cog, lapped dovetail (a crossing at different heights gets the cog on TRADA), step lap rafter seat |
+  | corner, both ends meet at an angle | end lap, tongue and fork |
   | collinear, end to end | splayed scarf, halved scarf, bridle scarf, kama tsugi, okkake daisen tsugi (the tradition picks the default: TRADA the halved scarf, Japanese the kama tsugi) |
   | parallel, side by side | none |
 
@@ -324,6 +326,33 @@ tenon through the hari into the keta, hipped roofs, floors and verandas.
 | **Keta on a hari end, kama tsugi past it** | **The same apart: watari ago cog and the gooseneck** |
 | ![Keta cogged onto the hari end above the column, rafters housed into the keta, the keta's kama tsugi just past the hari](docs/images/wagoya_keta_hari.png) | ![The keta piece lifted: the cog standing up on the hari, the slot across the keta underside, the gooseneck splice](docs/images/wagoya_keta_hari_apart.png) |
 
+American square rule frame (**Mortise > Square rule frame
+(American)...**, or `features.make_square_rule_frame(doc, bays, values)`):
+Will Beemer's 12 x 16 ft core frame from *Learn to Timber Frame* (Storey
+2016, ch. 6), sources and what is chosen in `docs/american-sources.md`.
+Sizes are the book's inches in mm in the parameter sheet: 8 x 8 sills
+tenoned together at the corners, 7 x 7 posts with 2 in. stub feet and
+pinned 4 in. tenons into the 7 x 8 plates, tie beams joined to the posts
+by wedged half dovetails 10 1/2 in. under the plates, 30 in. braces housed
+and barefaced, 4 x 5 girts, door posts in the south bent, joists at 32 in.
+in drop-in pockets (the one on the bent line a housed tenon tying the
+sills), rafters at 2 ft 8 in. seated on the plates with step laps and
+joined at the peak with tongue and fork, collars on the gable pairs. Every
+joint records the US square rule tradition. The lengths come out as in
+the book (short sills 10 ft 9 in. shoulder to shoulder, bent girts 10 ft
+11 in., wall girts 7 ft 2 1/2 in., door girts 3 ft 4 in., rafters 9 ft
+11 13/16 in., braces 42 7/16 in. and collars 6 ft 6 1/2 in. long point to
+long point), and so do the 12 one inch pins and 6 wedges of its timber
+list. Members are exact (no reductions to the perfect timber within).
+
+| **Square rule core frame, two bays** | **Bent 1** |
+|---|---|
+| ![Beemer's core frame: sills, posts, plates, three bents with tie beams and braces, girts, door posts, joists, nine rafter pairs, collars on the gable pairs](docs/images/frame_square_rule.png) | ![Bent 1: short sill between the long sills, posts, girt, tie beam with two braces 10 1/2 in. under the plates, rafter pair with tails and a collar](docs/images/square_rule_bent.png) |
+| **Wedged half dovetail** | **Its tie drawn back, with wedge and pin** |
+| ![Tie beam entering the post: the through dovetail tenon and the wedge over it seen in the post's outside face](docs/images/joint_wedged_half_dovetail.png) | ![The tie pulled out: diminished housing, dovetail tenon with its pin hole, the post's sloped mortise, the wedge and the pin](docs/images/joint_wedged_half_dovetail_apart.png) |
+| **Step lap rafter seat** | **Peak: tongue and fork** |
+| ![Rafter lifted off the plate: the lap and the step cut into the plate's top edge](docs/images/joint_step_lap_apart.png) | ![Peak opened: the fork on one rafter, the tongue with its pin hole on the other, the pin](docs/images/joint_tongue_fork_apart.png) |
+
 Cut list (**Mortise > Cut list**, or `features.cut_list(doc)`,
 `make_cut_list_sheet(doc)`, `write_cut_list_csv(doc, path)`): one line per
 timber with its section, the stock length including its tenons, laps and
@@ -524,6 +553,14 @@ silent. Explicit parameters always win.
   a 3 mm pin offset that draws the joint (p202), the watari ago cog
   (p201), the kama tsugi as the default splice (p231). The rest inherited
   from TRADA. Sources in `docs/japanese-sources.md`.
+- **US square rule (Beemer)**: Will Beemer, *Learn to Timber Frame*
+  (Storey 2016). Tenons 1 1/2 in. (2 in. in timbers over 8 in.), the full
+  width of the timber, 1 1/2 in. off the reference face (pp78-80); 3 in.
+  blind tenons cut 1/8 in. under; pins half the tenon thickness, 1 in. in
+  tenons over 5 in. (p80), 1 1/2 in. off the shoulder, drawbored 1/8 in.
+  (pp75-77); 1/2 in. housings; no green oak shrinkage checks (the frame is
+  pine). Its own joints: wedged half dovetail, step lap rafter seat, tongue
+  and fork, drop-in joist pocket. Sources in `docs/american-sources.md`.
 
 Each joint has its own `Tradition` property, so a frame can mix them; new
 joints start with the document's choice (Mortise > Joint tradition, saved
@@ -623,8 +660,9 @@ object carries a hidden format number for later migration steps.
   frame parameters (pure Python).
 - `freecad/mortise/crucks.py`: the cruck frame layout as expressions in
   its parameters (pure Python).
-- `freecad/mortise/german_roofs.py`, `freecad/mortise/wagoya.py`: the
-  German collar roof and the Japanese wagoya layouts, likewise.
+- `freecad/mortise/german_roofs.py`, `freecad/mortise/wagoya.py`,
+  `freecad/mortise/square_rule.py`: the German collar roof, the Japanese
+  wagoya and the American square rule core frame layouts, likewise.
 - `freecad/mortise/cutlist.py`: cut list rows, stock extents, CSV (pure
   Python).
 - `freecad/mortise/drawings.py`: TechDraw shop drawing pages, DXF/SVG export.
@@ -645,7 +683,7 @@ object carries a hidden format number for later migration steps.
 ```sh
 python3 -m pytest tests              # pure core, joint types, traditions, BTLx; no FreeCAD needed
                                      # (BTLx schema validation fetches the schema and needs lxml)
-tests/run_freecad_tests.sh           # headless, joint library, step 3, tying joints, step 4, frame, cruck frame, cut list, drawings, BTLx, old files, IFC and GUI tests in Flatpak FreeCAD
+tests/run_freecad_tests.sh           # headless, joint library, step 3, tying joints, step 4, frame, cruck frame, German roof, Japanese, wagoya, square rule, cut list, drawings, BTLx, old files, IFC and GUI tests in Flatpak FreeCAD
 ```
 
 The FreeCAD runner caps memory at 2 GB, runs the GUI test under `xvfb-run`
@@ -653,7 +691,8 @@ and greps success markers (FreeCAD exits 0 even on exceptions). Logs and
 screenshots go to `tests/out/`; `tests/shots_tying.py` redraws the tie
 lap, jowl and tying joint pictures from the GUI test's saved document,
 `tests/shots_step4.py` the step 4 brace pictures, `tests/shots_crucks.py`
-the cruck frame pictures. `.github/workflows/test.yml` runs pytest
+the cruck frame pictures, `tests/shots_square_rule.py` the square rule
+frame and its joints. `.github/workflows/test.yml` runs pytest
 and the same FreeCAD suites against the official FreeCAD 1.1.4 AppImage
 (extracted, cached), grepping the same markers.
 
@@ -672,6 +711,8 @@ and the same FreeCAD suites against the official FreeCAD 1.1.4 AppImage
   the tests download the schema).
 - Joint rules and figures referred to by page: Ross, Mettem, Holloway,
   *Green oak in construction*, TRADA Technology 2007.
+- Square rule rules and the core frame referred to by page: Will Beemer,
+  *Learn to Timber Frame*, Storey Publishing 2016.
 
 ## Licence
 

@@ -2584,3 +2584,100 @@ Pictures looked at: `docs/images/frame_wagoya.png`, `wagoya_section.png`,
 keta, the bevelled ogami awase ridge, kyoro gumi, hipped (yose-mune) and
 hipped gable (iri-moya) roofs, verandas, floor; kanawa tsugi for the best
 sills; all member sizes except column and strut are chosen.
+
+### Step 4, piece 26 (2026-12-10): American square rule tradition, joints, Beemer's core frame
+
+David asked for more styles, America first; plan agreed: (A) a US square
+rule tradition and the joints its frames need, (B) Beemer's core frame,
+(C) Sobon's English barn (next). Sources first: `docs/american-sources.md`
+(Will Beemer, *Learn to Timber Frame*, Storey 2016; PDF page = printed +
+1; text read and figures rendered). David's later finds for future rounds:
+James Mitchell, *The Craft of Modular Post & Beam* (Hartley & Marks 1997,
+ISBN 0-88179-131-8, an Internet Archive scan, OCR text only) and
+*Timberframe: The Art and Craft of the Post-and-Beam Home*, both on the
+Timber Frame shelf; Sobon's *Timber Frame Construction* is there as an
+epub.
+
+**Tradition** `traditions.AMERICAN`, "US square rule (Beemer)", base
+PLACEHOLDER, appended to `TRADITIONS`: tenon 1 1/2 in. (2 in. over 8 in.
+timbers, p79; the 8 x 8 sills take 1 1/2, p107), full width (p78), 1 1/2
+off the reference face (p80), blind 3 in. cut 1/8 under, pins T/2 (1 in.
+for tenons over 5 in., p80) 1 1/2 off the shoulder, drawbore 1/8 (pp75-77),
+no shrinkage checks (pine). New keys on the placeholder root (`whd_*`
+incl. `whd_wedge_wide`, `steplap_*`, `seat_*`, `pocket_*`,
+`bridle_peg_distance`) with Beemer's values.
+
+**Joint types** (`joints/american.py`, appended to the registry; new
+properties in the group "Square rule": DiminishDepth, DovetailFlare,
+WedgeRoom, TenonSetBack, SeatLap, SeatStep, SeatRelief, SeatReturn,
+PocketDepth, PocketReach, PocketGap; WedgeSlope reused):
+- `WedgedHalfDovetail` (pp97-104, pp115-116): through dovetail tenon,
+  diminished housing 0 to 1 in., mortise top falling 3/4 in 8 inward, a
+  loose wedge seated on that line with the list's 2 3/4 in. wide end
+  (p88; the p104 drawing reads 2 1/2, but only 2 3/4 stands out of the
+  outside face, p104, and exits on the inside, p103), trimmed flush
+  outside; 1 in. pin drawbored diagonally up and into the shoulder (p116,
+  two-direction offsets p76). The first version had the wedge's wide end
+  flush with the outside face, so it poked 5 in. out of the inside: found
+  in the picture, fixed.
+- `StepLap` (pp118-122): lap 2 in. and step 1 1/2 square to the roof, the
+  rafter top through the plate's outer arris, rafter reduced over the
+  plate and returning straight (the book curves it), tail 2 in. thick.
+- `TongueFork` (p123): corner, tongue in the middle band of the zone,
+  pin 1 1/2 off each shoulder, drawbored along both shoulders.
+- `DropInPocket` (pp89-93): pocket open at the top, the joist end reduced
+  to the pocket depth, cut 1/8 short.
+Found by the FreeCAD bookkeeping: both taper tools (step lap and pocket)
+started their slope 1 mm (TOOL) off the region's line, cutting a sliver
+the region did not have (8160 mm^3 per joist); now on the line.
+
+**Generator** `square_rule.py` (`core_frame(bays, values)`,
+`features.make_square_rule_frame`, command Mortise > Square rule frame,
+`SquareRulePanel`), parameters in mm, docs with the inches: sills with the
+short sills tenoned flat into the long ones (centred: p94 lowers them
+1 in. only for the open frame's 4 in. pinned post feet; with those the
+conflict check finds the centre post's foot meeting the centre joist's
+tenon), posts (2 in. stubs, relish at the corners; 4 in. pinned tenons
+into the plates), tie beams by wedged half dovetail, 30 in. braces
+(long points on the housing bottoms, p95, p108: CompoundBrace, housed,
+barefaced), girts (barefaced, housed, reduced to 4 1/2; into the door
+posts 1 1/2 off the outside, p107), door posts, joists (pockets; the one
+on a bent line a housed tenon tying the sills), rafters (step lap, tongue
+and fork), gable collars (BraceTenon; control point 5 ft down the top
+squared in to the housing bottom, p112). Lengths against the book, tested
+pure and on the OCCT shapes: short sills 129 in., bent girts 131, wall
+girts 86.5, door girts 40, rafters 119.82 (book 9 ft 11 13/16), brace and
+collar long points 42 7/16 and 78.5 in.; posts 104 (book 104 1/2: the
+plate reduction, not modelled). Pins: 12 of 1 in. and 6 wedges as the
+timber list; 63 of 3/4 in. against the list's 75 (the text pins no more
+joints; not resolved). IFC roles joist (IfcBeam JOIST), doorpost
+(IfcMember STUD).
+
+**Verification (2026-12-10, Flatpak FreeCAD 26.3.0):** pytest
+`tests/test_american.py` 52 (tradition rules; the four joints' volumes:
+step lap 20 in.^3 lap + 5 5/8 step at 12:12, pocket 4.5 x 3 x 5 in.,
+tongue and cheeks; frame 1-4 bays and 16 parameter sets x 2 with zero plan
+errors, conflicts and warnings; three limits the checks must catch
+(10 ft width: collar housing into the rafter seat; 24 in. braces: inner
+post brace foot into the tie dovetail; 3/4 in. housings: inner post
+tenons meet); lengths, counts, refusals, IFC roles); test_joints offers
+and the legacy snapshot updated (additions only, no legacy step).
+`run_freecad_tests.sh square_rule` (new `fc_square_rule_test.py`, in CI):
+F two bays built and through six sheet edits (pitch 10, width 13 ft, bay
+100 in., tie 90 in., brace leg 33, post 8 + sill 9): clean recompute (2 to
+5 s), Members where the layout puts them, valid single solids, zero
+interference between any two timbers, no warnings, every timber == its
+plain body less the union of its joints' exact regions (worst 6e-7
+mm^3), every seated partner solid in a void, wedges clear; lengths on the
+OCCT shapes; O one bay; E cut list (75 pegs, 6 wedges), BTLx (schema
+valid), IFC (6 IfcColumn, 5 JOIST, validate clean); R save, reopen, undo,
+redo. GUI: the command builds a one bay frame from the panel in one undo
+step, every joint American under a Placeholder document default.
+Pictures (`tests/shots_square_rule.py`) looked at against the book:
+`docs/images/frame_square_rule.png`, `square_rule_bent.png` (section 1-1),
+`joint_wedged_half_dovetail{,_apart}.png`, `joint_step_lap{,_apart}.png`,
+`joint_tongue_fork_apart.png`, `joint_drop_in_pocket_apart.png`.
+
+**Open:** the open frame option's layout, the reductions and curved
+returns, the 1/4 in. bevel at the wedge's exit, Beemer's ch. 7
+variations; Sobon's English barn (part C).

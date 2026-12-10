@@ -900,6 +900,24 @@ def make_wagoya(doc=None, bays=3, values=None, label="Wagoya"):
     return _build_frame(doc, label, wagoya.PARAMS, vals, members, jdefs, tdefs)
 
 
+def make_square_rule_frame(doc=None, bays=2, values=None, label="Square rule frame"):
+    """Build Will Beemer's 12 x 16 ft core frame (square_rule.core_frame:
+    sills, posts, plates, tie beams with wedged half dovetails, braces,
+    girts, door posts, joists in drop-in pockets, rafters with step laps
+    and tongue and fork peaks, gable collars) driven by a Spreadsheet as the
+    box frame. Returns (group, sheet, timbers by name, joints)."""
+    from . import square_rule
+    doc = doc or App.ActiveDocument or App.newDocument()
+    unknown = set(values or {}) - set(square_rule.DEFAULTS)
+    if unknown:
+        raise ValueError("unknown frame parameters: %s" % ", ".join(sorted(unknown)))
+    vals = dict(square_rule.DEFAULTS)
+    vals.update(values or {})
+    members, jdefs, tdefs = square_rule.core_frame(bays, values)
+    square_rule.member_frames(members, vals)     # raises before anything is made
+    return _build_frame(doc, label, square_rule.PARAMS, vals, members, jdefs, tdefs)
+
+
 def _build_frame(doc, label, table, vals, members, jdefs, tdefs):
     """Sheet of parameters, Members bound to it, joints; shared by the frame
     generators."""

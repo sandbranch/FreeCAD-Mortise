@@ -69,6 +69,9 @@ ROLE_CLASS = {
     "yoke": ("IfcMember", "COLLAR"),
     # wagoya (piece 25): the koya-zuka is a short roof post on a hari
     "koyazuka": ("IfcMember", "POST"),
+    # American square rule frame (Beemer core frame)
+    "joist": ("IfcBeam", "JOIST"),
+    "doorpost": ("IfcMember", "STUD"),
 }
 
 WOOD = {"TRADA green oak (UK)": "Oak (green, TRADA)"}

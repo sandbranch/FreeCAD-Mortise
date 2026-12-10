@@ -302,6 +302,23 @@ class WagoyaCommand:
         taskpanels.show_wagoya_panel()
 
 
+class SquareRuleCommand:
+    def GetResources(self):
+        return {"Pixmap": features.icon("timber"),
+                "MenuText": "Square rule frame (American)...",
+                "ToolTip": "Generate Will Beemer's square rule core frame: sills, "
+                           "posts, plates, tie beams with wedged half dovetails, "
+                           "braces, girts, door posts, joists in drop-in pockets, "
+                           "rafters with step laps and tongue and fork peaks, all "
+                           "driven by a parameter spreadsheet"}
+
+    def IsActive(self):
+        return not Gui.Control.activeDialog()
+
+    def Activated(self):
+        taskpanels.show_square_rule_panel()
+
+
 class CutListCommand:
     def GetResources(self):
         return {"MenuText": "Cut list",
@@ -448,6 +465,7 @@ Gui.addCommand("Mortise_BoxFrame", BoxFrameCommand())
 Gui.addCommand("Mortise_CruckFrame", CruckFrameCommand())
 Gui.addCommand("Mortise_GermanRoof", GermanRoofCommand())
 Gui.addCommand("Mortise_Wagoya", WagoyaCommand())
+Gui.addCommand("Mortise_SquareRule", SquareRuleCommand())
 Gui.addCommand("Mortise_Joint", JointCommand())
 Gui.addCommand("Mortise_MortiseTenon", MortiseTenonCommand())
 Gui.addCommand("Mortise_RepairLinks", RepairLinksCommand())
@@ -458,7 +476,7 @@ TOOLBAR = ["Mortise_NewTimber", "Mortise_Joint", "Mortise_MortiseTenon",
            "Mortise_TyingJoint"]
 MENU = TOOLBAR + ["Separator", "Mortise_BoxFrame", "Mortise_CruckFrame",
                   "Mortise_GermanRoof",
-                  "Mortise_Wagoya",
+                  "Mortise_Wagoya", "Mortise_SquareRule",
                   "Separator", "Mortise_CutList",
                   "Mortise_Report", "Mortise_ShopDrawings", "Mortise_ExportBTLx",
                   "Mortise_ExportIFC",

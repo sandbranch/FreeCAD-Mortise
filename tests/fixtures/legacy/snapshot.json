@@ -31,6 +31,16 @@
    "enum": null,
    "kind": "length"
   },
+  "DiminishDepth": {
+   "default": null,
+   "enum": null,
+   "kind": "length"
+  },
+  "DovetailFlare": {
+   "default": null,
+   "enum": null,
+   "kind": "length"
+  },
   "DovetailSides": {
    "default": "Both",
    "enum": [
@@ -132,6 +142,21 @@
    "enum": null,
    "kind": "bool"
   },
+  "PocketDepth": {
+   "default": null,
+   "enum": null,
+   "kind": "length"
+  },
+  "PocketGap": {
+   "default": null,
+   "enum": null,
+   "kind": "length"
+  },
+  "PocketReach": {
+   "default": null,
+   "enum": null,
+   "kind": "length"
+  },
   "ScarfEnds": {
    "default": "Auto",
    "enum": [
@@ -170,7 +195,27 @@
    "enum": null,
    "kind": "bool"
   },
+  "SeatLap": {
+   "default": null,
+   "enum": null,
+   "kind": "length"
+  },
   "SeatLength": {
+   "default": null,
+   "enum": null,
+   "kind": "length"
+  },
+  "SeatRelief": {
+   "default": null,
+   "enum": null,
+   "kind": "length"
+  },
+  "SeatReturn": {
+   "default": null,
+   "enum": null,
+   "kind": "length"
+  },
+  "SeatStep": {
    "default": null,
    "enum": null,
    "kind": "length"
@@ -218,6 +263,11 @@
    "enum": null,
    "kind": "length"
   },
+  "TenonSetBack": {
+   "default": null,
+   "enum": null,
+   "kind": "length"
+  },
   "TenonWidth": {
    "default": null,
    "enum": null,
@@ -249,7 +299,8 @@
     "TRADA green oak (UK)",
     "Placeholder (step 2)",
     "Historic German roofs (Holzer)",
-    "Japanese (Nakahara)"
+    "Japanese (Nakahara)",
+    "US square rule (Beemer)"
    ],
    "kind": "enum"
   },
@@ -269,6 +320,11 @@
    "kind": "length"
   },
   "WedgeHoleWidth": {
+   "default": null,
+   "enum": null,
+   "kind": "length"
+  },
+  "WedgeRoom": {
    "default": null,
    "enum": null,
    "kind": "length"
@@ -298,6 +354,7 @@
    "blade_thickness": 50.0,
    "blind_length": 72.0,
    "bridle_abutment_slope": 2.0,
+   "bridle_peg_distance": 38.1,
    "bridle_scarf_length": 500.0,
    "bridle_tongue_thickness": 50.0,
    "cog_width": 66.666666667,
@@ -326,12 +383,19 @@
    "peg_line_note": "several pegs in a line can split a thin tenon along the peg line; modern framers add a bolt (TRADA p49, collar brace Fig 5.28)",
    "peg_relish_min": 28.5,
    "peg_spacing_min": 38.0,
+   "pocket_depth": 128.571428571,
+   "pocket_gap": 3.175,
+   "pocket_reach": 75.0,
    "preferred_scarf": "HalvedScarf",
    "preferred_tie_lap": "Cog",
    "scarf_butt": 38.1,
    "scarf_length": 800.0,
    "scarf_peg_diameter": 19.0,
+   "seat_relief": 101.6,
+   "seat_return": 279.4,
    "splice_pin": 18.75,
+   "steplap_lap": 50.8,
+   "steplap_step": 38.1,
    "tenon_face_distance": 38.0,
    "tenon_thickness": 50.0,
    "tenon_width": 220.0,
@@ -340,13 +404,24 @@
    "wedge_draw": 1.5875,
    "wedge_hole_length": 41.8,
    "wedge_hole_width": 50.0,
-   "wedge_slope": 12.0
+   "wedge_slope": 12.0,
+   "whd_flare": 38.1,
+   "whd_housing": 25.4,
+   "whd_peg_back": 50.8,
+   "whd_peg_diameter": 25.4,
+   "whd_peg_drop": 101.6,
+   "whd_setback": 6.35,
+   "whd_wedge_length": 304.8,
+   "whd_wedge_room": 63.5,
+   "whd_wedge_slope": 10.666666667,
+   "whd_wedge_wide": 69.85
   },
   "Japanese (Nakahara)": {
    "blade_length": 50.0,
    "blade_thickness": 50.0,
    "blind_length": 72.0,
    "bridle_abutment_slope": 2.0,
+   "bridle_peg_distance": 38.1,
    "bridle_scarf_length": 500.0,
    "bridle_tongue_thickness": 50.0,
    "cog_width": 66.666666667,
@@ -375,12 +450,19 @@
    "peg_line_note": "several pegs in a line can split a thin tenon along the peg line; modern framers add a bolt (TRADA p49, collar brace Fig 5.28)",
    "peg_relish_min": 28.5,
    "peg_spacing_min": 38.0,
+   "pocket_depth": 128.571428571,
+   "pocket_gap": 3.175,
+   "pocket_reach": 75.0,
    "preferred_scarf": "KamaTsugi",
    "preferred_tie_lap": "Cog",
    "scarf_butt": 38.1,
    "scarf_length": 800.0,
    "scarf_peg_diameter": 19.0,
+   "seat_relief": 101.6,
+   "seat_return": 279.4,
    "splice_pin": 18.75,
+   "steplap_lap": 50.8,
+   "steplap_step": 38.1,
    "tenon_face_distance": 38.0,
    "tenon_thickness": 30.0,
    "tenon_width": 220.0,
@@ -389,13 +471,24 @@
    "wedge_draw": 1.5875,
    "wedge_hole_length": 41.8,
    "wedge_hole_width": 50.0,
-   "wedge_slope": 12.0
+   "wedge_slope": 12.0,
+   "whd_flare": 38.1,
+   "whd_housing": 25.4,
+   "whd_peg_back": 50.8,
+   "whd_peg_diameter": 25.4,
+   "whd_peg_drop": 101.6,
+   "whd_setback": 6.35,
+   "whd_wedge_length": 304.8,
+   "whd_wedge_room": 63.5,
+   "whd_wedge_slope": 10.666666667,
+   "whd_wedge_wide": 69.85
   },
   "Placeholder (step 2)": {
    "blade_length": 50.0,
    "blade_thickness": 50.0,
    "blind_length": 80.0,
    "bridle_abutment_slope": 2.0,
+   "bridle_peg_distance": 38.1,
    "bridle_scarf_length": 500.0,
    "bridle_tongue_thickness": 50.0,
    "cog_width": 66.666666667,
@@ -424,12 +517,19 @@
    "peg_line_note": null,
    "peg_relish_min": 38.0,
    "peg_spacing_min": 47.5,
+   "pocket_depth": 128.571428571,
+   "pocket_gap": 3.175,
+   "pocket_reach": 75.0,
    "preferred_scarf": "Scarf",
    "preferred_tie_lap": "Cog",
    "scarf_butt": 38.1,
    "scarf_length": 800.0,
    "scarf_peg_diameter": 25.4,
+   "seat_relief": 101.6,
+   "seat_return": 279.4,
    "splice_pin": 18.75,
+   "steplap_lap": 50.8,
+   "steplap_step": 38.1,
    "tenon_face_distance": 56.0,
    "tenon_thickness": 50.0,
    "tenon_width": 146.666666667,
@@ -438,13 +538,24 @@
    "wedge_draw": 1.5875,
    "wedge_hole_length": 41.8,
    "wedge_hole_width": 50.0,
-   "wedge_slope": 12.0
+   "wedge_slope": 12.0,
+   "whd_flare": 38.1,
+   "whd_housing": 25.4,
+   "whd_peg_back": 50.8,
+   "whd_peg_diameter": 25.4,
+   "whd_peg_drop": 101.6,
+   "whd_setback": 6.35,
+   "whd_wedge_length": 304.8,
+   "whd_wedge_room": 63.5,
+   "whd_wedge_slope": 10.666666667,
+   "whd_wedge_wide": 69.85
   },
   "TRADA green oak (UK)": {
    "blade_length": 50.0,
    "blade_thickness": 50.0,
    "blind_length": 72.0,
    "bridle_abutment_slope": 2.0,
+   "bridle_peg_distance": 38.1,
    "bridle_scarf_length": 500.0,
    "bridle_tongue_thickness": 50.0,
    "cog_width": 66.666666667,
@@ -473,12 +584,19 @@
    "peg_line_note": "several pegs in a line can split a thin tenon along the peg line; modern framers add a bolt (TRADA p49, collar brace Fig 5.28)",
    "peg_relish_min": 28.5,
    "peg_spacing_min": 38.0,
+   "pocket_depth": 128.571428571,
+   "pocket_gap": 3.175,
+   "pocket_reach": 75.0,
    "preferred_scarf": "HalvedScarf",
    "preferred_tie_lap": "Cog",
    "scarf_butt": 38.1,
    "scarf_length": 800.0,
    "scarf_peg_diameter": 19.0,
+   "seat_relief": 101.6,
+   "seat_return": 279.4,
    "splice_pin": 18.75,
+   "steplap_lap": 50.8,
+   "steplap_step": 38.1,
    "tenon_face_distance": 38.0,
    "tenon_thickness": 38.0,
    "tenon_width": 220.0,
@@ -487,7 +605,84 @@
    "wedge_draw": 1.5875,
    "wedge_hole_length": 41.8,
    "wedge_hole_width": 50.0,
-   "wedge_slope": 12.0
+   "wedge_slope": 12.0,
+   "whd_flare": 38.1,
+   "whd_housing": 25.4,
+   "whd_peg_back": 50.8,
+   "whd_peg_diameter": 25.4,
+   "whd_peg_drop": 101.6,
+   "whd_setback": 6.35,
+   "whd_wedge_length": 304.8,
+   "whd_wedge_room": 63.5,
+   "whd_wedge_slope": 10.666666667,
+   "whd_wedge_wide": 69.85
+  },
+  "US square rule (Beemer)": {
+   "blade_length": 50.0,
+   "blade_thickness": 50.0,
+   "blind_length": 72.0,
+   "bridle_abutment_slope": 2.0,
+   "bridle_peg_distance": 38.1,
+   "bridle_scarf_length": 500.0,
+   "bridle_tongue_thickness": 50.0,
+   "cog_width": 66.666666667,
+   "cross_grain_shrinkage": null,
+   "dovetail_slope": 6.0,
+   "dovetail_width": 150.0,
+   "drawbore_offset": 3.175,
+   "halved_scarf_ends": "Bladed",
+   "halved_scarf_length": 800.0,
+   "kama_flare": 7.5,
+   "kama_length": 150.0,
+   "kama_neck": 30.0,
+   "kama_seat": 15.0,
+   "kama_taper": 20.0,
+   "lap_peg_diameter": 25.4,
+   "mortise_clearance": 3.175,
+   "notch_depth": 100.0,
+   "notch_reach": 100.0,
+   "okkake_length": 450.0,
+   "okkake_step": 18.75,
+   "okkake_taper": 20.0,
+   "okkake_tongue": 18.75,
+   "peg_diameter": 25.4,
+   "peg_distance": 38.1,
+   "peg_edge_min": null,
+   "peg_line_note": null,
+   "peg_relish_min": 38.0,
+   "peg_spacing_min": 47.5,
+   "pocket_depth": 128.571428571,
+   "pocket_gap": 3.175,
+   "pocket_reach": 75.0,
+   "preferred_scarf": "Scarf",
+   "preferred_tie_lap": "Cog",
+   "scarf_butt": 38.1,
+   "scarf_length": 800.0,
+   "scarf_peg_diameter": 25.4,
+   "seat_relief": 101.6,
+   "seat_return": 279.4,
+   "splice_pin": 18.75,
+   "steplap_lap": 50.8,
+   "steplap_step": 38.1,
+   "tenon_face_distance": 38.1,
+   "tenon_thickness": 38.1,
+   "tenon_width": 220.0,
+   "tusk_projection": 95.0,
+   "tusk_relish_min": 12.7,
+   "wedge_draw": 1.5875,
+   "wedge_hole_length": 41.8,
+   "wedge_hole_width": 50.0,
+   "wedge_slope": 12.0,
+   "whd_flare": 38.1,
+   "whd_housing": 25.4,
+   "whd_peg_back": 50.8,
+   "whd_peg_diameter": 25.4,
+   "whd_peg_drop": 101.6,
+   "whd_setback": 6.35,
+   "whd_wedge_length": 304.8,
+   "whd_wedge_room": 63.5,
+   "whd_wedge_slope": 10.666666667,
+   "whd_wedge_wide": 69.85
   }
  }
 }

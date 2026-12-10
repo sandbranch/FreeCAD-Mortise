@@ -2,6 +2,7 @@
 the first type that fits a connection is the default the command picks."""
 
 from .base import PROP, PROPS, JointResult, JointType  # noqa: F401
+from .american import DropInPocket, StepLap, TongueFork, WedgedHalfDovetail
 from .birdsmouth import Birdsmouth
 from .brace_tenon import BraceTenon
 from .bridle_scarf import BridleScarf
@@ -20,7 +21,8 @@ from .tusk_tenon import TuskTenon
 # step 3 types are appended, so the step 2 order (and defaults) stay
 TYPES = (MortiseTenon(), TuskTenon(), HalfLap(), Scarf(), BraceTenon(), HalvedScarf(),
          Cog(), LappedDovetail(), BridleScarf(), NotchedLap(), CompoundBrace(),
-         Birdsmouth(), Trench(), Butt(), KamaTsugi(), OkkakeDaisen())
+         Birdsmouth(), Trench(), Butt(), KamaTsugi(), OkkakeDaisen(),
+         WedgedHalfDovetail(), StepLap(), TongueFork(), DropInPocket())
 BY_NAME = {t.NAME: t for t in TYPES}
 DEFAULT = TYPES[0].NAME
 

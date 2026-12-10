@@ -308,6 +308,7 @@ def run():
     run_cruck(chk)
     run_german(chk)
     run_wagoya(chk)
+    run_square_rule(chk)
     guard.stop()
 
 
@@ -353,7 +354,8 @@ def run_joints(chk):
     j = p.joint
     chk(p.type_names() == ["MortiseTenon", "TuskTenon", "HalfLap", "BraceTenon",
                            "Cog", "LappedDovetail", "NotchedLap", "CompoundBrace",
-                           "Birdsmouth", "Trench"],
+                           "Birdsmouth", "Trench", "WedgedHalfDovetail", "StepLap",
+                           "DropInPocket"],
         "end to side offers %s" % p.type_names())
     chk(j.TenonMember == beam.Member, "the beam (end) was made the tenon member")
     chk("end to side" in p.kind.text(), "panel names the topology: %s" % p.kind.text())
@@ -390,7 +392,7 @@ def run_joints(chk):
     Gui.runCommand("Mortise_Joint")
     p = taskpanels.ACTIVE
     chk(p.type_names() == ["HalfLap", "Cog", "LappedDovetail", "Birdsmouth", "Trench",
-                         "Butt"]
+                         "Butt", "StepLap"]
         and p.joint.JointType == "HalfLap",
         "crossing offers %s, a level crossing picks the half lap" % p.type_names())
     chk("cross lap" in p.status.text().lower(), "status: %s" % p.status.text())
@@ -400,7 +402,7 @@ def run_joints(chk):
     select(la, lb)
     Gui.runCommand("Mortise_Joint")
     p = taskpanels.ACTIVE
-    chk(p.type_names() == ["HalfLap", "Butt"], "corner offers only %s" % p.type_names())
+    chk(p.type_names() == ["HalfLap", "Butt", "TongueFork"], "corner offers only %s" % p.type_names())
     p.checks["LapFlip"].setChecked(True)
     Gui.updateGui()
     chk(p.joint.LapFlip and p.joint.Variant == "end lap", "end lap, flipped")
@@ -1025,6 +1027,54 @@ def run_wagoya(chk):
     js = [o for o in doc.Objects if features.is_type(o, features.Joint)]
     chk(js and all(j.Tradition == traditions.JAPANESE.name for j in js),
         "every joint Japanese, whatever the document default")
+    doc.undo()
+    doc.recompute()
+    chk(not [o for o in doc.Objects if features.is_type(o, features.Timber)],
+        "undo removes the frame")
+    App.closeDocument(doc.Name)
+
+
+def run_square_rule(chk):
+    """Square rule frame: the command builds Beemer's core frame from its
+    panel in one undo step, every joint American whatever the document
+    default; undo removes it."""
+    import FreeCAD as App
+    import FreeCADGui as Gui
+
+    from freecad.mortise import features, taskpanels, traditions
+
+    log("\n== Square rule frame command")
+    doc = App.newDocument("MortiseGuiSquareRule")
+    doc.UndoMode = 1
+    n0 = len(doc.UndoNames)
+    chk(Gui.Command.get("Mortise_SquareRule").isActive(), "Square rule command active")
+    Gui.runCommand("Mortise_SquareRule")
+    Gui.updateGui()
+    sp = taskpanels.ACTIVE
+    chk(isinstance(sp, taskpanels.SquareRulePanel), "square rule panel shown")
+    sp.bays.setValue(1)
+    sp.fields["Pitch"].setValue(10.0)
+    sp.fields["Width"].setValue(3962.4)
+    sp.accept()
+    Gui.updateGui()
+    chk(taskpanels.ACTIVE is None, "panel closed")
+    ts = [o for o in doc.Objects if features.is_type(o, features.Timber)]
+    posts = [t for t in ts if t.Label.startswith("Post")]
+    chk(len(posts) == 4 and len(ts) == 43, "frame made: %d timbers, %d posts"
+        % (len(ts), len(posts)))
+    chk(doc.UndoNames[0] == "Square rule frame" and len(doc.UndoNames) == n0 + 1,
+        "one undo step: %s" % doc.UndoNames[:2])
+    chk(fc.recompute(log, doc, "square rule gui"), "clean")
+    chk(abs(doc.getObject("ShortSillN").Member.End.y - (3962.4 - 101.6)) < 1e-6,
+        "width from the panel")
+    r = doc.getObject("Rafter2W").Member
+    chk(abs((r.End.z - r.Start.z) / (r.End.y - r.Start.y) - 10.0 / 12) < 1e-9,
+        "pitch 10 in 12 from the panel")
+    chk(not [t.Label for t in ts if t.Warnings], "no warnings %s"
+        % [(t.Label, list(t.Warnings)) for t in ts if t.Warnings][:3])
+    js = [o for o in doc.Objects if features.is_type(o, features.Joint)]
+    chk(js and all(j.Tradition == traditions.AMERICAN.name for j in js),
+        "every joint American, whatever the document default")
     doc.undo()
     doc.recompute()
     chk(not [o for o in doc.Objects if features.is_type(o, features.Timber)],
