@@ -309,6 +309,7 @@ def run():
     run_german(chk)
     run_wagoya(chk)
     run_square_rule(chk)
+    run_modular(chk)
     guard.stop()
 
 
@@ -355,7 +356,8 @@ def run_joints(chk):
     chk(p.type_names() == ["MortiseTenon", "TuskTenon", "HalfLap", "BraceTenon",
                            "Cog", "LappedDovetail", "NotchedLap", "CompoundBrace",
                            "Birdsmouth", "Trench", "WedgedHalfDovetail", "StepLap",
-                           "DropInPocket"],
+                           "DropInPocket", "HousedDovetail", "DovetailHalfLap",
+                           "DovetailBraceLap"],
         "end to side offers %s" % p.type_names())
     chk(j.TenonMember == beam.Member, "the beam (end) was made the tenon member")
     chk("end to side" in p.kind.text(), "panel names the topology: %s" % p.kind.text())
@@ -413,7 +415,7 @@ def run_joints(chk):
     Gui.runCommand("Mortise_Joint")
     p = taskpanels.ACTIVE
     chk(p.type_names() == ["Scarf", "HalvedScarf", "BridleScarf", "KamaTsugi",
-                             "OkkakeDaisen"]
+                             "OkkakeDaisen", "SplinedScarf"]
         and p.joint.JointType == "Scarf",
         "collinear offers %s, the placeholder tradition picks the splayed scarf"
         % p.type_names())
@@ -1075,6 +1077,54 @@ def run_square_rule(chk):
     js = [o for o in doc.Objects if features.is_type(o, features.Joint)]
     chk(js and all(j.Tradition == traditions.AMERICAN.name for j in js),
         "every joint American, whatever the document default")
+    doc.undo()
+    doc.recompute()
+    chk(not [o for o in doc.Objects if features.is_type(o, features.Timber)],
+        "undo removes the frame")
+    App.closeDocument(doc.Name)
+
+
+def run_modular(chk):
+    """Modular frame: the command builds Mitchell's grid frame from its panel
+    in one undo step, every joint Mitchell; the Assembly order command
+    reports an order; undo removes the frame."""
+    import FreeCAD as App
+    import FreeCADGui as Gui
+
+    from freecad.mortise import features, taskpanels, traditions
+
+    log("\n== Modular frame command")
+    doc = App.newDocument("MortiseGuiModular")
+    doc.UndoMode = 1
+    n0 = len(doc.UndoNames)
+    chk(Gui.Command.get("Mortise_ModularFrame").isActive(), "Modular frame command active")
+    Gui.runCommand("Mortise_ModularFrame")
+    Gui.updateGui()
+    mp = taskpanels.ACTIVE
+    chk(isinstance(mp, taskpanels.ModularPanel), "modular panel shown")
+    mp.nx.setValue(2)
+    mp.ny.setValue(1)
+    mp.fields["WallHeight"].setValue(2700.0)
+    mp.accept()
+    Gui.updateGui()
+    chk(taskpanels.ACTIVE is None, "panel closed")
+    ts = [o for o in doc.Objects if features.is_type(o, features.Timber)]
+    posts = [t for t in ts if t.Label.startswith("Post")]
+    chk(len(posts) == 6, "frame made: %d timbers, %d posts" % (len(ts), len(posts)))
+    chk(doc.UndoNames[0] == "Modular frame" and len(doc.UndoNames) == n0 + 1,
+        "one undo step: %s" % doc.UndoNames[:2])
+    chk(fc.recompute(log, doc, "modular gui"), "clean")
+    pa = doc.getObject("PlateA").Member
+    chk(abs(pa.Start.z - pa.Height.Value / 2 - 2700.0) < 1e-6, "wall height from the panel")
+    chk(not [t.Label for t in ts if t.Warnings], "no warnings %s"
+        % [(t.Label, list(t.Warnings)) for t in ts if t.Warnings][:3])
+    js = [o for o in doc.Objects if features.is_type(o, features.Joint)]
+    chk(js and all(j.Tradition == traditions.MITCHELL.name for j in js),
+        "every joint Mitchell, whatever the document default")
+    Gui.runCommand("Mortise_AssemblyOrder")
+    Gui.updateGui()
+    _an, plan = features.assembly_plan(doc)
+    chk(plan is not None and plan.ok, "assembly order found")
     doc.undo()
     doc.recompute()
     chk(not [o for o in doc.Objects if features.is_type(o, features.Timber)],

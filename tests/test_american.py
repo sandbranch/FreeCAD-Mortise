@@ -30,7 +30,7 @@ def test_tradition_rules():
     assert close(t.get("peg_diameter", thickness=1.5 * I, length=4.875 * I), 1 * I)
     assert close(t.get("drawbore_offset"), I / 8)
     assert t.status("tenon_thickness") == traditions.SOURCED
-    assert t in traditions.TRADITIONS and traditions.TRADITIONS[-1] is t
+    assert traditions.TRADITIONS.index(t) == 4   # appended after Japanese
 
 
 # ------------------------------------------------------------ joints

@@ -70,7 +70,7 @@ def test_curved_blank():
     assert L > f.length - 1e-6
     t = cutlist.rows([(n, f, plans[n], [], None)], [])
     assert "curved stock, rise 60" in t[0]["Notes"]
-    assert t[-1]["Name"].endswith("curved")
+    assert [r for r in t if r["Kind"] == "Total stock"][-1]["Name"].endswith("curved")
 
 
 def test_csv_round_trip():

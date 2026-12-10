@@ -193,7 +193,7 @@ def main():
         and drawings.page_dims(page)["overall"][0].getRawValue() == ov,
         "one SVG overlay holds the dimensions (no dimension objects), read back by page_dims")
     et = page.Template.EditableTexts
-    chk(et.get("Mark") == "Girt" and et.get("Section") == "100 x 150"
+    chk(et.get("Mark") in ("Girt", "Girt (A1-A2)") and et.get("Section") == "100 x 150"
         and et.get("StockLength") == "%.0f mm" % L and et.get("Scale") == "1:10"
         and et.get("DrawingNo", "").endswith("-03") and len(et.get("Date", "")) == 10,
         "title block fields filled %s" % dict(et))
@@ -225,7 +225,7 @@ def main():
     n_text = len(re.findall(r"\nTEXT\n", txt))
     log("   DXF %d bytes, %d LINE, %d CIRCLE, %d TEXT" % (len(txt), n_line, n_circ, n_text))
     ndim = sum(len(ds) for ds in dims.values())
-    chk(n_line > 20 and n_text >= ndim + 7 and "\n1\n1978\n" in txt and "\n1\nGirt\n" in txt,
+    chk(n_line > 20 and n_text >= ndim + 7 and "\n1\n1978\n" in txt and ("\n1\nGirt\n" in txt or "\n1\nGirt (A1-A2)\n" in txt),
         "DXF page written headless with the views, every dimension value (%d) and the "
         "title block" % ndim)
     try:

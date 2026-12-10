@@ -279,6 +279,50 @@ PLACEHOLDER = Tradition(
                            "joists cut an extra 1/8 in. short at each end, p92"),
         "bridle_peg_distance": Rule(const(1.5 * INCH), SOURCED,
                                     "rafter peak: pin 1 1/2 in. off each shoulder, p123"),
+        # modular post and beam joints (Mitchell, The Craft of Modular Post &
+        # Beam, Hartley & Marks 1997, printed pages; docs/modular-sources.md);
+        # the only source for these joints, so every tradition gets them
+        "hd_housing_length": Rule(lambda depth, **_: min(1.5 * INCH, depth / 4), EXAMPLE,
+                                  "housing 1 1/2 in. long on the girder template, Fig "
+                                  "13-12 p271; at most a quarter of the receiving timber "
+                                  "(chosen cap)"),
+        "hd_housing_shoulder": Rule(lambda width, **_: width / 10, EXAMPLE,
+                                    "3/4 in. in from each side of the girder, Fig 13-12 "
+                                    "p271 (W/10 of a 7 1/2 in. beam)"),
+        "hd_dovetail_length": Rule(lambda depth, **_: min(4.0 * INCH, depth / 2), EXAMPLE,
+                                   "dovetail 4 in. long, Fig 13-12 p271; at most half the "
+                                   "receiving timber (chosen cap)"),
+        "hd_neck": Rule(lambda width, **_: width / 10, EXAMPLE,
+                        "another 3/4 in. in at the neck (Fig 13-12 p271), so the neck is "
+                        "W/5 in from each side, Fig 6-7 p81; widening to the full width "
+                        "at the tip"),
+        "hd_housing_height": Rule(lambda depth, receiver, **_: min(depth, receiver * 0.75),
+                                  SOURCED, "D/4 of the receiving timber left under the "
+                                  "housing, Fig 6-7 p81 (the whole beam when it is "
+                                  "shallower)"),
+        "hd_dovetail_height": Rule(lambda housing, **_: housing / 2, SOURCED,
+                                   "dovetail TD/2 against the housing's TD, Fig 6-7 p81"),
+        "dhl_dovetail_length": Rule(lambda depth, **_: min(4.0 * INCH, depth / 2), EXAMPLE,
+                                    "dovetail 4 in. long on the joist template, Fig "
+                                    "13-16 p276; at most half the receiving timber "
+                                    "(chosen cap)"),
+        "dhl_neck": Rule(lambda width, **_: width / 4, SOURCED,
+                         "W/4 in at the neck on each side, Fig 6-6 p81"),
+        "dhl_height": Rule(lambda depth, **_: depth / 2, SOURCED,
+                           "half lap D/2, Fig 6-6 p81 and Fig 13-16 p276"),
+        "brace_lap_reach": Rule(lambda post_width, **_: max(post_width / 2,
+                                                            post_width - 2.0 * INCH),
+                                EXAMPLE, "the lap's end 2 in. short of the far edge, as "
+                                "read on Fig 7-13 p113; at least half way across "
+                                "(chosen)"),
+        "brace_lap_neck": Rule(lambda width, **_: width / 6, CHOSEN,
+                               "a sixth of the brace's width each side at the neck; "
+                               "Figs 6-10 and 7-13 draw the dovetail without a size"),
+        "splined_scarf_length": Rule(lambda depth, **_: 2.5 * depth, SOURCED,
+                                     "lap at least 2 1/2 D, Fig 6-8a p82"),
+        "spline_size": Rule(lambda depth, **_: min(1.5 * INCH, depth / 4), SOURCED,
+                            "hardwood splines 1 1/2 x 1 1/2 in., Fig 6-8a p82; at most "
+                            "a quarter of the depth (chosen cap)"),
         "splice_pin": Rule(lambda width, **_: width / 8.0, EXAMPLE,
                            "square pins; a 15 mm square pin hole in the 120 mm kanawa "
                            "and shiribasami tsugi, p179-180"),
@@ -521,7 +565,51 @@ AMERICAN = Tradition(
     ))
 
 
-TRADITIONS = (TRADA, PLACEHOLDER, HOLZER, JAPANESE, AMERICAN)
+# ---------------------------------------------------------------- Mitchell
+MITCHELL = Tradition(
+    "Modular post and beam (Mitchell)",
+    "James Mitchell, The Craft of Modular Post & Beam, Hartley & Marks 1997, "
+    "ISBN 0-88179-131-8",
+    {
+        "tenon_thickness": Rule(lambda width, **_: width / 3, SOURCED,
+                                "full mortise and tenon W/3 thick, Fig 6-3 p78"),
+        "tenon_width": Rule(lambda height, **_: height, EXAMPLE,
+                            "the tenon runs the full depth of the post, Fig 6-3 p78"),
+        "blind_length": Rule(lambda available, clearance=0.0, **_: min(
+            4.0 * INCH, (available - clearance) * 2.0 / 3.0), EXAMPLE,
+            "post tenons 4 in. long (an 8 ft wall: posts 8 ft 8 in.), p118 and p159; at "
+            "most 2/3 of the depth behind the shoulder (chosen cap)"),
+        "peg_diameter": Rule(lambda thickness, **_: min(0.625 * INCH, thickness / 2),
+                             SOURCED, "5/8 in. hardwood dowels for frame assembly, p110 "
+                             "(5/8 to 1 in., two small pegs bind better than one large, "
+                             "p98); at most half the tenon (chosen cap)"),
+        "drawbore_offset": Rule(const(0.0), SOURCED,
+                                "no drawbore: a slightly undersized hole (or the peg "
+                                "soaked in linseed oil) gives the tight fit, p98"),
+        "lap_peg_diameter": Rule(lambda width, **_: min(0.625 * INCH, width / 4), SOURCED,
+                                 "5/8 in. dowels, p110"),
+        "preferred_scarf": Rule(const("SplinedScarf"), SOURCED,
+                                "the bladed splined scarf, over a post, Fig 6-8a p82"),
+        "peg_tenon": Rule(lambda width, height, **_: (width / 3, height / 3), SOURCED,
+                          "where two beams lap over a post its tenon is reduced to a "
+                          "peg tenon D/3 x W/3, Fig 6-4a p78 and pp87-88"),
+        "post_spacing_max": Rule(const(12.0 * 12 * INCH), SOURCED,
+                                 "posts no more than 12 ft apart, p28"),
+        "grid_module": Rule(const(10.0 * 12 * INCH), EXAMPLE,
+                            "10 ft grid module, pp86-87 Fig 6-15"),
+    },
+    base=PLACEHOLDER,
+    notes=(
+        "Layout from the centreline, not from reference faces: the infill sits "
+        "between the posts, and log or rough timber has no true faces, p86.",
+        "Every member made ahead, its joints pretested with templates, stored "
+        "stickered (stickers every 5 ft, in line) until assembly, p44, p90, p106.",
+        "A knee brace with a half lap dovetail can be let in after the frame is "
+        "up; a tenoned one must go in during assembly, p84, p112-113.",
+    ))
+
+
+TRADITIONS = (TRADA, PLACEHOLDER, HOLZER, JAPANESE, AMERICAN, MITCHELL)
 BY_NAME = {t.name: t for t in TRADITIONS}
 NAMES = tuple(t.name for t in TRADITIONS)
 DEFAULT = TRADA.name          # new joints (David, 2026-11-28: TRADA for now)

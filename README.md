@@ -353,6 +353,36 @@ list. Members are exact (no reductions to the perfect timber within).
 | **Step lap rafter seat** | **Peak: tongue and fork** |
 | ![Rafter lifted off the plate: the lap and the step cut into the plate's top edge](docs/images/joint_step_lap_apart.png) | ![Peak opened: the fork on one rafter, the tongue with its pin hole on the other, the pin](docs/images/joint_tongue_fork_apart.png) |
 
+Modular post and beam frame (**Mortise > Modular post and beam
+frame...**, or `features.make_modular_frame(doc, nx, ny, values)`): James
+Mitchell's grid plan from *The Craft of Modular Post & Beam* (Hartley &
+Marks 1997), sources and what is chosen in `docs/modular-sources.md`. A
+grid of 10 ft modules (30 x 40 ft at the defaults), posts on the
+perimeter crossings named by the grid (A1 at the south west corner, B3
+under the tie), 8 ft walls, 8 x 8 posts with full 4 in. tenons and two
+5/8 in. pegs into plates and sills, peg tenons where two beams meet over
+a post, plates and sills half lapped at the corners and joined by bladed
+splined scarfs just past a post, the tie beam on the middle line dropped
+into the plates with housed dovetails, and knee braces let into the
+inside faces with half lap dovetails, which go in after the frame is up.
+Every joint records the Mitchell tradition. The book builds every member
+ahead, stores it and raises the frame from the pieces, so two tools come
+with it. **Mortise > Assembly order** (also a section of the frame
+report) works out from the built geometry in which order the timbers go
+together by straight moves, which only go in as a subassembly, and which
+can be let in last; on this frame it puts the knee braces last, as the
+book says (pp112-113). Grid marks (A1, 2A1, A1-A5) appear in the cut list
+and on the shop drawings, and the cut list counts the stickers a stored
+pile needs (every 5 ft, p44).
+
+| **Modular frame, 4 x 3 modules** | **Corner: half lap over a peg tenon** |
+|---|---|
+| ![Modular post and beam frame: sills, posts on a 10 ft grid, plates scarfed past a post, a tie beam across the middle on two inner posts, knee braces](docs/images/frame_modular.png) | ![Corner A1 taken apart: the post's peg tenon with its peg hole, the long wall plate's lower half lap with the mortise, the end wall plate's upper half](docs/images/joint_modular_corner_apart.png) |
+| **Housed dovetail, the tie lifted out** | **Half lap dovetail knee brace, drawn off** |
+| ![Tie beam lifted out of the plate over post A3: the dovetail with its housing shoulders, the dovetail mortise in the plate top](docs/images/joint_housed_dovetail_apart.png) | ![Knee brace drawn off the inside faces of post and plate: its dovetailed ends and the housings they sit in](docs/images/joint_dovetail_brace_lap_apart.png) |
+| **Bladed splined scarf, opened** | |
+| ![The splice lifted apart: 45 deg ends, the lap faces with two spline grooves, the two hardwood splines](docs/images/joint_splined_scarf_apart.png) | |
+
 Cut list (**Mortise > Cut list**, or `features.cut_list(doc)`,
 `make_cut_list_sheet(doc)`, `write_cut_list_csv(doc, path)`): one line per
 timber with its section, the stock length including its tenons, laps and
@@ -663,6 +693,11 @@ object carries a hidden format number for later migration steps.
 - `freecad/mortise/german_roofs.py`, `freecad/mortise/wagoya.py`,
   `freecad/mortise/square_rule.py`: the German collar roof, the Japanese
   wagoya and the American square rule core frame layouts, likewise.
+- `freecad/mortise/modular_frame.py`: Mitchell's modular post and beam
+  frame layout, likewise.
+- `freecad/mortise/assembly.py`: assembly order from the built geometry
+  (contacts, blocking per direction, subassemblies; pure Python).
+- `freecad/mortise/gridmarks.py`: grid marks of posts and beams (pure).
 - `freecad/mortise/cutlist.py`: cut list rows, stock extents, CSV (pure
   Python).
 - `freecad/mortise/drawings.py`: TechDraw shop drawing pages, DXF/SVG export.
@@ -683,7 +718,7 @@ object carries a hidden format number for later migration steps.
 ```sh
 python3 -m pytest tests              # pure core, joint types, traditions, BTLx; no FreeCAD needed
                                      # (BTLx schema validation fetches the schema and needs lxml)
-tests/run_freecad_tests.sh           # headless, joint library, step 3, tying joints, step 4, frame, cruck frame, German roof, Japanese, wagoya, square rule, cut list, drawings, BTLx, old files, IFC and GUI tests in Flatpak FreeCAD
+tests/run_freecad_tests.sh           # headless, joint library, step 3, tying joints, step 4, frame, cruck frame, German roof, Japanese, modular, wagoya, square rule, cut list, drawings, BTLx, old files, IFC and GUI tests in Flatpak FreeCAD
 ```
 
 The FreeCAD runner caps memory at 2 GB, runs the GUI test under `xvfb-run`
@@ -692,7 +727,8 @@ screenshots go to `tests/out/`; `tests/shots_tying.py` redraws the tie
 lap, jowl and tying joint pictures from the GUI test's saved document,
 `tests/shots_step4.py` the step 4 brace pictures, `tests/shots_crucks.py`
 the cruck frame pictures, `tests/shots_square_rule.py` the square rule
-frame and its joints. `.github/workflows/test.yml` runs pytest
+frame and its joints, `tests/shots_modular.py` the modular frame and its
+joints. `.github/workflows/test.yml` runs pytest
 and the same FreeCAD suites against the official FreeCAD 1.1.4 AppImage
 (extracted, cached), grepping the same markers.
 
@@ -713,6 +749,9 @@ and the same FreeCAD suites against the official FreeCAD 1.1.4 AppImage
   *Green oak in construction*, TRADA Technology 2007.
 - Square rule rules and the core frame referred to by page: Will Beemer,
   *Learn to Timber Frame*, Storey Publishing 2016.
+- Modular post and beam joints, grid plan and storage referred to by
+  page: James Mitchell, *The Craft of Modular Post & Beam*, Hartley &
+  Marks 1997.
 
 ## Licence
 

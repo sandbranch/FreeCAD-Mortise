@@ -249,7 +249,7 @@ def export(doc, path, timbers=None):
         by_name[t.Name] = el
 
     # pegs, wedges and the joints as connections
-    fasteners_of, n_pegs, n_wedges, n_conn = {}, 0, 0, 0
+    fasteners_of, n_pegs, n_wedges, n_splines, n_conn = {}, 0, 0, 0, 0
     for j in doc.Objects:
         if not features.is_type(j, features.Joint):
             continue
@@ -264,20 +264,24 @@ def export(doc, path, timbers=None):
         loose = []
         for k, s in enumerate(res.loose):
             pin = type(s).__name__ == "SquarePin"
+            spline = type(s).__name__ == "Spline"
             peg = type(s).__name__ == "Cyl" or pin
             solid = shapes.baked(shapes.solid(s))
             m = np.eye(4)
             bb = solid.BoundBox
             m[0:3, 3] = (bb.Center.x, bb.Center.y, bb.Center.z)
-            el = element("IfcMechanicalFastener", "%s %s %d" % (j.Label, "peg" if peg else
-                                                                "wedge", k + 1),
-                         "DOWEL" if peg else "USERDEFINED", solid, m,
-                         userdefined=None if peg else "wedge")
+            el = element("IfcMechanicalFastener", "%s %s %d" % (
+                j.Label, "peg" if peg else "spline" if spline else "wedge", k + 1),
+                "DOWEL" if peg else "SHEARCONNECTOR" if spline else "USERDEFINED",
+                solid, m, userdefined=None if (peg or spline) else "wedge")
             run("material.assign_material", f, products=[el], material=material)
             if peg:
                 n_pegs += 1
                 fill_pset(el, "Mortise_Peg", {"Square": s.size, "Length": s.length}
                           if pin else {"Diameter": 2 * s.radius, "Length": s.length})
+            elif spline:
+                n_splines += 1
+                fill_pset(el, "Mortise_Spline", {"Square": s.size, "Length": s.length})
             else:
                 n_wedges += 1
             loose.append(el)
@@ -317,7 +321,8 @@ def export(doc, path, timbers=None):
     if rest:
         run("spatial.assign_container", f, products=rest, relating_structure=storey)
     f.write(path)
-    out_counts.update({"IfcMechanicalFastener": n_pegs + n_wedges, "pegs": n_pegs,
+    out_counts.update({"IfcMechanicalFastener": n_pegs + n_wedges + n_splines,
+                       "pegs": n_pegs, "splines": n_splines,
                        "wedges": n_wedges, "connections": n_conn, "assemblies": n_asm,
                        "guids": {n: e.GlobalId for n, e in by_name.items()}})
     return out_counts

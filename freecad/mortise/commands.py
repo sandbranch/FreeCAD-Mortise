@@ -319,6 +319,44 @@ class SquareRuleCommand:
         taskpanels.show_square_rule_panel()
 
 
+class ModularFrameCommand:
+    def GetResources(self):
+        return {"Pixmap": features.icon("timber"),
+                "MenuText": "Modular post and beam frame...",
+                "ToolTip": "Generate a modular post and beam frame after James "
+                           "Mitchell's grid plan: posts on a grid, plates and sills "
+                           "half lapped and scarfed, tie beams with housed dovetails, "
+                           "half lap dovetail knee braces, all driven by a parameter "
+                           "spreadsheet"}
+
+    def IsActive(self):
+        return not Gui.Control.activeDialog()
+
+    def Activated(self):
+        taskpanels.show_modular_panel()
+
+
+class AssemblyOrderCommand:
+    def GetResources(self):
+        return {"MenuText": "Assembly order",
+                "ToolTip": "Work out from the built geometry in which order the "
+                           "timbers go together by straight moves, which ones go in "
+                           "together, and which can be let in last (Report view)"}
+
+    def IsActive(self):
+        return App.ActiveDocument is not None
+
+    def Activated(self):
+        from . import assembly
+        doc = App.ActiveDocument
+        _an, plan = features.assembly_plan(doc)
+        if plan is None:
+            App.Console.PrintMessage("Mortise: no timbers in the document\n")
+            return
+        App.Console.PrintMessage("Mortise: assembly order of %s\n  %s\n"
+                                 % (doc.Label, "\n  ".join(assembly.lines(plan))))
+
+
 class CutListCommand:
     def GetResources(self):
         return {"MenuText": "Cut list",
@@ -466,6 +504,8 @@ Gui.addCommand("Mortise_CruckFrame", CruckFrameCommand())
 Gui.addCommand("Mortise_GermanRoof", GermanRoofCommand())
 Gui.addCommand("Mortise_Wagoya", WagoyaCommand())
 Gui.addCommand("Mortise_SquareRule", SquareRuleCommand())
+Gui.addCommand("Mortise_ModularFrame", ModularFrameCommand())
+Gui.addCommand("Mortise_AssemblyOrder", AssemblyOrderCommand())
 Gui.addCommand("Mortise_Joint", JointCommand())
 Gui.addCommand("Mortise_MortiseTenon", MortiseTenonCommand())
 Gui.addCommand("Mortise_RepairLinks", RepairLinksCommand())
@@ -476,8 +516,8 @@ TOOLBAR = ["Mortise_NewTimber", "Mortise_Joint", "Mortise_MortiseTenon",
            "Mortise_TyingJoint"]
 MENU = TOOLBAR + ["Separator", "Mortise_BoxFrame", "Mortise_CruckFrame",
                   "Mortise_GermanRoof",
-                  "Mortise_Wagoya", "Mortise_SquareRule",
-                  "Separator", "Mortise_CutList",
+                  "Mortise_Wagoya", "Mortise_SquareRule", "Mortise_ModularFrame",
+                  "Separator", "Mortise_CutList", "Mortise_AssemblyOrder",
                   "Mortise_Report", "Mortise_ShopDrawings", "Mortise_ExportBTLx",
                   "Mortise_ExportIFC",
                   "Separator", "Mortise_Tradition", "Mortise_RepairLinks"]

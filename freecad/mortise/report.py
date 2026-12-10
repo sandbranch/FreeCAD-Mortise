@@ -88,7 +88,7 @@ def html(data):
     date = data.get("date") or datetime.date.today().isoformat()
     title = data.get("title") or "Frame report"
     timbers = [r for r in data["cut_rows"] if r.get("Kind") == "Timber"]
-    pegs = [r for r in data["cut_rows"] if r.get("Kind") in ("Peg", "Pin", "Wedge")]
+    pegs = [r for r in data["cut_rows"] if r.get("Kind") in ("Peg", "Pin", "Spline", "Wedge")]
     totals = [r for r in data["cut_rows"] if str(r.get("Kind", "")).startswith("Total")]
     parts = []
     parts.append("<header><h1>%s</h1><p class=\"sub\">%s &middot; %s</p></header>"
@@ -117,6 +117,16 @@ def html(data):
     jrows = [{"Joint": j["label"], "Type": j["type"], "Members": j["members"],
               "Tradition": j["tradition"], "Built": j["summary"]} for j in data["joints"]]
     parts.append("<section><h2>Joints</h2>%s</section>" % _table(jcols, jrows, "joints"))
+    if data.get("assembly"):
+        parts.append("<section><h2>Assembly order</h2><p>Worked out from the built "
+                     "geometry: every piece goes in by one straight move, pegs, "
+                     "wedges and splines driven after; pieces listed together are "
+                     "put together first and go in as one.</p><ol class=\"asm\">%s"
+                     "</ol></section>" % "".join(
+                         "<li>%s</li>" % escape(line.split(". ", 1)[-1])
+                         if line[:1].isdigit() else
+                         "<li class=\"note\">%s</li>" % escape(line)
+                         for line in data["assembly"]))
     rule_html = []
     for (jtype, trad), rules in sorted(data.get("rules", {}).items()):
         n = sum(1 for j in data["joints"] if j["type"] == jtype and j["tradition"] == trad)

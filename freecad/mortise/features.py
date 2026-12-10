@@ -513,7 +513,16 @@ def cut_list(doc):
     trees = {o.Label: o.Member.Tree for o in doc.Objects
              if is_type(o, Timber) and o.Member is not None
              and getattr(o.Member, "Tree", "")}
-    return cutlist.rows(ts, jres, trees)
+    return cutlist.rows(ts, jres, trees, marks=grid_marks(doc))
+
+
+def grid_marks(doc):
+    """{timber label: grid mark} (gridmarks.py, Mitchell pp86-88) for the
+    posts and level beams of a document."""
+    from . import gridmarks
+    frames = {o.Label: frame_of(o.Member) for o in doc.Objects
+              if is_type(o, Timber) and o.Member is not None}
+    return gridmarks.marks(frames)
 
 
 def write_cut_list_csv(doc, path):
@@ -581,9 +590,46 @@ def frame_report(doc, title=None, deflection=2.0):
     vol = sum(r["Volume (m3)"] or 0 for r in rows if r["Kind"] == "Total volume")
     summary = [("timbers", len(ts)), ("joints", len(js)), ("pegs", pegs),
                ("oak, m3", "%.2f" % vol), ("warnings", len(warnings))]
-    return {"title": title or "Frame report: %s" % doc.Label, "document": doc.Label,
+    asm = []
+    try:
+        _an, plan = assembly_plan(doc)
+        if plan is not None:
+            from . import assembly
+            asm = assembly.lines(plan)
+    except Exception as e:       # the report must not fail on the check
+        asm = ["assembly order not worked out: %s" % e]
+    return {"assembly": asm,
+            "title": title or "Frame report: %s" % doc.Label, "document": doc.Label,
             "summary": summary, "polylines": polylines, "cut_rows": rows, "joints": jrows,
             "rules": rules, "traditions": used_trads, "warnings": warnings}
+
+
+def assembly_plan(doc, keep=None):
+    """Assembly order of the document's timbers from their final geometry
+    (assembly.py): (Analysis, Plan), timbers named by Label. keep: the label
+    of the timber placed first (default the lowest one)."""
+    from . import assembly
+    members, by_member = {}, {}
+    for o in doc.Objects:
+        if not is_type(o, Timber) or "Invalid" in o.State:
+            continue
+        plan, _notes, _res = timber_plan(o)
+        members[o.Label] = (frame_of(o.Member), plan)
+        by_member[o.Member.Name] = o.Label
+    links = []
+    for j in doc.Objects:
+        if not is_type(j, Joint) or j.TenonMember is None or j.MortiseMember is None:
+            continue
+        a = by_member.get(j.TenonMember.Name)
+        b = by_member.get(j.MortiseMember.Name)
+        if a and b:
+            links.append((j.Label, a, b))
+    if not members:
+        return None, None
+    if keep is None:
+        keep = min(members, key=lambda n: min(
+            p.z for p in core.member_body(members[n][0]).vertices))
+    return assembly.analyse(members, links, keep=keep)
 
 
 def write_report(doc, path, title=None):
@@ -916,6 +962,27 @@ def make_square_rule_frame(doc=None, bays=2, values=None, label="Square rule fra
     members, jdefs, tdefs = square_rule.core_frame(bays, values)
     square_rule.member_frames(members, vals)     # raises before anything is made
     return _build_frame(doc, label, square_rule.PARAMS, vals, members, jdefs, tdefs)
+
+
+def make_modular_frame(doc=None, nx=4, ny=3, values=None, sills=True, braces=True,
+                       ties=None, label="Modular frame"):
+    """Build a modular post and beam frame after Mitchell's grid plan
+    (modular_frame.modular_frame: posts on an nx by ny grid, plates and
+    sills half lapped at the corners and scarfed with splined scarfs, tie
+    beams dovetailed into the plates, half lap dovetail knee braces) driven
+    by a Spreadsheet as the box frame. Returns (group, sheet, timbers by
+    name, joints)."""
+    from . import modular_frame
+    doc = doc or App.ActiveDocument or App.newDocument()
+    unknown = set(values or {}) - set(modular_frame.DEFAULTS)
+    if unknown:
+        raise ValueError("unknown frame parameters: %s" % ", ".join(sorted(unknown)))
+    vals = dict(modular_frame.DEFAULTS)
+    vals.update(values or {})
+    members, jdefs, tdefs = modular_frame.modular_frame(nx, ny, values, sills=sills,
+                                                        braces=braces, ties=ties)
+    modular_frame.member_frames(members, vals)
+    return _build_frame(doc, label, modular_frame.PARAMS, vals, members, jdefs, tdefs)
 
 
 def _build_frame(doc, label, table, vals, members, jdefs, tdefs):

@@ -10,6 +10,7 @@ from .butt import Butt
 from .compound_brace import CompoundBrace
 from .half_lap import HalfLap
 from .japanese import KamaTsugi, OkkakeDaisen
+from .modular import DovetailBraceLap, DovetailHalfLap, HousedDovetail, SplinedScarf
 from .halved_scarf import HalvedScarf
 from .mortise_tenon import MortiseTenon
 from .notched_lap import NotchedLap
@@ -22,7 +23,8 @@ from .tusk_tenon import TuskTenon
 TYPES = (MortiseTenon(), TuskTenon(), HalfLap(), Scarf(), BraceTenon(), HalvedScarf(),
          Cog(), LappedDovetail(), BridleScarf(), NotchedLap(), CompoundBrace(),
          Birdsmouth(), Trench(), Butt(), KamaTsugi(), OkkakeDaisen(),
-         WedgedHalfDovetail(), StepLap(), TongueFork(), DropInPocket())
+         WedgedHalfDovetail(), StepLap(), TongueFork(), DropInPocket(),
+         HousedDovetail(), DovetailHalfLap(), DovetailBraceLap(), SplinedScarf())
 BY_NAME = {t.NAME: t for t in TYPES}
 DEFAULT = TYPES[0].NAME
 

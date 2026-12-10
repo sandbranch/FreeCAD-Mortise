@@ -256,6 +256,10 @@ def show_timber_panel(timber=None, **kw):
 
 # ------------------------------------------------------------------- joint
 LABELS = {
+    "HousingLength": "Housing length", "HousingShoulder": "Housing shoulder (each side)",
+    "HousingHeight": "Housing depth (from the top)", "DovetailLength": "Dovetail length",
+    "DovetailNeck": "Dovetail neck (each side)",
+    "DovetailHeight": "Dovetail depth (from the top)", "SplineSize": "Spline size",
     "Thickness": "Tenon thickness", "TenonWidth": "Tenon width",
     "TenonLength": "Tenon length (blind)", "ThicknessOffset": "Thickness offset",
     "WidthOffset": "Width offset", "ShoulderDepth": "Shoulder (housing) depth",
@@ -833,6 +837,74 @@ class SquareRulePanel(FramePanel):
         self.doc.commitTransaction()
         self.doc.recompute()
         return True
+
+
+class ModularPanel(FramePanel):
+    """Modular post and beam frame generator (modular_frame.py, Mitchell's
+    grid plan): grid modules each way and the main sizes; OK builds the
+    frame in one undo step."""
+
+    def __init__(self, doc):
+        global ACTIVE
+        from . import modular_frame
+        self.doc = doc
+        self.form = QtGui.QWidget()
+        self.form.setWindowTitle("Modular post and beam frame")
+        lay = QtGui.QFormLayout(self.form)
+        self.nx = QtGui.QSpinBox()
+        self.nx.setRange(1, 20)
+        self.nx.setValue(4)
+        lay.addRow("Modules along x (numbered lines)", self.nx)
+        self.ny = QtGui.QSpinBox()
+        self.ny.setRange(1, 20)
+        self.ny.setValue(3)
+        lay.addRow("Modules along y (lettered lines)", self.ny)
+        self.fields = {}
+        for name in ("Module", "WallHeight", "PostSize", "BeamDepth", "BraceLeg",
+                     "MaxPieceLength"):
+            sp = _spin(modular_frame.DEFAULTS[name], 1.0)
+            lay.addRow(name, sp)
+            self.fields[name] = sp
+        self.sills = QtGui.QCheckBox("Sills under the walls")
+        self.sills.setChecked(True)
+        lay.addRow(self.sills)
+        self.braces = QtGui.QCheckBox("Half lap dovetail knee braces")
+        self.braces.setChecked(True)
+        lay.addRow(self.braces)
+        note = QtGui.QLabel("James Mitchell's modular post and beam (The Craft of "
+                            "Modular Post & Beam, 1997): a 30 x 40 ft grid of 10 ft "
+                            "modules at the defaults, posts at the grid crossings named "
+                            "A1, B3 ..., a tie beam on the middle line. Sizes in mm; "
+                            "joints use the Mitchell tradition; all sizes stay editable "
+                            "in the frame's parameter spreadsheet.")
+        note.setWordWrap(True)
+        lay.addRow(note)
+        self.result = None
+        ACTIVE = self
+
+    def build(self):
+        vals = {k: sp.value() for k, sp in self.fields.items()}
+        self.doc.openTransaction("Modular frame")
+        try:
+            self.result = features.make_modular_frame(
+                self.doc, self.nx.value(), self.ny.value(), values=vals,
+                sills=self.sills.isChecked(), braces=self.braces.isChecked())
+        except ValueError as e:
+            self.doc.abortTransaction()
+            App.Console.PrintWarning("Mortise: %s\n" % e)
+            return False
+        self.doc.commitTransaction()
+        self.doc.recompute()
+        return True
+
+
+def show_modular_panel(doc=None):
+    doc = doc or App.ActiveDocument or App.newDocument()
+    p = ModularPanel(doc)
+    if Gui.Control.activeDialog():
+        Gui.Control.closeDialog()
+    Gui.Control.showDialog(p)
+    return p
 
 
 def show_square_rule_panel(doc=None):

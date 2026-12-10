@@ -243,6 +243,30 @@ PROPS = (
     Prop("PocketGap", "length", "Square rule",
          "Joist pocket: the joist stops this short of the pocket's back; 0 = auto "
          "(from the tradition)"),
+    # modular post and beam (Mitchell, The Craft of Modular Post & Beam)
+    Prop("HousingLength", "length", "Modular",
+         "Housed dovetail: how far the housing runs into the receiving timber "
+         "before the dovetail starts; 0 = auto (from the tradition)"),
+    Prop("HousingShoulder", "length", "Modular",
+         "Housed dovetail: the housing is this much narrower than the beam on each "
+         "side; 0 = auto (from the tradition)"),
+    Prop("HousingHeight", "length", "Modular",
+         "Housed dovetail: depth of the housed part, measured down from the beam's "
+         "top; 0 = auto (from the tradition)"),
+    Prop("DovetailLength", "length", "Modular",
+         "Housed dovetail and dovetail half lap: length of the dovetail; 0 = auto "
+         "(from the tradition)"),
+    Prop("DovetailNeck", "length", "Modular",
+         "Dovetail joints: how much narrower the neck is on each side than the next "
+         "wider part (the housing, or the beam or brace itself); 0 = auto (from "
+         "the tradition)"),
+    Prop("DovetailHeight", "length", "Modular",
+         "Housed dovetail and dovetail half lap: depth of the dovetail, measured "
+         "down from the beam's top; 0 = auto (from the tradition)"),
+    Prop("Splines", "int", "Modular",
+         "Bladed splined scarf: number of hardwood shear splines across the lap", 2),
+    Prop("SplineSize", "length", "Modular",
+         "Side of the square splines; 0 = auto (from the tradition)"),
     Prop("SeatInLap", "bool", "Housing",
          "Trenched housing: the housed member is halved over another one here "
          "(a ridge seated in the apex of halved principal rafters), so the "

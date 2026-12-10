@@ -669,8 +669,13 @@ def _page_steps(timber, name=None, chain=True, style="baseline", replace=True, d
             ny -= 4.0
     # title block fields
     try:
+        try:
+            from . import features as _ft
+            gm = _ft.grid_marks(doc).get(timber.Label)
+        except Exception:
+            gm = None
         fields = sheet.default_fields(
-            timber.Label, "%.0f x %.0f" % (frame.width, frame.height), "%.0f mm" % L,
+            "%s (%s)" % (timber.Label, gm) if gm else timber.Label, "%.0f x %.0f" % (frame.width, frame.height), "%.0f mm" % L,
             "1:%g" % (1 / sc), _drawing_number(timber), doc.Label,
             convention=CONVENTION if style != "chain" else
             "Start end S at left in every view; chain dimensions")

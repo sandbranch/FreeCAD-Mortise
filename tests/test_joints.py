@@ -62,13 +62,17 @@ def test_types_offered_per_kind():
                                         ("NotchedLap", "ok"), ("CompoundBrace", "ok"),
                                         ("Birdsmouth", "ok"), ("Trench", "ok"),
                                         ("WedgedHalfDovetail", "ok"), ("StepLap", "ok"),
-                                        ("DropInPocket", "ok")]
+                                        ("DropInPocket", "ok"), ("HousedDovetail", "ok"),
+                                        ("DovetailHalfLap", "ok"),
+                                        ("DovetailBraceLap", "ok")]
     assert names[core.SIDE_END] == [("MortiseTenon", "swap"), ("TuskTenon", "swap"),
                                     ("HalfLap", "ok"), ("BraceTenon", "swap")] + tie + [
                                         ("NotchedLap", "swap"), ("CompoundBrace", "swap"),
                                         ("Birdsmouth", "ok"), ("Trench", "ok"),
                                         ("WedgedHalfDovetail", "swap"), ("StepLap", "ok"),
-                                        ("DropInPocket", "swap")]
+                                        ("DropInPocket", "swap"), ("HousedDovetail", "swap"),
+                                        ("DovetailHalfLap", "swap"),
+                                        ("DovetailBraceLap", "swap")]
     assert names[core.CROSSING] == [("HalfLap", "ok")] + tie + [("Birdsmouth", "ok"),
                                                                 ("Trench", "ok"),
                                                                 ("Butt", "ok"),
@@ -76,7 +80,7 @@ def test_types_offered_per_kind():
     assert names[core.CORNER] == [("HalfLap", "ok"), ("Butt", "ok"), ("TongueFork", "ok")]
     assert names[core.COLLINEAR] == [("Scarf", "ok"), ("HalvedScarf", "ok"),
                                      ("BridleScarf", "ok"), ("KamaTsugi", "ok"),
-                                     ("OkkakeDaisen", "ok")]
+                                     ("OkkakeDaisen", "ok"), ("SplinedScarf", "ok")]
     assert names[core.PARALLEL] == []
 
 

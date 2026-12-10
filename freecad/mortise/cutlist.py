@@ -68,6 +68,8 @@ def stock_extents(frame, plan):
 def _loose_kind(s):
     if isinstance(s, core.Cyl):
         return "Peg"
+    if isinstance(s, core.Spline):
+        return "Spline"
     return "Pin" if isinstance(s, core.SquarePin) else "Wedge"
 
 
@@ -82,11 +84,12 @@ def _span(s):
 TREE_KERF = 5.0
 
 
-def rows(timbers, joint_results, trees=None, kerf=TREE_KERF):
+def rows(timbers, joint_results, trees=None, kerf=TREE_KERF, marks=None):
     """timbers: [(name, frame, plan, [joint names], volume_m3 or None)].
     joint_results: [(joint name, JointResult)]. trees: optional {timber
-    name: tree mark} of cruck blades sawn in pairs from one tree. Returns a
-    list of dicts keyed by COLUMNS."""
+    name: tree mark} of cruck blades sawn in pairs from one tree. marks:
+    optional {timber name: grid mark} (gridmarks.py). Returns a list of
+    dicts keyed by COLUMNS."""
     out = []
     stock = {}
     blanks = {}
@@ -94,6 +97,8 @@ def rows(timbers, joint_results, trees=None, kerf=TREE_KERF):
         L, W, H = stock_extents(frame, plan)
         blanks[name] = (L, W, H, vol, frame)
         notes = []
+        if marks and marks.get(name):
+            notes.append("grid mark %s" % marks[name])
         if frame.jowl is not None:
             notes.append("jowl %.0f at the %s" % (frame.jowl.size,
                                                   "head" if frame.jowl.at_end else "foot"))
@@ -126,27 +131,31 @@ def rows(timbers, joint_results, trees=None, kerf=TREE_KERF):
             kind = _loose_kind(s)
             if kind == "Peg":
                 k = ("Peg", round(2 * s.radius, 1), round(s.length, 0))
-            elif kind == "Pin":
-                k = ("Pin", round(s.size, 1), round(s.length, 0))
+            elif kind in ("Pin", "Spline"):
+                k = (kind, round(s.size, 1), round(s.length, 0))
             else:
                 k = ("Wedge", None, round(_span(s), 0))
             by[k] = by.get(k, 0) + 1
         for (kind, d, length), n in sorted(by.items(), key=lambda kv: str(kv[0])):
             out.append({"Kind": kind, "Name": jname,
-                        "Section (mm)": "%.0f x %.0f square" % (d, d) if kind == "Pin" else "",
+                        "Section (mm)": "%.0f x %.0f square" % (d, d)
+                        if kind in ("Pin", "Spline") else "",
                         "Width (mm)": "", "Height (mm)": "", "Length (mm)": length,
                         "Count": n, "Diameter (mm)": d if d is not None else "",
                         "Joints": res.type_name,
                         "Notes": "finished length through the timbers"
-                        if kind in ("Peg", "Pin") else "longest edge", "Volume (m3)": ""})
-            if kind in ("Peg", "Pin"):
+                        if kind in ("Peg", "Pin") else "across the members"
+                        if kind == "Spline" else "longest edge", "Volume (m3)": ""})
+            if kind in ("Peg", "Pin", "Spline"):
                 c, tl = pegs.get((kind, d), (0, 0.0))
                 pegs[(kind, d)] = (c + n, tl + n * length)
     for kind, d in sorted(pegs):
         c, tl = pegs[(kind, d)]
-        out.append({"Kind": "Total pegs" if kind == "Peg" else "Total pins",
+        out.append({"Kind": {"Peg": "Total pegs", "Pin": "Total pins",
+                             "Spline": "Total splines"}[kind],
                     "Name": "%.0f mm pegs" % d if kind == "Peg"
-                    else "%.0f mm square pins" % d, "Section (mm)": "",
+                    else "%.0f mm square %s" % (d, "pins" if kind == "Pin" else "splines"),
+                    "Section (mm)": "",
                     "Width (mm)": "", "Height (mm)": "", "Length (mm)": round(tl, 0),
                     "Count": c, "Diameter (mm)": d, "Joints": "", "Notes": "total length",
                     "Volume (m3)": ""})
@@ -156,6 +165,17 @@ def rows(timbers, joint_results, trees=None, kerf=TREE_KERF):
                     "Length (mm)": round(tot, 0), "Count": n, "Diameter (mm)": "",
                     "Joints": "", "Notes": "total length", "Volume (m3)": ""})
     out += tree_rows(blanks, trees or {}, kerf)
+    if blanks:
+        longest = max(b[0] for b in blanks.values())
+        name = max(blanks, key=lambda n: blanks[n][0])
+        out.append({"Kind": "Total storage", "Name": "stickered pile",
+                    "Section (mm)": "", "Width (mm)": "", "Height (mm)": "",
+                    "Length (mm)": round(longest, 0), "Count": stickers(longest),
+                    "Diameter (mm)": "", "Joints": name,
+                    "Notes": "stickers per layer under the longest timber: uniform, in "
+                             "line, every 5 ft (%.0f mm); ends sealed, pile off the "
+                             "ground, covered but ventilated (Mitchell p44)" % STICKER,
+                    "Volume (m3)": ""})
     vols = [t[4] for t in timbers if t[4] is not None]
     if vols:
         out.append({"Kind": "Total volume", "Name": "all timbers", "Section (mm)": "",
@@ -163,6 +183,15 @@ def rows(timbers, joint_results, trees=None, kerf=TREE_KERF):
                     "Count": len(vols), "Diameter (mm)": "", "Joints": "",
                     "Notes": "machined volume", "Volume (m3)": round(sum(vols), 6)})
     return out
+
+
+STICKER = 5 * 12 * core.INCH     # Mitchell p44: stickers every 5 ft
+
+
+def stickers(length, spacing=STICKER):
+    """Stickers under one timber of this length laid in a stickered pile:
+    one at each end and no more than ``spacing`` apart."""
+    return int(math.ceil(length / spacing - 1e-9)) + 1
 
 
 def tree_rows(blanks, trees, kerf=TREE_KERF):

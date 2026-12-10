@@ -2681,3 +2681,87 @@ Pictures (`tests/shots_square_rule.py`) looked at against the book:
 **Open:** the open frame option's layout, the reductions and curved
 returns, the 1/4 in. bevel at the wedge's exit, Beemer's ch. 7
 variations; Sobon's English barn (part C).
+
+### Step 4, piece 27 (2026-12-10): Mitchell's modular post and beam, assembly order, grid marks
+
+David found James Mitchell, *The Craft of Modular Post & Beam* (Hartley &
+Marks 1997), important for building and storing every member ahead and
+assembling (and knocking down) the frame from the pieces. Text layer
+from the Internet Archive scan is usable (no OCR needed); every figure
+used was read on the rendered page. **PDF = printed + 12 up to printed
+150, six unnumbered plates (PDF 163-168), then PDF = printed + 18.**
+Sources and what is chosen: `docs/modular-sources.md`.
+
+**Tradition** `traditions.MITCHELL` (appended): tenon W/3, full depth,
+blind 4 in. (p118), 5/8 in. pegs (p110), no drawbore (p98), splined
+scarf preferred, peg tenon D/3 x W/3 (Fig 6-4a). The new joints' keys
+(`hd_*`, `dhl_*`, `brace_lap_*`, `splined_scarf_length`, `spline_size`)
+are on the placeholder root with Mitchell's figures.
+
+**Joints** (`joints/modular.py`): `HousedDovetail`, `DovetailHalfLap`,
+`DovetailBraceLap`, `SplinedScarf` (splines are loose `core.Spline`
+parts: cut list "Spline" lines, IFC SHEARCONNECTOR, verified by
+`ifcopenshell.validate`). Legacy snapshot updated, additions only, no
+legacy step.
+
+**Assembly order** (`assembly.py`, pure). Contacts per joined pair by
+sampling faces of each member's convex pieces (and its void walls) and
+testing material just inside and just outside (the plan's own pieces, in
+the order the OCCT shape is built); local freedom d . n <= 0; members that
+share no joint block when one swept along d by an escape distance (600
+mm) meets the other (SAT on the Minkowski sum with a segment); per
+candidate direction (contact normals, member axes, global axes) a set
+closed under blocking leaves together. Chosen order: pieces lifted out
+upward (placed from above) first, highest first, a downward move last.
+Findings on the way: with an infinite sweep (the textbook model) a north
+wall brace "hit" the south wall 9 m away and the planner pulled whole
+walls first; the escape distance fixed it. A pinwheel of four tenoned
+members is not locked (two neighbours slide off together): the test
+first assumed it was. Verified against the book: a half lap dovetail
+knee brace comes out (goes in) square to the face in the finished frame,
+a tenoned one must go in before the plate (pp84, 112-113); a girt between
+two posts lifts off the sill only with the posts (a bent as a unit).
+Command Mortise > Assembly order, and a report section. About 25-30 s on
+a 55 timber frame (pure Python).
+
+**Grid marks** (`gridmarks.py`, pp86-88): grid from the posts (letters
+south to north, numbers west to east, floor prefix above the first), level
+beams named by the posts they span; cut list notes and the drawing's Mark
+field ("Girt (A1-A2)"). **Storage** (p44): "Total storage" cut list line,
+stickers every 5 ft under the longest timber.
+
+**Generator** `modular_frame.py` (`modular_frame(nx, ny, values, sills,
+braces, ties)`, `features.make_modular_frame`, command and
+`ModularPanel`): Fig 6-15 grid, Fig 6-19 joinery, Fig 7-9 assembly. Found
+by the pure layout: the sill corner lap order was guessed wrong at first
+(the corner post tenon went into the wrong sill; now always the long wall
+beam, LapFlip at the sills keeps it on the post's side); a 1 1/2 in. peg
+tenon cannot hold a peg with 2 D relish (corner peg tenons 2 1/2 in. with
+a peg, under a tie 1 1/2 in. unpegged, both chosen). Knee braces are left
+out of a bay holding a plate scarf, out of end walls at corner posts
+(their housing would meet the long wall brace's in the corner post), and
+reach just short of the middle of a post braced from both sides.
+
+**Verification (2026-12-10, Flatpak FreeCAD 26.3.0):** pytest
+`tests/test_modular.py` (tradition, joint volumes and refusals, assembly
+order cases, grid marks after Fig 6-15, storage, 12 generator layouts and
+10 parameter sets with zero plan errors, conflicts and warnings, Fig 6-15
+geometry, braces, refusals, assembly order of a 2 x 1 frame); whole
+pytest passed. `run_freecad_tests.sh modular` (new, in CI): D, B, S joint
+scenarios (clean recompute, valid single solids, zero interference, each
+timber == plain body + adds - regions, voids filled by the partner),
+F the 4 x 3 frame (55 timbers, 92 joints) and four sheet edits (module
+3300, wall 2700, brace leg 1000, 8 x 10 beams): Members where the layout
+puts them, zero interference between any two timbers, no warnings,
+bookkeeping, pegs and splines in empty holes; assembly order with every
+knee brace free at the end; A the two brace frames from the document; E
+cut list and IFC; R save, reopen, undo, redo. Legacy, IFC, cut list,
+drawings and GUI suites pass (GUI: the Modular frame command from its
+panel in one undo step, Assembly order command). Pictures looked at:
+`docs/images/frame_modular.png`, `joint_modular_corner_apart.png` (as Fig
+6-4a), `joint_housed_dovetail{,_apart}.png`,
+`joint_dovetail_brace_lap{,_apart}.png`, `joint_splined_scarf_apart.png`.
+
+**Open:** corner dovetail, housed laps, wedged splayed scarfs, the
+shouldered through tenon of Fig 7-9; floors and roof in the generator;
+piece weight (no density sourced); the assembly check's speed.

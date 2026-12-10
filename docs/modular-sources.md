@@ -105,21 +105,57 @@ length as a number, no timber density. The stickered pile and the
 panel clamps are the only storage geometry. A per-piece weight check
 would need a density from another source and a chosen limit.
 
-## What this suggests for the workbench (not built yet)
+## What was built from it (2026-12-10)
 
-1. A **Mitchell tradition** from the D/W proportions above.
-2. New joint types: housed and double housed laps, corner dovetail,
-   housed dovetail, dovetail half lap, bladed splined scarf, wedged and
-   locked splayed scarf, double splayed scarf, peg tenon through two
-   lapped beams, shouldered through tenon with the plate lapped over it,
-   half lap dovetail knee brace.
-3. **Assembly direction per joint**: the book's own distinction between
-   a brace that can be let in after the frame is up and one that must go
-   in during assembly. A joint knows the directions its member can come
-   out; a frame check could then say whether an assembly order exists
-   and which pieces come out again for knock-down.
-4. **Grid marks** (A1, 2A1) as assembly marks on timbers, the cut list
-   and the shop drawings.
-5. **Centreline layout** as a tradition setting for drawing datums.
-6. Storage and handling in the cut list: pieces per stickered stack,
-   longest piece, piece weight (density to be sourced).
+- **Tradition** `traditions.MITCHELL`, "Modular post and beam
+  (Mitchell)": tenon W/3 (Fig 6-3), full post depth (Fig 6-3), blind 4
+  in. (p118), 5/8 in. pegs (p110) with no drawbore (an undersized hole,
+  p98), the splined scarf preferred (Fig 6-8a), peg tenon D/3 x W/3
+  (Fig 6-4a), posts at most 12 ft apart (p28), 10 ft module (pp86-87).
+  The new joints' keys sit on the placeholder root, so every tradition
+  answers them with Mitchell's figures.
+- **Joints** (`joints/modular.py`): `HousedDovetail` (Figs 6-7, 13-12:
+  housing 1 1/2 in. long, 3/4 in. in from each side, D/4 left under it;
+  dovetail 4 in., another 3/4 in. in at the neck, TD/2 deep, flaring to
+  the full width; dropped in from above), `DovetailHalfLap` (Fig 6-6: D/2
+  deep, W/4 in at the neck), `DovetailBraceLap` (Figs 6-10, 7-13: the
+  brace's end cut to a dovetail where it lies in a housing let into the
+  face, neck where it crosses the edge; neck width chosen, W/6 each side;
+  reach 2 in. short of the far edge as read on Fig 7-13; the lag screw is
+  not modelled), `SplinedScarf` (Fig 6-8a: lap 2 1/2 D, 45 deg ends,
+  hardwood splines 1 1/2 in. square half in each piece, as loose
+  `core.Spline` parts: cut list "Spline" lines, IFC shear connectors).
+- **Assembly order** (`assembly.py`, command Mortise > Assembly order,
+  and a section of the frame report): from the built geometry, which
+  pieces go in by which straight move, which only as a subassembly, and
+  which can be let in last. On a frame with a dovetailed knee brace it
+  finds the brace can go in last, square to the face; with a tenoned
+  brace it finds the brace must go in before the plate: the book's own
+  distinction (pp84, 112-113), found from geometry, not from a table.
+- **Grid marks** (`gridmarks.py`, pp86-88): posts named by their grid
+  crossing (A1, 2A1 above the first floor), level beams by the posts
+  they span (A1-A5); in the cut list notes and the shop drawing's Mark
+  field.
+- **Storage** (p44): a "Total storage" cut list line, stickers per layer
+  under the longest timber, every 5 ft and one at each end.
+- **Modular frame generator** (`modular_frame.py`, command Mortise >
+  Modular post and beam frame): Fig 6-15's grid (30 x 40 ft of 10 ft
+  modules at the defaults), posts on the perimeter crossings and under
+  the tie on the middle line, 8 ft walls (p118), plates and sills half
+  lapped at the corners and scarfed just past a post, the tie beam
+  dovetailed into the plates, peg tenons where beams meet over a post,
+  half lap dovetail knee braces with 36 in. legs (p111). Chosen: brace
+  section, how deep it is let in, the peg tenon lengths, the longest
+  piece (24 ft), the scarf position.
+
+## Still open
+
+1. Corner dovetail (Fig 6-19 at A1), housed and double housed laps,
+   wedged and locked splayed scarf, double splayed scarf, shouldered
+   through tenon with the plate lapped over it (Fig 7-9).
+2. Floors (girders and joists, ch. 13) and roofs (ch. 12) in the
+   generator; the gable eave extension of Fig 6-19.
+3. **Centreline layout** as a tradition setting for drawing datums.
+4. Piece weight in the storage line (a density still to be sourced).
+5. The assembly check takes about 30 s on a 55 timber frame (pure
+   Python face sampling); fine for a report, slow for live use.

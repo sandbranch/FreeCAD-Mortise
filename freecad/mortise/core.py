@@ -271,6 +271,16 @@ class SquarePin(Hexa):
     length: float = 0.0
 
 
+@dataclass(frozen=True)
+class Spline(Hexa):
+    """A loose hardwood shear spline (Mitchell, The Craft of Modular Post &
+    Beam pp98-99: let halfway into each member across the grain): a Hexa
+    the cut list and IFC export count as a spline. size: side of its
+    square section; length: across the members."""
+    size: float = 0.0
+    length: float = 0.0
+
+
 def clipped_prism(origin, direction, u, v, corners, plane0, plane1):
     """Prism through `origin` along `direction` with section corners given
     as (a, b) offsets along u and v (in cyclic order), clipped by two
