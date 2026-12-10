@@ -72,6 +72,8 @@ ROLE_CLASS = {
     # American square rule frame (Beemer core frame)
     "joist": ("IfcBeam", "JOIST"),
     "doorpost": ("IfcMember", "STUD"),
+    # English barn (piece 28): a short post on a tie under the purlin plate
+    "purlinpost": ("IfcMember", "POST"),
 }
 
 WOOD = {"TRADA green oak (UK)": "Oak (green, TRADA)"}

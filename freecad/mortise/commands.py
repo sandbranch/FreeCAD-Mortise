@@ -319,6 +319,23 @@ class SquareRuleCommand:
         taskpanels.show_square_rule_panel()
 
 
+class EnglishBarnCommand:
+    def GetResources(self):
+        return {"Pixmap": features.icon("timber"),
+                "MenuText": "English barn (American)...",
+                "ToolTip": "Generate Jack Sobon's three bay, side entrance 30 x 40 ft "
+                           "English barn: dropped tie beams with wedged dovetail "
+                           "through tenons, door headers, girts, braces, purlin plates "
+                           "or collars, the peak on the equilateral triangle, all "
+                           "driven by a parameter spreadsheet"}
+
+    def IsActive(self):
+        return not Gui.Control.activeDialog()
+
+    def Activated(self):
+        taskpanels.show_english_barn_panel()
+
+
 class ModularFrameCommand:
     def GetResources(self):
         return {"Pixmap": features.icon("timber"),
@@ -504,6 +521,7 @@ Gui.addCommand("Mortise_CruckFrame", CruckFrameCommand())
 Gui.addCommand("Mortise_GermanRoof", GermanRoofCommand())
 Gui.addCommand("Mortise_Wagoya", WagoyaCommand())
 Gui.addCommand("Mortise_SquareRule", SquareRuleCommand())
+Gui.addCommand("Mortise_EnglishBarn", EnglishBarnCommand())
 Gui.addCommand("Mortise_ModularFrame", ModularFrameCommand())
 Gui.addCommand("Mortise_AssemblyOrder", AssemblyOrderCommand())
 Gui.addCommand("Mortise_Joint", JointCommand())
@@ -516,7 +534,8 @@ TOOLBAR = ["Mortise_NewTimber", "Mortise_Joint", "Mortise_MortiseTenon",
            "Mortise_TyingJoint"]
 MENU = TOOLBAR + ["Separator", "Mortise_BoxFrame", "Mortise_CruckFrame",
                   "Mortise_GermanRoof",
-                  "Mortise_Wagoya", "Mortise_SquareRule", "Mortise_ModularFrame",
+                  "Mortise_Wagoya", "Mortise_SquareRule", "Mortise_EnglishBarn",
+                  "Mortise_ModularFrame",
                   "Separator", "Mortise_CutList", "Mortise_AssemblyOrder",
                   "Mortise_Report", "Mortise_ShopDrawings", "Mortise_ExportBTLx",
                   "Mortise_ExportIFC",

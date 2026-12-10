@@ -964,6 +964,27 @@ def make_square_rule_frame(doc=None, bays=2, values=None, label="Square rule fra
     return _build_frame(doc, label, square_rule.PARAMS, vals, members, jdefs, tdefs)
 
 
+def make_english_barn(doc=None, values=None, roof="Purlin plates",
+                      peak="Equilateral triangle", sills=True, label="English barn"):
+    """Build Sobon's three bay, side entrance 30 x 40 ft English barn
+    (english_barn.english_barn: sills, posts, plates, dropped tie beams with
+    wedged dovetail through tenons, door headers, girts, braces, rafters
+    with step laps and tongue and fork peaks, purlin plates on purlin posts
+    or collars) driven by a Spreadsheet as the box frame. Returns (group,
+    sheet, timbers by name, joints)."""
+    from . import english_barn
+    doc = doc or App.ActiveDocument or App.newDocument()
+    unknown = set(values or {}) - set(english_barn.DEFAULTS)
+    if unknown:
+        raise ValueError("unknown frame parameters: %s" % ", ".join(sorted(unknown)))
+    vals = dict(english_barn.DEFAULTS)
+    vals.update(values or {})
+    members, jdefs, tdefs = english_barn.english_barn(values, roof=roof, peak=peak,
+                                                      sills=sills)
+    english_barn.member_frames(members, vals)     # raises before anything is made
+    return _build_frame(doc, label, english_barn.PARAMS, vals, members, jdefs, tdefs)
+
+
 def make_modular_frame(doc=None, nx=4, ny=3, values=None, sills=True, braces=True,
                        ties=None, label="Modular frame"):
     """Build a modular post and beam frame after Mitchell's grid plan

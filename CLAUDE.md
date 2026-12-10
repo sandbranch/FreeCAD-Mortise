@@ -2765,3 +2765,66 @@ panel in one undo step, Assembly order command). Pictures looked at:
 **Open:** corner dovetail, housed laps, wedged splayed scarfs, the
 shouldered through tenon of Fig 7-9; floors and roof in the generator;
 piece weight (no density sourced); the assembly check's speed.
+
+### Step 4, piece 28 (2026-12-11): Sobon's English barn
+
+Part C of the American plan. Sources read first, rows in
+`docs/barn-sources.md`: Sobon and Schroeder, *Timber Frame Construction*
+(EPUB print page markers: pp22-24, 33), Sobon, *Hand Hewn* (PDF = printed
++ 1: pp220-223, the p222 Adams barn sections rendered), Sobon, *Historic
+American Timber Joinery* (PDF = printed + 3: pp2-11, Figs 2, 4, 5, 9, 10
+rendered), Hodgson 1909 (PDF = printed + 6: pp187-192, Figs 240, 241).
+
+**Generator** `english_barn.py` (`english_barn(values, roof, peak,
+sills)`, `features.make_english_barn`, command Mortise > English barn,
+`EnglishBarnPanel`), after `square_rule.py`: 30 x 40 ft, bays 16 / 14 / 10
+ft (TFC), peak on Sobon's equilateral triangle from the sills' outside
+bottom corners (Hand Hewn p222; the rise per run is then an expression,
+sqrt(3) - 1 at the defaults, about 8 3/4 in 12) or from `Pitch`; dropped
+ties joined by the existing `WedgedHalfDovetail` with the Adams barn's
+sizes passed per joint (HATJ Fig 10: 3 in. tenon centred, 2 in. dovetail,
+1 in. housing, wedge room 3 in. falling 1 in. across the post); door
+headers at the tie's height (Fig 10), girts at 3 and 7 ft (Hand Hewn
+p221), braces, sills under the walls and every bent, a middle post in the
+end bents; roof "Purlin plates" (HATJ Fig 2: upright purlin posts on the
+ties, purlin plates under the middle of the rafters (Hodgson p191),
+rafters notched over them with `Birdsmouth`, braces along the plates) or
+"Collars" (one per pair). Pins by HATJ's depth rule. Joints record the US
+square rule tradition (no new tradition: the Adams sizes are passed as
+joint parameters). No legacy step (no property or rule changed).
+
+Found with the conflict checks: end wall girts level with the long wall
+girts meet in the corner posts (EndGirtDrop 12 in.); a housed door header
+reaches the tie's tenon (headers not housed, as Fig 10, and the tenon
+held under (post - tie tenon) / 2 by `_check`); the header's pin through
+the whole post crosses the tie's housing (left unpinned; Fig 10 pins it
+from outside); 1 in. pins in 3 in. tenons warn on relish (Beemer's 3/4 in.
+pins in 1 1/2 in. tenons, 1 in. only in ties and sill tenons). A bug the
+rafter seat conflict check caught: the building length was an unbracketed
+sum in `kk * L / n`.
+
+**Verification (2026-12-11, Flatpak FreeCAD 26.3.0):** pytest
+`tests/test_english_barn.py` 47 (8 option variants and 12 parameter sets
+x 2 roofs with zero plan errors, conflicts and warnings; the equilateral
+peak and the 9/12 alternative; plan and bents; tie and header; purlin
+plates; collars; pin counts; refusals; the corner girt limit caught; IFC
+roles). `run_freecad_tests.sh english_barn` (new, in CI with its BTLx
+file validated): F the barn (112 timbers, 227 joints, 211 pins) through
+six sheet edits (Bay1 15 ft, Width 28 ft, wall 15 ft, tie drop 18 in.,
+brace leg 34 in., purlin seat 1 1/4 in.): clean recompute (5 to 23 s),
+Members where the layout puts them, valid single solids, zero
+interference between any two timbers, no warnings, bookkeeping (worst
+8e-6 mm^3), 8 wedges clear; rafter tops meet exactly W sqrt(3) / 2 above
+the sill underside on the OCCT shapes; tie tenon 1/4 in. short of the
+outside face; C collars and 9/12; E cut list, BTLx, IFC (10 IfcColumn, 8
+purlin posts IfcMember POST, validate clean); R save, reopen, undo, redo.
+GUI: the command builds a collar barn without sills from its panel in one
+undo step. Pictures looked at (`tests/shots_english_barn.py`):
+`docs/images/frame_english_barn.png`, `barn_bent.png` (as the Adams
+transverse section), `barn_wall.png`, `joint_barn_tying{,_apart}.png`,
+`barn_purlin.png`.
+
+**Open:** the Adams joint's second pin and the header's pin; wagon doors,
+floors and the loft; end ties at eave height; scarfed plates; the
+earlier tie-at-plate barn (English tying joint, jowl posts: the box frame
+generator has the joint).

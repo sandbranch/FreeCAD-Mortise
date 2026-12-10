@@ -353,6 +353,29 @@ list. Members are exact (no reductions to the perfect timber within).
 | **Step lap rafter seat** | **Peak: tongue and fork** |
 | ![Rafter lifted off the plate: the lap and the step cut into the plate's top edge](docs/images/joint_step_lap_apart.png) | ![Peak opened: the fork on one rafter, the tongue with its pin hole on the other, the pin](docs/images/joint_tongue_fork_apart.png) |
 
+English barn (**Mortise > English barn (American)...**, or
+`features.make_english_barn(doc, values, roof, peak, sills)`): Jack
+Sobon's three bay, side entrance barn of New England and New York, 30 x
+40 ft in bays of 16, 14 and 10 ft with the threshing floor and wagon
+doors in the middle (*Timber Frame Construction* pp22, 33). The peak
+sits where Sobon found it in about 90 % of the barns he measured: on the
+equilateral triangle from the outside corners of the sills (*Hand Hewn*
+p222), so the pitch follows from the wall height (about 8 3/4 in 12 at
+the defaults), or from a set pitch. Dropped tie beams join the posts
+with the wedged dovetail through tenon of the Adams, Massachusetts barn
+(*Historic American Timber Joinery* Fig 10: 9 x 9 posts and ties, 3 in.
+tenon, 2 in. dovetail, 1 in. housing), door headers at the tie's height,
+girts, braces, and either purlin plates on posts standing on the ties
+(HATJ Fig 2, after about 1800) or a collar on every rafter pair. Pins
+follow Sobon's rule by member depth. Sources and what is chosen:
+`docs/barn-sources.md`.
+
+| **English barn, purlin plates** | **Bent 2 in section** |
+|---|---|
+| ![Three bay English barn: sills, posts, dropped tie beams, purlin posts and plates, rafters, girts and braces, the door bay in the middle](docs/images/frame_english_barn.png) | ![A bent: tie beam a foot under the plates with braces to the posts, two purlin posts on the tie under the purlin plates, the rafter pair meeting on the equilateral triangle's peak](docs/images/barn_bent.png) |
+| **Long wall** | **Adams tying joint, the tie drawn aside** |
+| ![Long wall from outside: girts at 3 and 7 ft in the outer bays, the door header at the tie's height over the threshing floor, braces](docs/images/barn_wall.png) | ![Post with its through mortise, the wedge room over it and the wedge; the tie's dovetailed tenon with its pin hole; the door header](docs/images/joint_barn_tying_apart.png) |
+
 Modular post and beam frame (**Mortise > Modular post and beam
 frame...**, or `features.make_modular_frame(doc, nx, ny, values)`): James
 Mitchell's grid plan from *The Craft of Modular Post & Beam* (Hartley &
@@ -693,6 +716,7 @@ object carries a hidden format number for later migration steps.
 - `freecad/mortise/german_roofs.py`, `freecad/mortise/wagoya.py`,
   `freecad/mortise/square_rule.py`: the German collar roof, the Japanese
   wagoya and the American square rule core frame layouts, likewise.
+- `freecad/mortise/english_barn.py`: Sobon's English barn layout, likewise.
 - `freecad/mortise/modular_frame.py`: Mitchell's modular post and beam
   frame layout, likewise.
 - `freecad/mortise/assembly.py`: assembly order from the built geometry
@@ -718,7 +742,7 @@ object carries a hidden format number for later migration steps.
 ```sh
 python3 -m pytest tests              # pure core, joint types, traditions, BTLx; no FreeCAD needed
                                      # (BTLx schema validation fetches the schema and needs lxml)
-tests/run_freecad_tests.sh           # headless, joint library, step 3, tying joints, step 4, frame, cruck frame, German roof, Japanese, modular, wagoya, square rule, cut list, drawings, BTLx, old files, IFC and GUI tests in Flatpak FreeCAD
+tests/run_freecad_tests.sh           # headless, joint library, step 3, tying joints, step 4, frame, cruck frame, German roof, Japanese, modular, wagoya, square rule, English barn, cut list, drawings, BTLx, old files, IFC and GUI tests in Flatpak FreeCAD
 ```
 
 The FreeCAD runner caps memory at 2 GB, runs the GUI test under `xvfb-run`
@@ -728,7 +752,7 @@ lap, jowl and tying joint pictures from the GUI test's saved document,
 `tests/shots_step4.py` the step 4 brace pictures, `tests/shots_crucks.py`
 the cruck frame pictures, `tests/shots_square_rule.py` the square rule
 frame and its joints, `tests/shots_modular.py` the modular frame and its
-joints. `.github/workflows/test.yml` runs pytest
+joints, `tests/shots_english_barn.py` the English barn. `.github/workflows/test.yml` runs pytest
 and the same FreeCAD suites against the official FreeCAD 1.1.4 AppImage
 (extracted, cached), grepping the same markers.
 
@@ -749,6 +773,11 @@ and the same FreeCAD suites against the official FreeCAD 1.1.4 AppImage
   *Green oak in construction*, TRADA Technology 2007.
 - Square rule rules and the core frame referred to by page: Will Beemer,
   *Learn to Timber Frame*, Storey Publishing 2016.
+- English barn plan, proportions and tying joint referred to by page:
+  Jack Sobon and Roger Schroeder, *Timber Frame Construction*, Storey
+  1984; Jack Sobon, *Hand Hewn*, Storey 2019; Jack Sobon, *Historic
+  American Timber Joinery: A Graphic Guide*, Timber Framers Guild 2004;
+  William Hodgson, *Light and Heavy Timber Framing Made Easy*, 1909.
 - Modular post and beam joints, grid plan and storage referred to by
   page: James Mitchell, *The Craft of Modular Post & Beam*, Hartley &
   Marks 1997.

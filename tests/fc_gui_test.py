@@ -309,6 +309,7 @@ def run():
     run_german(chk)
     run_wagoya(chk)
     run_square_rule(chk)
+    run_english_barn(chk)
     run_modular(chk)
     guard.stop()
 
@@ -1081,6 +1082,56 @@ def run_square_rule(chk):
     doc.recompute()
     chk(not [o for o in doc.Objects if features.is_type(o, features.Timber)],
         "undo removes the frame")
+    App.closeDocument(doc.Name)
+
+
+def run_english_barn(chk):
+    """English barn: the command builds Sobon's barn from its panel in one
+    undo step (collars, peak from the pitch, no sills), every joint
+    American; undo removes it."""
+    import FreeCAD as App
+    import FreeCADGui as Gui
+
+    from freecad.mortise import features, taskpanels, traditions
+
+    log("\n== English barn command")
+    doc = App.newDocument("MortiseGuiBarn")
+    doc.UndoMode = 1
+    n0 = len(doc.UndoNames)
+    chk(Gui.Command.get("Mortise_EnglishBarn").isActive(), "English barn command active")
+    Gui.runCommand("Mortise_EnglishBarn")
+    Gui.updateGui()
+    bp = taskpanels.ACTIVE
+    chk(isinstance(bp, taskpanels.EnglishBarnPanel), "English barn panel shown")
+    bp.roof.setCurrentText("Collars")
+    bp.peak.setCurrentText("Pitch")
+    bp.fields["Pitch"].setValue(9.0)
+    bp.fields["Bay3"].setValue(3352.8)
+    bp.sills.setChecked(False)
+    bp.accept()
+    Gui.updateGui()
+    chk(taskpanels.ACTIVE is None, "panel closed")
+    ts = [o for o in doc.Objects if features.is_type(o, features.Timber)]
+    chk(len(ts) == 97 and not any(t.Label.startswith("Purlin") for t in ts)
+        and not any("Sill" in t.Label for t in ts),
+        "barn made with collars and no sills: %d timbers" % len(ts))
+    chk(doc.UndoNames[0] == "English barn" and len(doc.UndoNames) == n0 + 1,
+        "one undo step: %s" % doc.UndoNames[:2])
+    chk(fc.recompute(log, doc, "barn gui"), "clean")
+    r = doc.getObject("Rafter2S").Member
+    chk(abs((r.End.z - r.Start.z) / (r.End.y - r.Start.y) - 9.0 / 12) < 1e-9,
+        "pitch 9 in 12 from the panel")
+    chk(abs(doc.getObject("Post4S").Member.Start.x - (4876.8 + 4267.2 + 3352.8 - 114.3))
+        < 1e-6, "Bay3 from the panel")
+    chk(not [t.Label for t in ts if t.Warnings], "no warnings %s"
+        % [(t.Label, list(t.Warnings)) for t in ts if t.Warnings][:3])
+    js = [o for o in doc.Objects if features.is_type(o, features.Joint)]
+    chk(js and all(j.Tradition == traditions.AMERICAN.name for j in js),
+        "every joint American, whatever the document default")
+    doc.undo()
+    doc.recompute()
+    chk(not [o for o in doc.Objects if features.is_type(o, features.Timber)],
+        "undo removes the barn")
     App.closeDocument(doc.Name)
 
 

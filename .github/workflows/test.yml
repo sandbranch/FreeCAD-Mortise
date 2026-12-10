@@ -50,7 +50,7 @@ jobs:
         run: |
           mkdir -p tests/out
           status=0
-          for t in headless:MORTISE_HEADLESS_OK joints:MORTISE_JOINTS_OK step3:MORTISE_STEP3_OK tying:MORTISE_TYING_OK step4:MORTISE_STEP4_OK frame:MORTISE_FRAME_OK cruck:MORTISE_CRUCK_OK german:MORTISE_GERMAN_OK japanese:MORTISE_JAPANESE_OK modular:MORTISE_MODULAR_OK wagoya:MORTISE_WAGOYA_OK square_rule:MORTISE_SQUARERULE_OK cutlist:MORTISE_CUTLIST_OK drawings:MORTISE_DRAWINGS_OK btlx:MORTISE_BTLX_OK legacy:MORTISE_LEGACY_OK ifc:MORTISE_IFC_OK; do
+          for t in headless:MORTISE_HEADLESS_OK joints:MORTISE_JOINTS_OK step3:MORTISE_STEP3_OK tying:MORTISE_TYING_OK step4:MORTISE_STEP4_OK frame:MORTISE_FRAME_OK cruck:MORTISE_CRUCK_OK german:MORTISE_GERMAN_OK japanese:MORTISE_JAPANESE_OK modular:MORTISE_MODULAR_OK wagoya:MORTISE_WAGOYA_OK square_rule:MORTISE_SQUARERULE_OK english_barn:MORTISE_BARN_OK cutlist:MORTISE_CUTLIST_OK drawings:MORTISE_DRAWINGS_OK btlx:MORTISE_BTLX_OK legacy:MORTISE_LEGACY_OK ifc:MORTISE_IFC_OK; do
             name=${t%%:*}; marker=${t##*:}
             # FreeCADCmd exits 0 even when the script raises, so each
             # script writes its own log ending in a success marker.
@@ -72,7 +72,7 @@ jobs:
       - name: Validate the exported BTLx files against the BTLx 2.3.1 schema
         run: |
           python -m pip install lxml
-          python tests/validate_btlx.py tests/out/btlx_girt.btlx tests/out/btlx_frame.btlx tests/out/btlx_roof.btlx tests/out/btlx_scarf.btlx tests/out/btlx_cruck.btlx tests/out/btlx_german.btlx tests/out/btlx_wagoya.btlx tests/out/btlx_square_rule.btlx | tee tests/out/btlx_validate.txt
+          python tests/validate_btlx.py tests/out/btlx_girt.btlx tests/out/btlx_frame.btlx tests/out/btlx_roof.btlx tests/out/btlx_scarf.btlx tests/out/btlx_cruck.btlx tests/out/btlx_german.btlx tests/out/btlx_wagoya.btlx tests/out/btlx_square_rule.btlx tests/out/btlx_english_barn.btlx | tee tests/out/btlx_validate.txt
           grep -q BTLX_VALID tests/out/btlx_validate.txt
 
       - name: GUI suite under Xvfb

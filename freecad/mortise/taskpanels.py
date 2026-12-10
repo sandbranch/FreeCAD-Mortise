@@ -839,6 +839,62 @@ class SquareRulePanel(FramePanel):
         return True
 
 
+class EnglishBarnPanel(FramePanel):
+    """English barn generator (english_barn.py, after Sobon): bay lengths,
+    the main sizes, roof and peak rule; OK builds the barn in one undo
+    step."""
+
+    def __init__(self, doc):
+        global ACTIVE
+        from . import english_barn
+        self.doc = doc
+        self.form = QtGui.QWidget()
+        self.form.setWindowTitle("English barn")
+        lay = QtGui.QFormLayout(self.form)
+        self.fields = {}
+        for name in ("Bay1", "Bay2", "Bay3", "Width", "PlateHeight", "PostSize", "Pitch"):
+            sp = (_spin(english_barn.DEFAULTS[name], 1.0, 24.0, " in 12")
+                  if name == "Pitch" else _spin(english_barn.DEFAULTS[name], 1.0))
+            lay.addRow(name, sp)
+            self.fields[name] = sp
+        self.peak = QtGui.QComboBox()
+        self.peak.addItems(list(english_barn.PEAKS))
+        lay.addRow("Peak", self.peak)
+        self.roof = QtGui.QComboBox()
+        self.roof.addItems(list(english_barn.ROOFS))
+        lay.addRow("Roof", self.roof)
+        self.sills = QtGui.QCheckBox("Sills under the walls and bents")
+        self.sills.setChecked(True)
+        lay.addRow(self.sills)
+        note = QtGui.QLabel("Jack Sobon's three bay, side entrance English barn, 30 x 40 "
+                            "ft in bays of 16, 14 and 10 ft at the defaults: dropped "
+                            "tie beams with wedged dovetail through tenons (Adams barn), "
+                            "door headers at the tie's height, girts, braces, rafters "
+                            "with step laps and tongue and fork peaks. Equilateral "
+                            "triangle: the peak where Sobon found it in most barns, the "
+                            "pitch follows; Pitch is then not used. Sizes in mm; all "
+                            "stay editable in the frame's parameter spreadsheet.")
+        note.setWordWrap(True)
+        lay.addRow(note)
+        self.result = None
+        ACTIVE = self
+
+    def build(self):
+        vals = {k: sp.value() for k, sp in self.fields.items()}
+        self.doc.openTransaction("English barn")
+        try:
+            self.result = features.make_english_barn(
+                self.doc, values=vals, roof=self.roof.currentText(),
+                peak=self.peak.currentText(), sills=self.sills.isChecked())
+        except ValueError as e:
+            self.doc.abortTransaction()
+            App.Console.PrintWarning("Mortise: %s\n" % e)
+            return False
+        self.doc.commitTransaction()
+        self.doc.recompute()
+        return True
+
+
 class ModularPanel(FramePanel):
     """Modular post and beam frame generator (modular_frame.py, Mitchell's
     grid plan): grid modules each way and the main sizes; OK builds the
@@ -901,6 +957,15 @@ class ModularPanel(FramePanel):
 def show_modular_panel(doc=None):
     doc = doc or App.ActiveDocument or App.newDocument()
     p = ModularPanel(doc)
+    if Gui.Control.activeDialog():
+        Gui.Control.closeDialog()
+    Gui.Control.showDialog(p)
+    return p
+
+
+def show_english_barn_panel(doc=None):
+    doc = doc or App.ActiveDocument or App.newDocument()
+    p = EnglishBarnPanel(doc)
     if Gui.Control.activeDialog():
         Gui.Control.closeDialog()
     Gui.Control.showDialog(p)
