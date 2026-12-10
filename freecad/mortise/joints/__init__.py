@@ -8,6 +8,7 @@ from .bridle_scarf import BridleScarf
 from .butt import Butt
 from .compound_brace import CompoundBrace
 from .half_lap import HalfLap
+from .japanese import KamaTsugi, OkkakeDaisen
 from .halved_scarf import HalvedScarf
 from .mortise_tenon import MortiseTenon
 from .notched_lap import NotchedLap
@@ -19,7 +20,7 @@ from .tusk_tenon import TuskTenon
 # step 3 types are appended, so the step 2 order (and defaults) stay
 TYPES = (MortiseTenon(), TuskTenon(), HalfLap(), Scarf(), BraceTenon(), HalvedScarf(),
          Cog(), LappedDovetail(), BridleScarf(), NotchedLap(), CompoundBrace(),
-         Birdsmouth(), Trench(), Butt())
+         Birdsmouth(), Trench(), Butt(), KamaTsugi(), OkkakeDaisen())
 BY_NAME = {t.NAME: t for t in TYPES}
 DEFAULT = TYPES[0].NAME
 

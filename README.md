@@ -34,6 +34,8 @@ TRADA's *Green oak in construction* (2007). Tested on FreeCAD 1.1.4
 | ![Face-halved and bladed scarf with four pegs](docs/images/joint_face_halved_scarf.png) | ![Edge-halved scarf with bridled abutments and three pegs](docs/images/joint_edge_halved_scarf.png) |
 | **TRADA test joint (Fig AIII.1), section** | **Bridle scarf (TRADA Fig 5.29a)** |
 | ![200 post, 150 x 100 beam, 38 mm full-depth tenon 89 long, one 19 mm peg](docs/images/joint_trada_aiii1.png) | ![Bridle scarf: tongue and fork, splayed abutments, two staggered pegs; assembled above, apart below](docs/images/joint_bridle_scarf.png) |
+| **Kama tsugi (Nakahara p176)** | **Okkake daisen tsugi (Nakahara p178)** |
+| ![Gooseneck splice: assembled, and the male lifted out of the female's housing and seat](docs/images/joint_kama_tsugi.png) | ![Okkake splice: assembled, then the two halves apart showing the sloping faces, the step and the tip tongues, and the two square pins](docs/images/joint_okkake_daisen.png) |
 | **Cog: tie beam over a wall plate (Fig 5.27b)** | **Lapped dovetail (Fig 5.27a)** |
 | ![Cog: assembled, the plate housed around the cog, the tie turned over to show the slot](docs/images/joint_cog.png) | ![Lapped dovetail: assembled, the plate's dovetail housing widening outwards, the tie turned over](docs/images/joint_lapped_dovetail.png) |
 | **English tying joint (p116, Fig 5.31)** | **Exploded: jowl post, plate, tie** |
@@ -94,7 +96,7 @@ lives) and restart FreeCAD. The workbench is called **Mortise**.
   | end of one against the side of the other | mortise and tenon, tusk tenon, tee lap, brace tenon (picked first when the end comes in more than 10 deg off square), cog and lapped dovetail (a tie end lying over a plate), notched lap |
   | crossing, both run on past each other | cross lap, cog, lapped dovetail (a crossing at different heights gets the cog on TRADA) |
   | corner, both ends meet at an angle | end lap |
-  | collinear, end to end | splayed scarf, halved scarf, bridle scarf (the tradition picks the default: TRADA the halved scarf) |
+  | collinear, end to end | splayed scarf, halved scarf, bridle scarf, kama tsugi, okkake daisen tsugi (the tradition picks the default: TRADA the halved scarf, Japanese the kama tsugi) |
   | parallel, side by side | none |
 
   The command's pick always builds for the selection (else it takes the
@@ -298,6 +300,30 @@ braces.
 | **Lying Stuhl, two bays** | **A lying Stuhl Binder (cf. Holzer Bild 6.40)** |
 | ![Two bay collar roof with a lying Stuhl: in every third couple two posts lie under the rafters, plates on their heads under the collars, Spannriegel and head braces between them](docs/images/roof_german_lying.png) | ![Lying Stuhl Binder: posts parallel to and just under the rafters from the tie to the plate, a level Spannriegel between them under the plate, head braces from the posts to it, the collar above](docs/images/roof_german_lying_binder.png) |
 
+Japanese wagoya (**Mortise > Wagoya (Japanese frame)...**, or
+`features.make_wagoya(doc, bays, values)`): a small gabled house frame on
+the ken grid (`BayLength` 1818 mm, 1 ken; `Span` 2 ken), sources in
+`docs/japanese-sources.md` (Nakahara's joinery, Engel's *Measure and
+Construction of the Japanese House*), framed by ori oki gumi (Nakahara
+p283): 121 mm columns (4 sun, Engel) tenoned into the groundsills (end
+lapped at the corners) carry the cross beams (hari) directly; the eaves
+beams (keta) lie on the hari ends, cogged on (watari ago); koya-zuka
+struts (0.8 of the column) on the hari carry purlins at half ken spacing
+and the ridge; rafters lie on keta and purlins in housings cut into them
+(taruki bori, p281) and meet in pairs over the ridge (ogami awase, p285;
+the ridge's top is not bevelled). The slope is in sun per shaku
+(`RoofSlope` 4.5, p298's example). Sills, keta and purlins longer than
+`MaxPieceLength` are spliced with kama tsugi just past a column line, the
+ridge with okkake daisen tsugi (uchidashi tsugi, p174). Every joint
+records the Japanese tradition. Not yet: nuki, roof bracing, the stacked
+tenon through the hari into the keta, hipped roofs, floors and verandas.
+
+| **Wagoya, three bays** | **A column line seen along the building** |
+|---|---|
+| ![Three bay wagoya: groundsills, columns, hari across with the keta on their ends, koya-zuka carrying purlins and ridge, rafters over them](docs/images/frame_wagoya.png) | ![Section: sill, two columns, the hari on them, the keta on its ends, koya-zuka standing on the hari under the purlins and the ridge, a rafter pair over them](docs/images/wagoya_section.png) |
+| **Keta on a hari end, kama tsugi past it** | **The same apart: watari ago cog and the gooseneck** |
+| ![Keta cogged onto the hari end above the column, rafters housed into the keta, the keta's kama tsugi just past the hari](docs/images/wagoya_keta_hari.png) | ![The keta piece lifted: the cog standing up on the hari, the slot across the keta underside, the gooseneck splice](docs/images/wagoya_keta_hari_apart.png) |
+
 Cut list (**Mortise > Cut list**, or `features.cut_list(doc)`,
 `make_cut_list_sheet(doc)`, `write_cut_list_csv(doc, path)`): one line per
 timber with its section, the stock length including its tenons, laps and
@@ -418,6 +444,22 @@ depth), `BladeThickness` = the tongue (auto a third of the width),
 `ScarfOffset`, `ScarfFlip` (tongue on the second member), `Pegs`
 (staggered across the depth) and `PegDiameter`.
 
+Kama tsugi (`KamaTsugi`, gooseneck splice, Nakahara p176): the male's
+neck and flared head sit on the upper half, dropped into a matching
+housing in the female, which keeps a seat (koshikake) under them; the
+head's back face leans so the joint draws tight going down. `ScarfLength`
+(auto 150), `NeckWidth` (auto 30), `HeadFlare` (7.5 each side),
+`SeatLength` (15), `HeadTaper` (lean, a tenth of the depth),
+`ScarfOffset`, `ScarfPlane`, `ScarfFlip`.
+
+Okkake daisen tsugi (`OkkakeDaisen`, Nakahara pp178-180): two halves
+lapped on parallel sloping faces with a step in the middle and a tongue at
+each tip, slid together from above and locked by two square pins
+(`core.SquarePin`, listed as pins in the cut list and as DOWEL fasteners
+in IFC). `ScarfLength` (auto 3 x width), `SpliceStep` (width / 8),
+`TipTongue` (width / 8), `HeadTaper` (lean of the step), `Pins` (Two or
+None), `PinSize` (width / 8), `ScarfOffset`, `ScarfPlane`, `ScarfFlip`.
+
 Cog and lapped dovetail (tie beam over a wall plate): the tie is the
 higher timber and must sit down over the plate (its underside below the
 plate top); that overlap, over the footprint where the two cross, is
@@ -476,6 +518,12 @@ silent. Explicit parameters always win.
   hole instead of drawbored (p124), cogs. Everything else is inherited
   from TRADA and reported as inherited. The collar roof generator's
   joints use it.
+- **Japanese (Nakahara)**: Sato and Nakahara, *The Complete Japanese
+  Joinery* (Hartley & Marks). Joints drawn for 120 mm timber with the
+  carpenter's square (15 mm) as the unit (p199): tenons 30 mm, square pins,
+  a 3 mm pin offset that draws the joint (p202), the watari ago cog
+  (p201), the kama tsugi as the default splice (p231). The rest inherited
+  from TRADA. Sources in `docs/japanese-sources.md`.
 
 Each joint has its own `Tradition` property, so a frame can mix them; new
 joints start with the document's choice (Mortise > Joint tradition, saved
@@ -575,6 +623,8 @@ object carries a hidden format number for later migration steps.
   frame parameters (pure Python).
 - `freecad/mortise/crucks.py`: the cruck frame layout as expressions in
   its parameters (pure Python).
+- `freecad/mortise/german_roofs.py`, `freecad/mortise/wagoya.py`: the
+  German collar roof and the Japanese wagoya layouts, likewise.
 - `freecad/mortise/cutlist.py`: cut list rows, stock extents, CSV (pure
   Python).
 - `freecad/mortise/drawings.py`: TechDraw shop drawing pages, DXF/SVG export.

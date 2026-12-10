@@ -736,6 +736,63 @@ class GermanRoofPanel(FramePanel):
         return True
 
 
+class WagoyaPanel(FramePanel):
+    """Japanese wagoya frame generator (wagoya.py): bays and the main sizes;
+    OK builds the frame in one undo step. All other sizes stay live in the
+    frame's parameter Spreadsheet."""
+
+    def __init__(self, doc):
+        global ACTIVE
+        from . import wagoya
+        self.doc = doc
+        self.form = QtGui.QWidget()
+        self.form.setWindowTitle("Wagoya")
+        lay = QtGui.QFormLayout(self.form)
+        self.bays = QtGui.QSpinBox()
+        self.bays.setRange(1, 20)
+        self.bays.setValue(3)
+        lay.addRow("Bays (ken)", self.bays)
+        self.fields = {}
+        for name in ("BayLength", "Span", "PostHeight", "PostSize", "RoofSlope",
+                     "EavesOverhang"):
+            sp = (_spin(wagoya.DEFAULTS[name], 0.5, 10.0, " sun / shaku")
+                  if name == "RoofSlope" else _spin(wagoya.DEFAULTS[name], 1.0))
+            lay.addRow(name, sp)
+            self.fields[name] = sp
+        note = QtGui.QLabel("A gabled frame by ori oki gumi (Nakahara p283): columns on "
+                            "groundsills carry the hari, the keta lies cogged on their "
+                            "ends, koya-zuka on the hari carry purlins and ridge, "
+                            "rafters are housed into keta and purlins. RoofSlope is sun "
+                            "of rise per shaku. Joints use the Japanese tradition; all "
+                            "sizes stay editable in the frame's parameter spreadsheet.")
+        note.setWordWrap(True)
+        lay.addRow(note)
+        self.result = None
+        ACTIVE = self
+
+    def build(self):
+        vals = {k: sp.value() for k, sp in self.fields.items()}
+        self.doc.openTransaction("Wagoya")
+        try:
+            self.result = features.make_wagoya(self.doc, self.bays.value(), values=vals)
+        except ValueError as e:
+            self.doc.abortTransaction()
+            App.Console.PrintWarning("Mortise: %s\n" % e)
+            return False
+        self.doc.commitTransaction()
+        self.doc.recompute()
+        return True
+
+
+def show_wagoya_panel(doc=None):
+    doc = doc or App.ActiveDocument or App.newDocument()
+    p = WagoyaPanel(doc)
+    if Gui.Control.activeDialog():
+        Gui.Control.closeDialog()
+    Gui.Control.showDialog(p)
+    return p
+
+
 def show_german_roof_panel(doc=None):
     doc = doc or App.ActiveDocument or App.newDocument()
     p = GermanRoofPanel(doc)

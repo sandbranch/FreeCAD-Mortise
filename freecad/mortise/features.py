@@ -882,6 +882,24 @@ def make_german_roof(doc=None, bays=2, stuhl="Standing", couples=3, wallplates=T
     return _build_frame(doc, label, german_roofs.PARAMS, vals, members, jdefs, tdefs)
 
 
+def make_wagoya(doc=None, bays=3, values=None, label="Wagoya"):
+    """Build a Japanese wagoya frame (wagoya.wagoya_frame: groundsills,
+    columns, hari, keta cogged on the hari ends, koya-zuka, purlins, ridge,
+    rafters housed into keta and purlins, splices past the columns) driven
+    by a Spreadsheet as the box frame. Returns (group, sheet, timbers by
+    name, joints)."""
+    from . import wagoya
+    doc = doc or App.ActiveDocument or App.newDocument()
+    unknown = set(values or {}) - set(wagoya.DEFAULTS)
+    if unknown:
+        raise ValueError("unknown frame parameters: %s" % ", ".join(sorted(unknown)))
+    vals = dict(wagoya.DEFAULTS)
+    vals.update(values or {})
+    members, jdefs, tdefs = wagoya.wagoya_frame(bays, values)
+    wagoya.member_frames(members, vals)          # raises before anything is made
+    return _build_frame(doc, label, wagoya.PARAMS, vals, members, jdefs, tdefs)
+
+
 def _build_frame(doc, label, table, vals, members, jdefs, tdefs):
     """Sheet of parameters, Members bound to it, joints; shared by the frame
     generators."""

@@ -262,6 +262,15 @@ class Hexa:
         return sum(self.vertices, Vec()) / 8.0
 
 
+@dataclass(frozen=True)
+class SquarePin(Hexa):
+    """A loose square pin (the Japanese komisen or sen): a Hexa that the
+    cut list and IFC export count as a pin. size: side of the square
+    section; length: along the pin."""
+    size: float = 0.0
+    length: float = 0.0
+
+
 def clipped_prism(origin, direction, u, v, corners, plane0, plane1):
     """Prism through `origin` along `direction` with section corners given
     as (a, b) offsets along u and v (in cyclic order), clipped by two

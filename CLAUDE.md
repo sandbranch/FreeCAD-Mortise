@@ -2474,3 +2474,113 @@ braces enabled, LyingGap from the panel. Pictures looked at:
 **Open:** pentagonal sill and plate (needs a non-rectangular member
 section), two wall plates per side (p187), the Spannriegel's Versatz,
 the lying Stuhl's lengthwise bracing.
+
+### Step 4, piece 24 (2026-12-10): Japanese tradition, kama tsugi, okkake daisen tsugi
+
+Sources first: `docs/japanese-sources.md` (Sato and Nakahara, *The
+Complete Japanese Joinery*, Hartley & Marks; PDF page = printed + 16;
+Engel, *Measure and Construction of the Japanese House*, epub, cited by
+figure). Nakahara's joint figures are drawn for 120 mm timber with the
+carpenter's square (15 mm) as the unit (p199); they were rendered at 300
+dpi and measured. Found while checking: p231 grades the **mudsill**
+splices (kanawa best, koshikake kama medium, koshikake ari low), not the
+keta's; the tradition cites it that way.
+
+**Tradition** `traditions.JAPANESE`, "Japanese (Nakahara)", base TRADA,
+appended to `TRADITIONS`: tenon min(30, width / 3) (example, p199), 15 mm
+pins (drawn round in the M&T), 3 mm pin offset (p202), cog as the tie lap
+(watari ago, p201), kama tsugi as the preferred scarf (p231). New keys on
+the placeholder root (so every tradition answers them): `kama_*`,
+`okkake_*`, `splice_pin`.
+
+**Joint types** (`joints/japanese.py`, appended to the registry):
+- `KamaTsugi` (p176): gooseneck on the upper half: neck 30 wide, head
+  flaring 7.5 each side to 45 and back to 30 at the tip, neck and head each
+  half of 150; seat (koshikake) 15 under it in the female; the head's back
+  face leans a tenth of the depth. Male: trimmed at the joint plane, neck
+  and head added, the seat box cut from its lower half. Female: seat added,
+  neck and head cut.
+- `OkkakeDaisen` (pp178-180): length 3 x width, two parallel sloping faces
+  with a step (width / 8, measured about 19 on the figure) leaning a tenth
+  of the depth, a tongue (width / 8) at each tip, two square pins
+  (`core.SquarePin`, a `Hexa`) through the width at L / 4 from each end.
+  Point symmetric, so either piece can be the lower.
+- Both work at any orientation (`ScarfPlane`, `ScarfFlip`, 3D diagonal
+  rolled members tested); refusals when head, step, tongue or pins do not
+  fit.
+- Square pins: cut list "Pin" lines and "Total pins" ("15 mm square
+  pins"), report kind, IFC DOWEL with `Square` in the Mortise_Peg pset.
+
+**Old files:** the snapshot reminder fired (new properties `NeckWidth`,
+`HeadFlare`, `SeatLength`, `HeadTaper`, `SpliceStep`, `TipTongue`, `Pins`,
+`PinSize`, the appended tradition): additions only, no legacy step,
+snapshot updated.
+
+**Verification (2026-12-10, Flatpak FreeCAD 26.3.0):** pytest
+`tests/test_japanese.py` 10 (proportions against the book, kama volume by
+numeric integration, okkake point symmetry, variants incl. a 3D diagonal,
+refusals, tradition statuses, offers, cut list pins).
+`run_freecad_tests.sh japanese` (new `fc_japanese_test.py`, also in CI):
+K kama 6 steps and a refusal, O okkake 8 steps and a refusal, E cut list
+and IFC, R save, reopen, full recompute, undo, redo; per step clean
+recompute, valid single solids, zero interference, both timbers ==
+section x span - pin holes, each timber == body + adds - regions - pin
+holes, the pieces fuse into one solid, pins sit in empty holes. Pictures
+(`tests/shots_japanese.py`), looked at: `docs/images/joint_kama_tsugi.png`
+(assembled, the male lifted out of housing and seat),
+`joint_okkake_daisen.png` (halves apart: sloping faces, step, tongues,
+pins).
+
+**Open:** kanawa tsugi (the best sill splice, p231), koshikake ari tsugi,
+the wagoya frame generator (next).
+
+### Step 4, piece 25 (2026-12-10): Japanese wagoya frame
+
+Sources: `docs/japanese-sources.md` (Nakahara pp281-285 figures rendered
+and looked at: kyoro gumi p281, ori oki gumi p283, ridge forms p285; p298
+slope example 4.5 / 10; Engel Figs 24 and 33, ken grid).
+
+**Generator** `wagoya.py` (`wagoya_frame(bays, values)`,
+`features.make_wagoya`, command Mortise > Wagoya, `WagoyaPanel`), ori oki
+gumi: columns (121, Engel) tenoned (30 x 90, unpegged, foot tenon 40)
+into end-lapped groundsills and up into the hari; keta cogged onto the
+hari ends (watari ago, KetaSeat 30); koya-zuka (97) on every hari under
+the purlins (half ken spacing, count rounded from PurlinSpacing) and the
+ridge; rafters (count rounded from RafterSpacing, one on every column
+line) housed into keta and purlins with `Trench` (taruki bori, underside
+RafterHousing under the tops at the axes), butted in pairs over the ridge,
+which touches their undersides along its top edges (line contact; p285's
+bevelled ridge top not cut). Long members split with `frames._pieces`
+just past a column line: kama tsugi in sills, keta and purlins (the only
+splice short enough to fit between two rafter housings at a quarter ken
+spacing: zone 105..270 past the hari axis, next housing at 432), okkake
+in the ridge. Every joint Japanese. Topology (purlin and rafter counts,
+split points) is fixed at generation; positions are sheet expressions.
+`_check` refuses a slope whose rafters hit the hari ends, a keta not on
+the hari end, a too short eaves tail, a bad KetaSeat. The conflict checks
+catch the chosen limits (tests): SpliceGap 250 puts the kama seat into a
+rafter housing, StrutTenon 80 meets the housing above, FootTenon 70
+reaches the corner lap.
+
+**Verification (2026-12-10, Flatpak 26.3.0):** pytest `test_wagoya.py` 49
+(1-5 bays and 18 parameter sets x 2 with zero plan errors, conflicts and
+warnings; geometry; splices; counts; refusals; the three controls; sheet
+sources; IFC roles). `run_freecad_tests.sh wagoya` 0 failed
+(MORTISE_WAGOYA_OK, in CI with the BTLx file validated): W three bays (66
+timbers, 124 joints, spliced keta, sills, purlins, ridge) built and through
+seven sheet edits (slope 5.5, span 4000, bay 1850, column 3100, eaves 750,
+hari 300, housing 15): clean recompute (1 to 2 s), Members where the
+layout puts them, valid single solids, zero interference between any two
+timbers, no warnings, union of the plain timbers == timbers + clearances +
+pin holes, pin holes empty, keta seated KetaSeat into the hari, every
+rafter at distance 0 from the ridge; O one bay; E cut list (2 pins), BTLx,
+IFC (6 IfcColumn, 9 koya-zuka IfcMember POST, validate clean); R save,
+reopen, undo, redo. GUI: the command builds a two bay frame in one undo
+step, slope and column height from the panel, every joint Japanese.
+Pictures looked at: `docs/images/frame_wagoya.png`, `wagoya_section.png`,
+`wagoya_keta_hari.png`, `wagoya_keta_hari_apart.png`.
+
+**Open:** nuki (through ties), koya sujikai, the stacked tenon into the
+keta, the bevelled ogami awase ridge, kyoro gumi, hipped (yose-mune) and
+hipped gable (iri-moya) roofs, verandas, floor; kanawa tsugi for the best
+sills; all member sizes except column and strut are chosen.

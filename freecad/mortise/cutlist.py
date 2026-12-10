@@ -66,7 +66,9 @@ def stock_extents(frame, plan):
 
 
 def _loose_kind(s):
-    return "Peg" if isinstance(s, core.Cyl) else "Wedge"
+    if isinstance(s, core.Cyl):
+        return "Peg"
+    return "Pin" if isinstance(s, core.SquarePin) else "Wedge"
 
 
 def _span(s):
@@ -124,22 +126,27 @@ def rows(timbers, joint_results, trees=None, kerf=TREE_KERF):
             kind = _loose_kind(s)
             if kind == "Peg":
                 k = ("Peg", round(2 * s.radius, 1), round(s.length, 0))
+            elif kind == "Pin":
+                k = ("Pin", round(s.size, 1), round(s.length, 0))
             else:
                 k = ("Wedge", None, round(_span(s), 0))
             by[k] = by.get(k, 0) + 1
         for (kind, d, length), n in sorted(by.items(), key=lambda kv: str(kv[0])):
-            out.append({"Kind": kind, "Name": jname, "Section (mm)": "",
+            out.append({"Kind": kind, "Name": jname,
+                        "Section (mm)": "%.0f x %.0f square" % (d, d) if kind == "Pin" else "",
                         "Width (mm)": "", "Height (mm)": "", "Length (mm)": length,
                         "Count": n, "Diameter (mm)": d if d is not None else "",
                         "Joints": res.type_name,
-                        "Notes": "finished length through the timbers" if kind == "Peg"
-                        else "longest edge", "Volume (m3)": ""})
-            if kind == "Peg":
-                c, tl = pegs.get(d, (0, 0.0))
-                pegs[d] = (c + n, tl + n * length)
-    for d in sorted(pegs):
-        c, tl = pegs[d]
-        out.append({"Kind": "Total pegs", "Name": "%.0f mm pegs" % d, "Section (mm)": "",
+                        "Notes": "finished length through the timbers"
+                        if kind in ("Peg", "Pin") else "longest edge", "Volume (m3)": ""})
+            if kind in ("Peg", "Pin"):
+                c, tl = pegs.get((kind, d), (0, 0.0))
+                pegs[(kind, d)] = (c + n, tl + n * length)
+    for kind, d in sorted(pegs):
+        c, tl = pegs[(kind, d)]
+        out.append({"Kind": "Total pegs" if kind == "Peg" else "Total pins",
+                    "Name": "%.0f mm pegs" % d if kind == "Peg"
+                    else "%.0f mm square pins" % d, "Section (mm)": "",
                     "Width (mm)": "", "Height (mm)": "", "Length (mm)": round(tl, 0),
                     "Count": c, "Diameter (mm)": d, "Joints": "", "Notes": "total length",
                     "Volume (m3)": ""})

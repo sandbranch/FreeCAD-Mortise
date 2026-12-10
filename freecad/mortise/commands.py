@@ -285,6 +285,23 @@ class GermanRoofCommand:
         taskpanels.show_german_roof_panel()
 
 
+class WagoyaCommand:
+    def GetResources(self):
+        return {"Pixmap": features.icon("timber"),
+                "MenuText": "Wagoya (Japanese frame)...",
+                "ToolTip": "Generate a Japanese wagoya frame on the ken grid: "
+                           "groundsills, columns, hari with the keta cogged on their "
+                           "ends, koya-zuka carrying purlins and ridge, rafters housed "
+                           "into keta and purlins, kama tsugi and okkake splices, all "
+                           "driven by a parameter spreadsheet"}
+
+    def IsActive(self):
+        return not Gui.Control.activeDialog()
+
+    def Activated(self):
+        taskpanels.show_wagoya_panel()
+
+
 class CutListCommand:
     def GetResources(self):
         return {"MenuText": "Cut list",
@@ -430,6 +447,7 @@ Gui.addCommand("Mortise_Report", ReportCommand())
 Gui.addCommand("Mortise_BoxFrame", BoxFrameCommand())
 Gui.addCommand("Mortise_CruckFrame", CruckFrameCommand())
 Gui.addCommand("Mortise_GermanRoof", GermanRoofCommand())
+Gui.addCommand("Mortise_Wagoya", WagoyaCommand())
 Gui.addCommand("Mortise_Joint", JointCommand())
 Gui.addCommand("Mortise_MortiseTenon", MortiseTenonCommand())
 Gui.addCommand("Mortise_RepairLinks", RepairLinksCommand())
@@ -440,6 +458,7 @@ TOOLBAR = ["Mortise_NewTimber", "Mortise_Joint", "Mortise_MortiseTenon",
            "Mortise_TyingJoint"]
 MENU = TOOLBAR + ["Separator", "Mortise_BoxFrame", "Mortise_CruckFrame",
                   "Mortise_GermanRoof",
+                  "Mortise_Wagoya",
                   "Separator", "Mortise_CutList",
                   "Mortise_Report", "Mortise_ShopDrawings", "Mortise_ExportBTLx",
                   "Mortise_ExportIFC",

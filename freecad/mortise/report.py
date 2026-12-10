@@ -88,7 +88,7 @@ def html(data):
     date = data.get("date") or datetime.date.today().isoformat()
     title = data.get("title") or "Frame report"
     timbers = [r for r in data["cut_rows"] if r.get("Kind") == "Timber"]
-    pegs = [r for r in data["cut_rows"] if r.get("Kind") in ("Peg", "Wedge")]
+    pegs = [r for r in data["cut_rows"] if r.get("Kind") in ("Peg", "Pin", "Wedge")]
     totals = [r for r in data["cut_rows"] if str(r.get("Kind", "")).startswith("Total")]
     parts = []
     parts.append("<header><h1>%s</h1><p class=\"sub\">%s &middot; %s</p></header>"

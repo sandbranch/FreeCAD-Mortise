@@ -180,6 +180,34 @@ PROPS = (
     Prop("TenonDepth", "length", "Brace",
          "Brace tenon depth into the mortise member, normal to its face; 0 = auto "
          "(from the tradition)"),
+    # Japanese splices (Nakahara, The Complete Japanese Joinery pp176-178)
+    Prop("NeckWidth", "length", "Japanese splice",
+         "Kama tsugi: width of the gooseneck's neck and of the head's tip; 0 = auto "
+         "(from the tradition)"),
+    Prop("HeadFlare", "length", "Japanese splice",
+         "Kama tsugi: how far the head stands out past the neck on each side at "
+         "its widest (where it meets the neck); 0 = auto (from the tradition)"),
+    Prop("SeatLength", "length", "Japanese splice",
+         "Kama tsugi: length of the seat (koshikake), the lower half of the female "
+         "piece running under the male's shoulder; 0 = auto (from the tradition)"),
+    Prop("HeadTaper", "length", "Japanese splice",
+         "Kama tsugi: the head's back face leans this much over the half depth, so "
+         "the joint draws tight as the male is dropped in; okkake daisen tsugi: "
+         "the same lean of the step in the middle over the whole depth; 0 = auto "
+         "(from the tradition)"),
+    Prop("SpliceStep", "length", "Japanese splice",
+         "Okkake daisen tsugi: the step in the middle between the two sloping "
+         "faces, across the width; 0 = auto (from the tradition)"),
+    Prop("TipTongue", "length", "Japanese splice",
+         "Okkake daisen tsugi: each tip ends in a small square tongue this long "
+         "and this wide, housed in the other piece past its shoulder; 0 = auto "
+         "(from the tradition)"),
+    Prop("Pins", "enum", "Japanese splice",
+         "Okkake daisen tsugi: two square pins (sen) through the width at a "
+         "quarter of the length from each end, or none",
+         "Two", ("Two", "None")),
+    Prop("PinSize", "length", "Japanese splice",
+         "Side of the square pins; 0 = auto (from the tradition)"),
     Prop("SeatInLap", "bool", "Housing",
          "Trenched housing: the housed member is halved over another one here "
          "(a ridge seated in the apex of halved principal rafters), so the "

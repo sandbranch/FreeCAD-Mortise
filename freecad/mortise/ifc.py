@@ -67,6 +67,8 @@ ROLE_CLASS = {
     "spur": ("IfcBeam", "BEAM"),
     "saddle": ("IfcBeam", "BEAM"),
     "yoke": ("IfcMember", "COLLAR"),
+    # wagoya (piece 25): the koya-zuka is a short roof post on a hari
+    "koyazuka": ("IfcMember", "POST"),
 }
 
 WOOD = {"TRADA green oak (UK)": "Oak (green, TRADA)"}
@@ -258,7 +260,8 @@ def export(doc, path, timbers=None):
             continue
         loose = []
         for k, s in enumerate(res.loose):
-            peg = type(s).__name__ == "Cyl"
+            pin = type(s).__name__ == "SquarePin"
+            peg = type(s).__name__ == "Cyl" or pin
             solid = shapes.baked(shapes.solid(s))
             m = np.eye(4)
             bb = solid.BoundBox
@@ -270,8 +273,8 @@ def export(doc, path, timbers=None):
             run("material.assign_material", f, products=[el], material=material)
             if peg:
                 n_pegs += 1
-                fill_pset(el, "Mortise_Peg", {"Diameter": 2 * s.radius,
-                                              "Length": s.length})
+                fill_pset(el, "Mortise_Peg", {"Square": s.size, "Length": s.length}
+                          if pin else {"Diameter": 2 * s.radius, "Length": s.length})
             else:
                 n_wedges += 1
             loose.append(el)

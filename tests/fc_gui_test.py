@@ -307,6 +307,7 @@ def run():
     run_step4(chk)
     run_cruck(chk)
     run_german(chk)
+    run_wagoya(chk)
     guard.stop()
 
 
@@ -409,7 +410,8 @@ def run_joints(chk):
     select(sa, sb)
     Gui.runCommand("Mortise_Joint")
     p = taskpanels.ACTIVE
-    chk(p.type_names() == ["Scarf", "HalvedScarf", "BridleScarf"]
+    chk(p.type_names() == ["Scarf", "HalvedScarf", "BridleScarf", "KamaTsugi",
+                             "OkkakeDaisen"]
         and p.joint.JointType == "Scarf",
         "collinear offers %s, the placeholder tradition picks the splayed scarf"
         % p.type_names())
@@ -980,6 +982,53 @@ def run_german(chk):
         "LyingGap from the panel")
     chk(fc.recompute(log, doc, "german lying gui"), "clean")
     chk(not [t.Label for t in ts if t.Warnings], "lying: no warnings")
+    App.closeDocument(doc.Name)
+
+
+def run_wagoya(chk):
+    """Wagoya: the command builds a frame from its panel in one undo step,
+    every joint Japanese whatever the document default; undo removes it."""
+    import FreeCAD as App
+    import FreeCADGui as Gui
+
+    from freecad.mortise import features, taskpanels, traditions
+
+    log("\n== Wagoya command")
+    doc = App.newDocument("MortiseGuiWagoya")
+    doc.UndoMode = 1
+    n0 = len(doc.UndoNames)
+    chk(Gui.Command.get("Mortise_Wagoya").isActive(), "Wagoya command active")
+    Gui.runCommand("Mortise_Wagoya")
+    Gui.updateGui()
+    wp = taskpanels.ACTIVE
+    chk(isinstance(wp, taskpanels.WagoyaPanel), "wagoya panel shown")
+    wp.bays.setValue(2)
+    wp.fields["RoofSlope"].setValue(5.0)
+    wp.fields["PostHeight"].setValue(3000)
+    wp.accept()
+    Gui.updateGui()
+    chk(taskpanels.ACTIVE is None, "panel closed")
+    ts = [o for o in doc.Objects if features.is_type(o, features.Timber)]
+    cols = [t for t in ts if t.Label.startswith("Column")]
+    chk(len(cols) == 6 and doc.getObject("Hari2") is not None,
+        "frame made: %d timbers, 6 columns" % len(ts))
+    chk(doc.UndoNames[0] == "Wagoya" and len(doc.UndoNames) == n0 + 1,
+        "one undo step: %s" % doc.UndoNames[:2])
+    chk(fc.recompute(log, doc, "wagoya gui"), "clean")
+    chk(abs(doc.getObject("Column1A").Member.End.z - 3000) < 1e-9,
+        "column height from the panel")
+    r = doc.getObject("Rafter0A").Member
+    chk(abs((r.End.z - r.Start.z) / (r.End.y - r.Start.y) - 0.5) < 1e-9,
+        "roof slope 5 sun from the panel")
+    chk(not [t.Label for t in ts if t.Warnings], "no warnings %s"
+        % [(t.Label, list(t.Warnings)) for t in ts if t.Warnings][:3])
+    js = [o for o in doc.Objects if features.is_type(o, features.Joint)]
+    chk(js and all(j.Tradition == traditions.JAPANESE.name for j in js),
+        "every joint Japanese, whatever the document default")
+    doc.undo()
+    doc.recompute()
+    chk(not [o for o in doc.Objects if features.is_type(o, features.Timber)],
+        "undo removes the frame")
     App.closeDocument(doc.Name)
 
 

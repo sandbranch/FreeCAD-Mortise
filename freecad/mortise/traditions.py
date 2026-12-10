@@ -31,6 +31,11 @@ Profiles
                  Tenon a third of the timber, 24 mm pegs in an undersized
                  hole (no draw), cogs; falls back to TRADA elsewhere.
 
+    JAPANESE     "Japanese (Nakahara)": Sato and Nakahara, *The Complete
+                 Japanese Joinery*, Hartley & Marks 1995. 30 mm tenons, 15
+                 mm square pins drawn 3 mm, the cogged cross lap and the
+                 gooseneck splice; falls back to TRADA elsewhere.
+
 Context keys used by the rules (all lengths in mm)
     width, height   the tenon (or first) member's section
     thickness       tenon thickness actually used
@@ -196,6 +201,36 @@ PLACEHOLDER = Tradition(
         "lap_peg_diameter": Rule(lambda width, **_: min(P["scarf_peg_diameter"], width / 4),
                                  SOURCED, "1 in. (25.4 mm) oak pegs, Law pp79-82; at "
                                  "most a quarter of the thinner member (chosen cap)"),
+        # Japanese splices (piece 24). Nakahara, The Complete Japanese
+        # Joinery (Hartley & Marks 1995), printed pages; the only source for
+        # these joints, so every tradition gets the book's values.
+        "kama_length": Rule(const(150.0), SOURCED,
+                            "gooseneck 120, 150 or 180 mm long, 150 and 180 the most "
+                            "common, 120 for mudsills and roof joists, p176"),
+        "kama_neck": Rule(const(30.0), SOURCED,
+                          "neck and head tip a quarter of 120 mm, 30 mm; made that size "
+                          "even when the timber is not 120 wide, p176"),
+        "kama_flare": Rule(const(7.5), SOURCED,
+                           "the head stands out 1/16 of 120 mm, 7.5 mm, each side, p176"),
+        "kama_seat": Rule(const(15.0), SOURCED,
+                          "the lap (koshikake) 15 mm, an eighth of 120 mm, p176"),
+        "kama_taper": Rule(lambda depth, **_: depth / 10.0, SOURCED,
+                           "the head's back face leans 1/10 of the depth of the cut-out, "
+                           "p176"),
+        "okkake_length": Rule(lambda width, **_: 3.0 * width, SOURCED,
+                              "3 to 3.5 times the width, p178 (the lower end)"),
+        "okkake_step": Rule(lambda width, **_: width / 8.0, EXAMPLE,
+                            "the step in the middle, an eighth of the width (about 19 mm "
+                            "drawn in the 120 mm figure, p178; 1/8 = 15 mm is the book's "
+                            "usual unit, p199)"),
+        "okkake_tongue": Rule(lambda width, **_: width / 8.0, SOURCED,
+                              "15 mm at each tip in the 120 mm figure, p178"),
+        "okkake_taper": Rule(lambda depth, **_: depth / 10.0, SOURCED,
+                             "the step leans 1/20 to 1/10 of the depth, p178 (the figure "
+                             "draws 1/10)"),
+        "splice_pin": Rule(lambda width, **_: width / 8.0, EXAMPLE,
+                           "square pins; a 15 mm square pin hole in the 120 mm kanawa "
+                           "and shiribasami tsugi, p179-180"),
     })
 
 
@@ -336,7 +371,49 @@ HOLZER = Tradition(
     ))
 
 
-TRADITIONS = (TRADA, PLACEHOLDER, HOLZER)
+# ------------------------------------------------------------ Japanese
+# Yasuo Nakahara, Japanese Joinery (Rikogakusha 1967), translated by Koichi
+# Paul Nii in Sato and Nakahara, The Complete Japanese Joinery, Hartley &
+# Marks 1995, ISBN 978-0-88179-121-1. Printed page numbers (PDF page =
+# printed + 16 in David's copy). The figures are drawn for 120 mm (4 sun)
+# timber, the standard post (Engel, Measure and Construction of the
+# Japanese House, chapter 1). Where the book is silent the profile falls
+# back to TRADA and says so.
+JAPANESE = Tradition(
+    "Japanese (Nakahara)",
+    "Sato and Nakahara, The Complete Japanese Joinery, Hartley & Marks 1995, "
+    "ISBN 978-0-88179-121-1 (Nakahara's Japanese Joinery, 1967)",
+    {
+        "tenon_thickness": Rule(lambda width, **_: min(30.0, width / 3), EXAMPLE,
+                                "30 mm: the tenons of the figures are drawn a quarter "
+                                "of the 120 mm timber, and a quarter always means 30 "
+                                "mm whatever the timber's size, p199 notes 1-2"),
+        "peg_diameter": Rule(const(15.0), EXAMPLE,
+                             "pins (komisen) 15 mm square, the width of the carpenter's "
+                             "square, p199 note 3 and p180; drawn here as a round peg "
+                             "of the same size"),
+        "drawbore_offset": Rule(const(3.0), SOURCED,
+                                "about 3 mm, or the pin will not pull the tenon tight, "
+                                "p202"),
+        "preferred_tie_lap": Rule(const("Cog"), SOURCED,
+                                  "watari ago, the cogged cross lap, p201; a cross beam on "
+                                  "an eaves beam, p281 and p283"),
+        "preferred_scarf": Rule(const("KamaTsugi"), SOURCED,
+                                "koshikake kama tsugi for medium quality sills, kanawa "
+                                "tsugi for the best, p231"),
+    },
+    base=TRADA,
+    notes=(
+        "Every distance is laid out from the centre line, p202 (Brackett's "
+        "foreword, p vii).",
+        "End joints sit just past a post, only as far out as clears the post's "
+        "mortise and tenon, p174 (uchidashi tsugi).",
+        "The joints must be tight; the structural ones carry the heavy roof, "
+        "foreword.",
+    ))
+
+
+TRADITIONS = (TRADA, PLACEHOLDER, HOLZER, JAPANESE)
 BY_NAME = {t.name: t for t in TRADITIONS}
 NAMES = tuple(t.name for t in TRADITIONS)
 DEFAULT = TRADA.name          # new joints (David, 2026-11-28: TRADA for now)

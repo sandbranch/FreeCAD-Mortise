@@ -70,7 +70,8 @@ def test_types_offered_per_kind():
                                                                 ("Butt", "ok")]
     assert names[core.CORNER] == [("HalfLap", "ok"), ("Butt", "ok")]
     assert names[core.COLLINEAR] == [("Scarf", "ok"), ("HalvedScarf", "ok"),
-                                     ("BridleScarf", "ok")]
+                                     ("BridleScarf", "ok"), ("KamaTsugi", "ok"),
+                                     ("OkkakeDaisen", "ok")]
     assert names[core.PARALLEL] == []
 
 
