@@ -64,7 +64,7 @@ def test_types_offered_per_kind():
                                         ("WedgedHalfDovetail", "ok"), ("StepLap", "ok"),
                                         ("DropInPocket", "ok"), ("HousedDovetail", "ok"),
                                         ("DovetailHalfLap", "ok"),
-                                        ("DovetailBraceLap", "ok")]
+                                        ("DovetailBraceLap", "ok"), ("EndHousing", "ok")]
     assert names[core.SIDE_END] == [("MortiseTenon", "swap"), ("TuskTenon", "swap"),
                                     ("HalfLap", "ok"), ("BraceTenon", "swap")] + tie + [
                                         ("NotchedLap", "swap"), ("CompoundBrace", "swap"),
@@ -72,12 +72,15 @@ def test_types_offered_per_kind():
                                         ("WedgedHalfDovetail", "swap"), ("StepLap", "ok"),
                                         ("DropInPocket", "swap"), ("HousedDovetail", "swap"),
                                         ("DovetailHalfLap", "swap"),
-                                        ("DovetailBraceLap", "swap")]
+                                        ("DovetailBraceLap", "swap"),
+                                        ("EndHousing", "swap")]
     assert names[core.CROSSING] == [("HalfLap", "ok")] + tie + [("Birdsmouth", "ok"),
                                                                 ("Trench", "ok"),
                                                                 ("Butt", "ok"),
-                                                                ("StepLap", "ok")]
-    assert names[core.CORNER] == [("HalfLap", "ok"), ("Butt", "ok"), ("TongueFork", "ok")]
+                                                                ("StepLap", "ok"),
+                                                                ("EndHousing", "ok")]
+    assert names[core.CORNER] == [("HalfLap", "ok"), ("Butt", "ok"), ("TongueFork", "ok"),
+                                  ("EndHousing", "ok")]
     assert names[core.COLLINEAR] == [("Scarf", "ok"), ("HalvedScarf", "ok"),
                                      ("BridleScarf", "ok"), ("KamaTsugi", "ok"),
                                      ("OkkakeDaisen", "ok"), ("SplinedScarf", "ok")]

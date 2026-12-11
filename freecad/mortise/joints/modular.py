@@ -122,9 +122,13 @@ class HousedDovetail(JointType):
         vh, vd = top - Th, top - Td            # floors of housing and dovetail
         if Ld <= core.TOL:
             raise ValueError("the dovetail needs a length")
-        if Le >= Ds - core.TOL:
+        if Le > Ds + core.TOL:
             raise ValueError("housing %.1f and dovetail %.1f run through the %.1f "
-                             "receiving timber" % (Lh, Ld, Ds))
+                             "receiving timber and past it" % (Lh, Ld, Ds))
+        # a dovetail as long as the receiver is deep comes through its far
+        # face (Elliott and Wallas pp46-49: a summer's tenon is the girt's
+        # width less the haunch)
+        through = Le >= Ds - core.TOL
         if 2 * (sh + neck) >= Wj - core.TOL or sh < 0 or neck < 0:
             raise ValueError("a %.1f neck leaves nothing of the %.1f wide beam"
                              % (Wj - 2 * (sh + neck), Wj))
@@ -152,12 +156,12 @@ class HousedDovetail(JointType):
             held.append(f.box(0.0, Lh, -Wh / 2, Wh / 2, vh, top))
         regs_b.append(prism(f, dove, vd, y_hi))
         kf = (Wj - Wn) / 2 / Ld                # the dovetail sides' flare along d
-        if Lh > core.TOL:
-            tools_b.append(prism(f, dove, vd, y_hi + TOOL))
-        else:                                  # neck at the face: tool runs out of it
-            tools_b.append(prism(f, [(-TOOL, -(Wn / 2 - kf * TOOL)), (Le, -Wj / 2),
-                                     (Le, Wj / 2), (-TOOL, Wn / 2 - kf * TOOL)],
-                                 vd, y_hi + TOOL))
+        x0 = Lh if Lh > core.TOL else -TOOL    # neck at the face: tool runs out of it
+        x1 = Le + TOOL if through else Le      # through: and out of the far face
+        tools_b.append(prism(f, [(x0, -(Wn / 2 + kf * (x0 - Lh))),
+                                 (x1, -(Wj / 2 + kf * (x1 - Le))),
+                                 (x1, Wj / 2 + kf * (x1 - Le)),
+                                 (x0, Wn / 2 + kf * (x0 - Lh))], vd, y_hi + TOOL))
         held.append(prism(f, dove, vd, top))
         # beam: trimmed at the dovetail's tip, everything round the tenon cut
         regs_a, tools_a = [], []

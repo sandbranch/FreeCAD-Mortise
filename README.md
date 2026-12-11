@@ -430,6 +430,34 @@ each outer end. Defaults: Fig 4.3's 9 m roof with a 4 m opening and five
 | **Notch** | **Drawn apart** |
 | ![The inner end of one beam resting on the next](docs/images/joint_reciprocal_notch.png) | ![The upper beam lifted: the notch in its underside; the lower beam uncut](docs/images/joint_reciprocal_notch_apart.png) |
 
+Cape (**Mortise > Cape...**, or `features.make_cape(doc, values, ridge)`):
+the worked example of Stewart Elliott and Eugenie Wallas, *The Timber
+Framing Book* (Housesmiths Press 1977, pp136-143), a 26 x 32 ft New
+England cape with a central chimney bay. Sills half lapped at the corners;
+two 8 x 10 chimney girts dovetailed through the long sills; 4 x 8 joists
+on 2 ft centres in L-shaped half laps, left out of the chimney opening;
+eight 7 x 9 posts with 4 in. tenons by the book's 2 in. rule, pegged a
+third of the tenon; plates and girts half lapped over the posts; two 8 x
+12 summers dovetailed through the girts; 6 x 6 joists plate to summer;
+sixteen 4 ft braces flush outside; five pairs of 6 x 8 principal rafters
+birdsmouthed over the plates and tenoned at the peak, collar ties 7 ft
+over the deck, 4 x 4 purlins on 4 ft centres and a 4 x 4 ridge pole
+corner up, all housed 2 in. into the rafters (new joint type Housed end).
+The book's orders match: 20 second floor joists of 13 ft, 16 braces, 36
+purlin and ridge pieces, rafters 18 ft 5 in. on the top line. Every joint
+records the tradition "New England (Elliott and Wallas)". The ridge pole
+fits 12 / 12 only (the book cuts its top to other pitches, p103, not
+built), so other pitches are generated without it. Sources and what is
+chosen: `docs/cape-sources.md`.
+
+| **Cape, 26 x 32 ft** | **West gable** |
+|---|---|
+| ![The cape frame: sills, girts, posts, braces, summers, joists, rafters, collars and purlins](docs/images/frame_cape.png) | ![The west gable bent: end girt, corner posts and braces, rafter pair and collar](docs/images/cape_gable.png) |
+| **Peak: ridge pole and purlins** | **Their pockets** |
+| ![The ridge pole corner up and the top purlins between two rafter pairs](docs/images/cape_peak.png) | ![The rafter pair alone: the pockets for the ridge pole and the purlins](docs/images/cape_peak_pockets.png) |
+| **Summer dovetail, lifted** | **Corner post and braces** |
+| ![The summer lifted out of the end girt: the haunch and the through dovetail](docs/images/joint_cape_summer_apart.png) | ![The front corner post with its two braces under the plate and end girt](docs/images/cape_corner.png) |
+
 Modular post and beam frame (**Mortise > Modular post and beam
 frame...**, or `features.make_modular_frame(doc, nx, ny, values)`): James
 Mitchell's grid plan from *The Craft of Modular Post & Beam* (Hartley &
@@ -668,6 +696,14 @@ silent. Explicit parameters always win.
   (pp75-77); 1/2 in. housings; no green oak shrinkage checks (the frame is
   pine). Its own joints: wedged half dovetail, step lap rafter seat, tongue
   and fork, drop-in joist pocket. Sources in `docs/american-sources.md`.
+- **New England (Elliott and Wallas)**: Stewart Elliott and Eugenie
+  Wallas, *The Timber Framing Book* (Housesmiths Press 1977). Tenons 4 in.
+  narrower than timbers 6 in. and wider, a third of smaller ones (pp32,
+  34), full width (p31), blind tenons half the receiving timber (p31);
+  pegs a third of the tenon, no drawbore (pp60-61); summer dovetails a
+  haunched half lap flaring a sixth of the width (pp29, 46-49); joists in
+  L-shaped half laps (p39). No drying checks (green pine). Sources in
+  `docs/cape-sources.md`.
 
 Each joint has its own `Tradition` property, so a frame can mix them; new
 joints start with the document's choice (Mortise > Joint tradition, saved
@@ -779,6 +815,8 @@ object carries a hidden format number for later migration steps.
   Hodgson, for the box frame.
 - `freecad/mortise/modular_frame.py`: Mitchell's modular post and beam
   frame layout, likewise.
+- `freecad/mortise/cape.py`: Elliott and Wallas's New England cape,
+  likewise.
 - `freecad/mortise/assembly.py`: assembly order from the built geometry
   (contacts, blocking per direction, subassemblies; pure Python).
 - `freecad/mortise/gridmarks.py`: grid marks of posts and beams (pure).
@@ -802,7 +840,7 @@ object carries a hidden format number for later migration steps.
 ```sh
 python3 -m pytest tests              # pure core, joint types, traditions, BTLx; no FreeCAD needed
                                      # (BTLx schema validation fetches the schema and needs lxml)
-tests/run_freecad_tests.sh           # headless, joint library, step 3, tying joints, step 4, frame, cruck frame, German roof, Japanese, modular, wagoya, square rule, English barn, Dutch barn, reciprocal frame, cut list, drawings, BTLx, old files, IFC and GUI tests in Flatpak FreeCAD
+tests/run_freecad_tests.sh           # headless, joint library, step 3, tying joints, step 4, frame, cruck frame, German roof, Japanese, modular, wagoya, square rule, English barn, Dutch barn, reciprocal frame, cape, cut list, drawings, BTLx, old files, IFC and GUI tests in Flatpak FreeCAD
 ```
 
 The FreeCAD runner caps memory at 2 GB, runs the GUI test under `xvfb-run`
@@ -815,6 +853,7 @@ frame and its joints, `tests/shots_modular.py` the modular frame and its
 joints, `tests/shots_english_barn.py` the English barn,
 `tests/shots_dutch_barn.py` the Dutch barn,
 `tests/shots_reciprocal.py` the reciprocal frame roof,
+`tests/shots_cape.py` the cape,
 `tests/shots_hodgson.py` the roofs by span. `.github/workflows/test.yml` runs pytest
 and the same FreeCAD suites against the official FreeCAD 1.1.4 AppImage
 (extracted, cached), grepping the same markers.
@@ -848,6 +887,9 @@ and the same FreeCAD suites against the official FreeCAD 1.1.4 AppImage
 - Modular post and beam joints, grid plan and storage referred to by
   page: James Mitchell, *The Craft of Modular Post & Beam*, Hartley &
   Marks 1997.
+- The cape, its timber orders and the New England joinery rules referred
+  to by page: Stewart Elliott and Eugenie Wallas, *The Timber Framing
+  Book*, Housesmiths Press 1977.
 
 ## Licence
 

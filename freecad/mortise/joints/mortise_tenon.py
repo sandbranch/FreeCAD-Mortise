@@ -100,7 +100,7 @@ def drawbore_pegs(t, m, lay, p, tenon_end_plane, trad=None):
     warns = []
     spacing = lay.tenon_width / (n_pegs + 1.0)
     sp_min = trad.get("peg_spacing_min", diameter=d)
-    if n_pegs > 1 and spacing < sp_min - core.TOL:
+    if n_pegs > 1 and sp_min is not None and spacing < sp_min - core.TOL:
         warns.append("pegs %.1f mm apart, under %.1f x their diameter"
                      % (spacing, sp_min / d))
     edge_min = trad.get("peg_edge_min", diameter=d)
@@ -136,7 +136,8 @@ def drawbore_pegs(t, m, lay, p, tenon_end_plane, trad=None):
             if to_end < r + core.TOL:
                 raise ValueError("peg hole %.1f mm from the face breaks out of the "
                                  "end of the %.1f mm tenon" % (dist, lay.tenon_length))
-            if to_end < relish_min - core.TOL and not any('relish' in w for w in warns):
+            if relish_min is not None and to_end < relish_min - core.TOL \
+                    and not any('relish' in w for w in warns):
                 warns.append("peg relish %.1f mm is less than %.1f (%g x peg diameter)"
                              % (to_end, relish_min, relish_min / d))
         hole = through_peg(m, c, y, r)

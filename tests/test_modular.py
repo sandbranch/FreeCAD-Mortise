@@ -23,7 +23,7 @@ def mf(a, b, w=S, h=S, roll=0.0):
 # ------------------------------------------------------------- tradition
 def test_mitchell_rules():
     t = traditions.MITCHELL
-    assert traditions.TRADITIONS[-1] is t
+    assert t in traditions.TRADITIONS   # appended: stored enum values keep their meaning
     assert close(t.get("tenon_thickness", width=S), S / 3)            # Fig 6-3
     assert close(t.get("peg_diameter", thickness=S / 3), 0.625 * I)   # p110
     assert t.get("drawbore_offset") == 0.0                             # p98

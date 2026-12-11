@@ -122,7 +122,7 @@ class BridleScarf(JointType):
             cb.subs.append(tool)
             pegs.append(core.Cyl(f.pt(x, -hk / 2, cc), f.pt(x, hk / 2, cc), r))
         sp_min = trad.get("peg_spacing_min", diameter=dia)
-        if n_pegs > 1 and L / (n_pegs + 1) < sp_min - core.TOL:
+        if n_pegs > 1 and sp_min is not None and L / (n_pegs + 1) < sp_min - core.TOL:
             warns.append("pegs are %.1f mm apart along the splice, under %g x their "
                          "diameter" % (L / (n_pegs + 1), sp_min / dia))
         ca.cut_noun = cb.cut_noun = "scarf"

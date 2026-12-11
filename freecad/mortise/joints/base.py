@@ -270,7 +270,9 @@ PROPS = (
     Prop("SeatInLap", "bool", "Housing",
          "Trenched housing: the housed member is halved over another one here "
          "(a ridge seated in the apex of halved principal rafters), so the "
-         "housing may overlap that half lap; the overlap is not reported", False),
+         "housing may overlap that half lap; the overlap is not reported. Housed "
+         "end: the pocket lies in the peak joint of a rafter pair (a ridge pole)",
+         False),
 )
 PROP = {p.name: p for p in PROPS}
 

@@ -3019,3 +3019,74 @@ absolute bound of 1e-6. Floating point noise from the rerun booleans, not
 a change in geometry; both suites now compare relative to the volume
 (1e-12) and print the worst value. Verified with the 1.1.4 AppImage run
 locally (extracted into the scratchpad): both suites pass.
+
+### Step 4, piece 32 (2026-12-11): New England cape (Elliott and Wallas)
+
+Source read first, rows in `docs/cape-sources.md`: Stewart Elliott and
+Eugenie Wallas, *The Timber Framing Book* (Housesmiths Press 1977; PDF =
+printed + 12 for about pp26-75, printed + 11 from p84, checked on the
+page headers). The cape pages pp136-143 were read in the text layer and
+the plan drawings looked at; the joinery chapters for the rules.
+Found: p34's text says a tenon is "3 inches (2"+2")" narrower, while its
+own examples (a 3 in. tenon in a 7 in. timber) are 4 in. narrower; the
+examples are used. The p142 OCR reads the plates "7 x 6", the same page
+orders them with the posts and girts as 7 x 9.
+
+**Tradition** `traditions.NEW_ENGLAND` (appended): tenon width - 4 in.
+from 6 in. up, else a third; full width; blind half the room; pegs a
+third of the tenon, no drawbore; no drying checks (green pine); its own
+`hd_*` (haunched dovetail, Z = T / 6, p29) and `pocket_*` / `seat_*`
+(the plain L-shaped joist lap, p39) values. The legacy snapshot reminder
+fired on the Tradition enum: additions only, no legacy step, snapshot
+updated.
+
+**Joints.** New `EndHousing` (`joints/end_housing.py`): the entering
+member's body clipped to the receiver's four long faces is the pocket,
+nothing is trimmed (purlins and the ridge pole into the rafters, the
+shed's 4x4x2 pockets, p154). Its tool grows only faces flush with or
+outside a *parallel* face of the receiver: a first version grew every
+face the receiver's nominal body did not reach past, and the FreeCAD
+bookkeeping found it cutting 1 mm into the fork cheeks at a rafter peak
+(9.76e3 mm^3 per rafter at 10 / 12; the cheeks are an add the joint
+cannot see). `SeatInLap` on it skips the overlap with the peak's
+tongue and fork. `DropInPocket` with SeatReturn 0 is the plain L-shaped
+half lap (no taper; own summary). `HousedDovetail` may come through the
+receiving timber (one prism tool; refused only past it). `MortiseTenon`,
+`BraceTenon`, `CompoundBrace`, `BridleScarf` accept a tradition that
+answers None for the relish and spacing minimums.
+
+**Generator** `cape.py` (`cape_frame(values, ridge)`,
+`features.make_cape`, command Mortise > Cape..., `CapePanel`): see the
+module docstring. 143 timbers, 281 joints, 45 pegs at the defaults; the
+book's orders match (20 second floor joists of 13 ft, 16 braces, 5
+collars, 32 purlins + 4 ridge pieces = its 36 of 4 x 4, rafters 18 ft 5
+in. on the top line; first floor joists 24 + 10 against the book's 24 +
+9). Refused: a ridge pole off 12 / 12 (a square pole corner up fits only
+there; p103 cuts its top to the pitch, not built), a collar lap meeting a
+purlin pocket (found by the sweep at a 24 ft width and 3 ft purlin
+spacing), bays too short for the braces, a collar above the rafters'
+meeting, pockets meeting in a rafter.
+
+**Verification (2026-12-11, Flatpak FreeCAD 26.3.0):** pytest
+`tests/test_cape.py` (tradition rules; housed end volume and refusals;
+plain joist lap; through dovetail and its refusal; 24 layouts with zero
+plan errors, conflicts and warnings; counts after the order; geometry:
+purlin tops on the rafter top line, ridge corner in the peak, braces'
+long points sqrt(8) ft from the corner, everything flush outside, collar
+7 ft over the deck, rafter top line 18 ft 5 in.; joint sizes; 9 refusals;
+IFC roles, `summer` added as IfcBeam BEAM). `run_freecad_tests.sh cape`
+(new, in CI with its BTLx file validated): F defaults and five sheet
+edits (post height, chimney bay, collar height, length, purlin pocket), N
+no ridge and pitch 10 and 14: clean recompute, Members where the layout
+puts them, valid single solids, zero interference between any two
+timbers, no warnings, bookkeeping (worst 1.6e-6 mm^3), pegs in their
+holes; corner post 95 in. with its tenons out of 8 ft stock, collar 7 ft
+over the deck, the summer's dovetail through the girt on the OCCT shapes;
+E cut list (45 pegs), BTLx, IFC (8 IfcColumn, 54 joists, validate clean);
+R save, reopen, undo, redo (relative 1e-12). GUI: the command builds a
+pitch 10 cape without the ridge from its panel in one undo step, every
+joint New England; the Joint command's offers include Housed end.
+
+**Open:** sill and plate splices (p40), the two small tenons over a
+corner post (p44), the collar's half dovetail, rafter to purlin braces
+(p55), the ridge top cut to the pitch (p103), decks, chimney, stairs.

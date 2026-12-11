@@ -588,32 +588,47 @@ class DropInPocket(JointType):
         xe = R - gap
         end_plane = core.Plane(f.pt(xe, 0.0, 0.0), d)
         band = f.box(-relief, xe, -Hj / 2, yb, -Wj / 2, Wj / 2)
-        taper = prism(f, [(-relief, yb), (-relief, -Hj / 2), (-relief - ret, -Hj / 2)],
-                      -Wj / 2, Wj / 2)
-        k = (Hj - P) / ret
-        x_ext = -relief - ret - TOOL / max(k, 1e-9)
         tools = [f.box(-relief, xe + TOOL, -Hj / 2 - TOOL, yb, -Wj / 2 - TOOL,
-                       Wj / 2 + TOOL),
-                 # the slope on the region's own line (see StepLap)
-                 prism(f, [(-relief, yb), (-relief + TOOL, yb),
-                           (-relief + TOOL, -Hj / 2 - TOOL), (x_ext, -Hj / 2 - TOOL)],
-                       -Wj / 2 - TOOL, Wj / 2 + TOOL)]
+                       Wj / 2 + TOOL)]
+        if ret > core.TOL:
+            taper = prism(f, [(-relief, yb), (-relief, -Hj / 2),
+                              (-relief - ret, -Hj / 2)], -Wj / 2, Wj / 2)
+            k = (Hj - P) / ret
+            x_ext = -relief - ret - TOOL / max(k, 1e-9)
+            # the slope on the region's own line (see StepLap)
+            tools.append(prism(f, [(-relief, yb), (-relief + TOOL, yb),
+                                   (-relief + TOOL, -Hj / 2 - TOOL),
+                                   (x_ext, -Hj / 2 - TOOL)],
+                               -Wj / 2 - TOOL, Wj / 2 + TOOL))
+        else:
+            # a plain L-shaped half lap: the end reduced square to the face
+            # (Elliott and Wallas p39); the band's tool runs out of the
+            # underside and back past the shoulder line only if relieved
+            taper = None
         far = a.start if (conn is None or conn.a_end) else a.end
         if (c - far).dot(tdir) < relief + ret + core.TOL:
             raise ValueError("the joist is too short for its reduced end")
         held = f.box(0.0, xe, yb, min(Hj / 2, y_hi), -Wj / 2, Wj / 2)
         under = f.box(0.0, xe, max(-Hj / 2, y_lo), yb, -Wj / 2, Wj / 2)
         cut_a = core.MemberCut(end=conn.a_end if conn else None, end_plane=end_plane,
-                               subs=tools, regions=[band, taper], intrusions=[under],
+                               subs=tools, regions=[band] + ([taper] if taper else []),
+                               intrusions=[under],
                                add_noun="joist end", cut_noun="reduced end")
         cut_b = core.MemberCut(subs=[p_tool], regions=[pocket], intrusions=[held],
                                add_noun="joist end", cut_noun="joist pocket")
-        summary = ("Drop-in pocket %.1f deep, %.1f into the sill; joist end reduced to "
-                   "%.1f, %.1f short of the back, run %.1f past the face and back to "
-                   "full depth over %.1f" % (y_hi - yb, R, P, gap, relief, ret))
+        if taper is None and relief <= core.TOL:
+            summary = ("Half lap pocket %.1f deep, %.1f into the receiving timber; "
+                       "joist end lapped to %.1f, square shoulder at the face%s"
+                       % (y_hi - yb, R, P, (", %.1f short of the back" % gap)
+                          if gap > core.TOL else ""))
+        else:
+            summary = ("Drop-in pocket %.1f deep, %.1f into the sill; joist end reduced "
+                       "to %.1f, %.1f short of the back, run %.1f past the face and back "
+                       "to full depth over %.1f" % (y_hi - yb, R, P, gap, relief, ret))
         return JointResult(self.NAME, conn.kind if conn else "", (cut_a, cut_b),
                            display=[pocket], summary=summary,
                            expected={"pocket": pocket.volume(), "held": held.volume(),
-                                     "band": band.volume(), "taper": taper.volume(),
+                                     "band": band.volume(),
+                                     "taper": taper.volume() if taper else 0.0,
                                      "gap": gap * Wj * (min(Hj / 2, y_hi) - yb)},
                            detail={"frame": f, "reduced": yb, "reach": R})

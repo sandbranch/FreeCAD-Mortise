@@ -1005,6 +1005,55 @@ class ReciprocalPanel(FramePanel):
         return True
 
 
+class CapePanel(FramePanel):
+    """New England cape generator (cape.py, Elliott and Wallas pp136-143):
+    the house size, posts, pitch and spacings; OK builds it in one undo
+    step."""
+
+    def __init__(self, doc):
+        global ACTIVE
+        from . import cape
+        self.doc = doc
+        self.form = QtGui.QWidget()
+        self.form.setWindowTitle("Cape")
+        lay = QtGui.QFormLayout(self.form)
+        self.fields = {}
+        for name in ("Length", "Width", "ChimneyBay", "PostHeight", "RafterSpacing",
+                     "PurlinSpacing", "CollarHeight"):
+            sp = _spin(cape.DEFAULTS[name], 1.0)
+            lay.addRow(name, sp)
+            self.fields[name] = sp
+        self.pitch = _spin(cape.DEFAULTS["Pitch"], 2.0, 24.0, suffix="")
+        lay.addRow("Pitch (rise in 12)", self.pitch)
+        self.ridge = QtGui.QCheckBox("Ridge pole between the rafter pairs")
+        self.ridge.setChecked(True)
+        lay.addRow(self.ridge)
+        note = QtGui.QLabel("Stewart Elliott and Eugenie Wallas, The Timber Framing "
+                            "Book: a 26 x 32 ft cape with a central chimney bay, "
+                            "summers, principal rafters on 8 ft centres and purlins "
+                            "(pp136-143). Sizes in mm; all stay editable in the "
+                            "frame's parameter spreadsheet.")
+        note.setWordWrap(True)
+        lay.addRow(note)
+        self.result = None
+        ACTIVE = self
+
+    def build(self):
+        vals = {k: sp.value() for k, sp in self.fields.items()}
+        vals["Pitch"] = self.pitch.value()
+        self.doc.openTransaction("Cape")
+        try:
+            self.result = features.make_cape(self.doc, values=vals,
+                                             ridge=self.ridge.isChecked())
+        except ValueError as e:
+            self.doc.abortTransaction()
+            App.Console.PrintWarning("Mortise: %s\n" % e)
+            return False
+        self.doc.commitTransaction()
+        self.doc.recompute()
+        return True
+
+
 class ModularPanel(FramePanel):
     """Modular post and beam frame generator (modular_frame.py, Mitchell's
     grid plan): grid modules each way and the main sizes; OK builds the
@@ -1085,6 +1134,15 @@ def show_english_barn_panel(doc=None):
 def show_reciprocal_panel(doc=None):
     doc = doc or App.ActiveDocument or App.newDocument()
     p = ReciprocalPanel(doc)
+    if Gui.Control.activeDialog():
+        Gui.Control.closeDialog()
+    Gui.Control.showDialog(p)
+    return p
+
+
+def show_cape_panel(doc=None):
+    doc = doc or App.ActiveDocument or App.newDocument()
+    p = CapePanel(doc)
     if Gui.Control.activeDialog():
         Gui.Control.closeDialog()
     Gui.Control.showDialog(p)

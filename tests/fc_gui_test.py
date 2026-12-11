@@ -312,6 +312,7 @@ def run():
     run_english_barn(chk)
     run_dutch_barn(chk)
     run_reciprocal(chk)
+    run_cape(chk)
     run_hodgson(chk)
     run_modular(chk)
     guard.stop()
@@ -361,7 +362,7 @@ def run_joints(chk):
                            "Cog", "LappedDovetail", "NotchedLap", "CompoundBrace",
                            "Birdsmouth", "Trench", "WedgedHalfDovetail", "StepLap",
                            "DropInPocket", "HousedDovetail", "DovetailHalfLap",
-                           "DovetailBraceLap"],
+                           "DovetailBraceLap", "EndHousing"],
         "end to side offers %s" % p.type_names())
     chk(j.TenonMember == beam.Member, "the beam (end) was made the tenon member")
     chk("end to side" in p.kind.text(), "panel names the topology: %s" % p.kind.text())
@@ -398,7 +399,7 @@ def run_joints(chk):
     Gui.runCommand("Mortise_Joint")
     p = taskpanels.ACTIVE
     chk(p.type_names() == ["HalfLap", "Cog", "LappedDovetail", "Birdsmouth", "Trench",
-                         "Butt", "StepLap"]
+                         "Butt", "StepLap", "EndHousing"]
         and p.joint.JointType == "HalfLap",
         "crossing offers %s, a level crossing picks the half lap" % p.type_names())
     chk("cross lap" in p.status.text().lower(), "status: %s" % p.status.text())
@@ -408,7 +409,8 @@ def run_joints(chk):
     select(la, lb)
     Gui.runCommand("Mortise_Joint")
     p = taskpanels.ACTIVE
-    chk(p.type_names() == ["HalfLap", "Butt", "TongueFork"], "corner offers only %s" % p.type_names())
+    chk(p.type_names() == ["HalfLap", "Butt", "TongueFork", "EndHousing"],
+        "corner offers only %s" % p.type_names())
     p.checks["LapFlip"].setChecked(True)
     Gui.updateGui()
     chk(p.joint.LapFlip and p.joint.Variant == "end lap", "end lap, flipped")
@@ -1184,6 +1186,53 @@ def run_reciprocal(chk):
     doc.recompute()
     chk(not [o for o in doc.Objects if features.is_type(o, features.Timber)],
         "undo removes the roof")
+    App.closeDocument(doc.Name)
+
+
+def run_cape(chk):
+    """Cape: the command builds Elliott and Wallas's cape from its panel in
+    one undo step (pitch 10 without the ridge pole, posts 90 in.), every
+    joint New England whatever the document default; undo removes it."""
+    import FreeCAD as App
+    import FreeCADGui as Gui
+
+    from freecad.mortise import features, taskpanels, traditions
+
+    log("\n== Cape command")
+    doc = App.newDocument("MortiseGuiCape")
+    doc.UndoMode = 1
+    n0 = len(doc.UndoNames)
+    chk(Gui.Command.get("Mortise_Cape").isActive(), "cape command active")
+    Gui.runCommand("Mortise_Cape")
+    Gui.updateGui()
+    cp = taskpanels.ACTIVE
+    chk(isinstance(cp, taskpanels.CapePanel), "cape panel shown")
+    cp.pitch.setValue(10.0)
+    cp.ridge.setChecked(False)
+    cp.fields["PostHeight"].setValue(90 * 25.4)
+    cp.accept()
+    Gui.updateGui()
+    chk(taskpanels.ACTIVE is None, "panel closed")
+    ts = [o for o in doc.Objects if features.is_type(o, features.Timber)]
+    chk(len(ts) == 139 and not any(t.Label.startswith("Ridge") for t in ts),
+        "139 timbers, no ridge pole: %d" % len(ts))
+    chk(doc.UndoNames[0] == "Cape" and len(doc.UndoNames) == n0 + 1,
+        "one undo step: %s" % doc.UndoNames[:2])
+    chk(fc.recompute(log, doc, "cape gui"), "clean")
+    m = doc.getObject("PostF1").Member
+    chk(abs((m.End - m.Start).Length - 90 * 25.4) < 1e-6, "post height from the panel")
+    m = doc.getObject("Rafter1F").Member
+    d = m.End - m.Start
+    chk(abs(d.z / d.y - 10.0 / 12.0) < 1e-9, "pitch 10 in 12 from the panel")
+    chk(not [t.Label for t in ts if t.Warnings], "no warnings %s"
+        % [(t.Label, list(t.Warnings)) for t in ts if t.Warnings][:3])
+    js = [o for o in doc.Objects if features.is_type(o, features.Joint)]
+    chk(all(j.Tradition == traditions.NEW_ENGLAND.name for j in js),
+        "every joint New England, whatever the document default")
+    doc.undo()
+    doc.recompute()
+    chk(not [o for o in doc.Objects if features.is_type(o, features.Timber)],
+        "undo removes the frame")
     App.closeDocument(doc.Name)
 
 

@@ -230,7 +230,8 @@ class CompoundBrace(JointType):
             edge_min = trad.get("peg_edge_min", diameter=d)
             relish_min = trad.get("peg_relish_min", diameter=d)
             sp_min = trad.get("peg_spacing_min", diameter=d)
-            if n_pegs > 1 and span / (n_pegs + 1) < sp_min - core.TOL:
+            if n_pegs > 1 and sp_min is not None \
+                    and span / (n_pegs + 1) < sp_min - core.TOL:
                 warns.append("pegs %.1f mm apart, under %.1f x their diameter"
                              % (span / (n_pegs + 1), sp_min / d))
             if edge_min is not None and dist - r < edge_min - core.TOL:

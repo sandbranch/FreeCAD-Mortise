@@ -71,6 +71,7 @@ ROLE_CLASS = {
     "koyazuka": ("IfcMember", "POST"),
     # American square rule frame (Beemer core frame)
     "joist": ("IfcBeam", "JOIST"),
+    "summer": ("IfcBeam", "BEAM"),
     "doorpost": ("IfcMember", "STUD"),
     # English barn (piece 28): a short post on a tie under the purlin plate
     "purlinpost": ("IfcMember", "POST"),

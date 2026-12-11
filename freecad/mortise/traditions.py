@@ -609,7 +609,91 @@ MITCHELL = Tradition(
     ))
 
 
-TRADITIONS = (TRADA, PLACEHOLDER, HOLZER, JAPANESE, AMERICAN, MITCHELL)
+# --------------------------------------------------- New England (Elliott)
+NEW_ENGLAND = Tradition(
+    "New England (Elliott and Wallas)",
+    "Stewart Elliott and Eugenie Wallas, The Timber Framing Book, Housesmiths Press "
+    "1977, ISBN 0-916236-01-3",
+    {
+        "tenon_thickness": Rule(lambda width, **_: width - 4.0 * INCH
+                                if width >= 6.0 * INCH - core.TOL else width / 3,
+                                SOURCED, "the framing square's 2 in. blade laid in from "
+                                "each edge: a 7 x 7 post gets a 3 in. tenon, a 6 x 8 a 4 "
+                                "in. one, p34; the traditional third (2 in. from a 6 in. "
+                                "timber, p32) for timbers under 6 in., where the two "
+                                "agree"),
+        "tenon_width": Rule(lambda height, **_: height, SOURCED,
+                            "full-width tenons for the major posts into sills, girts and "
+                            "plates and for rafters at the ridge, p31 (a central tenon, "
+                            "shouldered all round, for intermediate posts and studs: set "
+                            "on the joint)"),
+        "blind_length": Rule(lambda available, clearance=0.0, **_: available / 2,
+                             SOURCED, "the tenon half the width of the timber it enters: "
+                             "4 in. into a 6 x 8 sill, p31"),
+        "peg_diameter": Rule(lambda thickness, length=0.0, **_: length / 3
+                             if length > core.TOL else thickness / 2, SOURCED,
+                             "a third of the tenon's length: a 3 in. tenon takes a 1 in. "
+                             "peg, a 2 in. one a 5/8 in. pin, p60 (half the thickness "
+                             "where the length is not known: chosen)"),
+        "peg_distance": Rule(lambda diameter, **_: 1.5 * diameter, CHOSEN,
+                             "the book gives no peg position; 1.5 D from the shoulder "
+                             "puts the peg in the middle of a tenon three pegs long"),
+        "peg_edge_min": Rule(const(None), CHOSEN, "no edge distance in the book"),
+        "peg_relish_min": Rule(const(None), CHOSEN,
+                               "no relish rule in the book (a peg a third of the tenon "
+                               "in its middle leaves one diameter)"),
+        "peg_spacing_min": Rule(const(None), CHOSEN, "no peg spacing in the book"),
+        "drawbore_offset": Rule(const(0.0), SOURCED,
+                                "no drawbore: square oak pegs knocked to a rough octagon "
+                                "are driven into round holes bored a hair smaller, p61"),
+        "cross_grain_shrinkage": Rule(const(None), CHOSEN,
+                                      "no drying check: the book frames green pine (p10) "
+                                      "and gives no figure"),
+        # the dovetail of a summer into a girt (or a girt into a sill): a
+        # haunched half lap with the dovetail on top, pp46-49
+        "hd_housing_length": Rule(const(1.5 * INCH), SOURCED,
+                                  "the haunch 1 1/2 to 2 in., pp28, 46-47"),
+        "hd_housing_shoulder": Rule(const(0.0), SOURCED,
+                                    "the haunch is the whole timber beyond the shoulder "
+                                    "let in, p28"),
+        "hd_dovetail_length": Rule(lambda depth, **_: depth - 1.5 * INCH, SOURCED,
+                                   "the tenon the receiving timber's width less the "
+                                   "haunch (5 1/2 in. into a 7 x 9 girt), p46; through"),
+        "hd_neck": Rule(lambda width, **_: width / 6, SOURCED,
+                        "the dovetail flares a sixth of the summer's width each side "
+                        "(Z = T / 6: 2 in. on a 12 in. summer), p29"),
+        "hd_housing_height": Rule(lambda depth, **_: depth / 2, SOURCED,
+                                  "the lap half the summer's depth, p47 figure"),
+        "hd_dovetail_height": Rule(lambda housing, **_: housing, SOURCED,
+                                   "the dovetail on the top of the half lap, p46"),
+        # joists: the L-shaped half lap ("L-shaped tenon"), p39
+        "pocket_depth": Rule(lambda depth, **_: depth / 2, SOURCED,
+                             "a joist's end lapped to half its depth, p39"),
+        "pocket_reach": Rule(lambda depth, **_: depth / 2, SOURCED,
+                             "the lap half the thickness of the receiving timber, p39 (3 "
+                             "in., not 4, into an 8 x 12 summer fed from both sides, "
+                             "p41: set on the joint)"),
+        "pocket_gap": Rule(const(0.0), CHOSEN, "no gap at the end of the lap given"),
+        "seat_relief": Rule(const(0.0), SOURCED,
+                            "the joist reduced square from the face of the receiving "
+                            "timber, p39 figure"),
+        "seat_return": Rule(const(0.0), SOURCED,
+                            "no tapered return: the lap's shoulder is square, p39 "
+                            "figure"),
+    },
+    base=PLACEHOLDER,
+    notes=(
+        "Girts 1 to 2 in. deeper than the summer; 1 to 2 in. of wood left under "
+        "any joist pocket, p29, p139.",
+        "Joists from both sides of one timber: the mortises at least 6 in. apart "
+        "(a 3 in. tenon, not 4, into an 8 x 12 summer), p41.",
+        "Braces about half the post long at 45 deg, opposing, in the top third of "
+        "the post, p55.",
+    ))
+
+
+TRADITIONS = (TRADA, PLACEHOLDER, HOLZER, JAPANESE, AMERICAN, MITCHELL,
+              NEW_ENGLAND)
 BY_NAME = {t.name: t for t in TRADITIONS}
 NAMES = tuple(t.name for t in TRADITIONS)
 DEFAULT = TRADA.name          # new joints (David, 2026-11-28: TRADA for now)

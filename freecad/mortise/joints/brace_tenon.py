@@ -148,7 +148,8 @@ class BraceTenon(JointType):
             edge_min = trad.get("peg_edge_min", diameter=d)
             relish_min = trad.get("peg_relish_min", diameter=d)
             sp_min = trad.get("peg_spacing_min", diameter=d)
-            if n_pegs > 1 and span / (n_pegs + 1) < sp_min - core.TOL:
+            if n_pegs > 1 and sp_min is not None \
+                    and span / (n_pegs + 1) < sp_min - core.TOL:
                 warns.append("pegs %.1f mm apart, under %.1f x their diameter"
                              % (span / (n_pegs + 1), sp_min / d))
             if edge_min is not None and dist - r < edge_min - core.TOL:
@@ -173,8 +174,10 @@ class BraceTenon(JointType):
                     # the shoulder side of the tenon hole is 3 mm short of
                     # the face distance by design (drawbore); the face
                     # itself is checked in the mortise member above
-                    lim = (relish_min - r if what == "the tenon end" else
-                           None if what == "the shoulder" else edge_min)
+                    if what == "the tenon end":
+                        lim = None if relish_min is None else relish_min - r
+                    else:
+                        lim = None if what == "the shoulder" else edge_min
                     if lim is not None and dd - r < lim - core.TOL:
                         msg = ("peg relish %.1f mm is less than %.1f" % (dd, relish_min)
                                if what == "the tenon end" else

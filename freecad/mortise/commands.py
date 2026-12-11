@@ -369,6 +369,22 @@ class ReciprocalCommand:
         taskpanels.show_reciprocal_panel()
 
 
+class CapeCommand:
+    def GetResources(self):
+        return {"Pixmap": features.icon("timber"),
+                "MenuText": "Cape...",
+                "ToolTip": "Generate the New England cape of Elliott and Wallas: "
+                           "chimney girts, summers, joists, braced posts, principal "
+                           "rafters, collars and purlins, all driven by a parameter "
+                           "spreadsheet"}
+
+    def IsActive(self):
+        return not Gui.Control.activeDialog()
+
+    def Activated(self):
+        taskpanels.show_cape_panel()
+
+
 class ModularFrameCommand:
     def GetResources(self):
         return {"Pixmap": features.icon("timber"),
@@ -557,6 +573,7 @@ Gui.addCommand("Mortise_SquareRule", SquareRuleCommand())
 Gui.addCommand("Mortise_EnglishBarn", EnglishBarnCommand())
 Gui.addCommand("Mortise_DutchBarn", DutchBarnCommand())
 Gui.addCommand("Mortise_Reciprocal", ReciprocalCommand())
+Gui.addCommand("Mortise_Cape", CapeCommand())
 Gui.addCommand("Mortise_ModularFrame", ModularFrameCommand())
 Gui.addCommand("Mortise_AssemblyOrder", AssemblyOrderCommand())
 Gui.addCommand("Mortise_Joint", JointCommand())
@@ -571,6 +588,7 @@ MENU = TOOLBAR + ["Separator", "Mortise_BoxFrame", "Mortise_CruckFrame",
                   "Mortise_GermanRoof",
                   "Mortise_Wagoya", "Mortise_SquareRule", "Mortise_EnglishBarn",
                   "Mortise_DutchBarn", "Mortise_Reciprocal", "Mortise_ModularFrame",
+                  "Mortise_Cape",
                   "Separator", "Mortise_CutList", "Mortise_AssemblyOrder",
                   "Mortise_Report", "Mortise_ShopDrawings", "Mortise_ExportBTLx",
                   "Mortise_ExportIFC",
