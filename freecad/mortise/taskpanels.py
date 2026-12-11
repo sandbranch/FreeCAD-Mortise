@@ -654,10 +654,10 @@ class EditFramePanel:
         play = QtGui.QFormLayout(parts)
         have = {b["block"]: b for b in self.recipe.blocks}
         self.parts = {}
-        for cls in framing.blocks_of(self.recipe.family):
+        for cls in framing.parts(self.recipe):
             if cls.KIND in ("bent", "roof"):
                 continue
-            chk = QtGui.QCheckBox(cls.LABEL)
+            chk = QtGui.QCheckBox(_part_label(cls, self.recipe))
             chk.setChecked(cls.NAME in have)
             play.addRow(chk)
             opts = {}
@@ -669,7 +669,7 @@ class EditFramePanel:
             self.parts[cls.NAME] = (chk, opts)
         self.roof = QtGui.QComboBox()
         self.roof_items = [("None", None, {})]
-        for cls in framing.blocks_of(self.recipe.family, "roof"):
+        for cls in framing.parts(self.recipe, "roof"):
             if cls.OPTIONS:
                 (name, allowed), = cls.OPTIONS.items()
                 for v in allowed:
@@ -695,7 +695,7 @@ class EditFramePanel:
     # ------------------------------------------------------------ lines
     def _bents(self):
         from . import framing
-        return [c for c in framing.blocks_of(self.recipe.family, "bent")]
+        return framing.parts(self.recipe, "bent")
 
     def _fill_lines(self):
         while self.lines_lay.count():
@@ -707,7 +707,7 @@ class EditFramePanel:
         for i, spec in enumerate(self.line_specs):
             self.lines_lay.addWidget(QtGui.QLabel("Line %d" % i), i, 0)
             combo = QtGui.QComboBox()
-            combo.addItems([c.LABEL for c in bents] + ["(nothing)"])
+            combo.addItems([_part_label(c, self.recipe) for c in bents] + ["(nothing)"])
             name = (spec or {}).get("bent")
             idx = [c.NAME for c in bents].index(name) if name in [c.NAME for c in bents] \
                 else len(bents)
@@ -828,6 +828,95 @@ class EditFramePanel:
         if Gui.ActiveDocument is not None:
             Gui.ActiveDocument.resetEdit()
         return True
+
+
+def _part_label(cls, recipe):
+    """A part's label, with its family when it comes from another one."""
+    from . import framing
+    if cls.FAMILY == recipe.family:
+        return cls.LABEL
+    return "%s (%s)" % (cls.LABEL, framing.FAMILIES[cls.FAMILY].LABEL.split(" (")[0].lower())
+
+
+class NewFramePanel:
+    """Start a frame from the example library: pick an example, the number
+    of bays, OK makes it as a Frame (one undo step "New frame"). Every part
+    stays changeable afterwards in Edit frame."""
+
+    def __init__(self, doc):
+        global ACTIVE
+        from .framing import library
+        self.doc = doc
+        self.examples = library.EXAMPLES
+        self.form = QtGui.QWidget()
+        self.form.setWindowTitle("New frame")
+        lay = QtGui.QVBoxLayout(self.form)
+        lay.addWidget(QtGui.QLabel("Start from an example; change any part of it later "
+                                   "with Edit frame."))
+        self.list = QtGui.QListWidget()
+        self.list.addItems([e.title for e in self.examples])
+        lay.addWidget(self.list)
+        self.about = QtGui.QLabel("")
+        self.about.setWordWrap(True)
+        lay.addWidget(self.about)
+        row = QtGui.QFormLayout()
+        self.bays = QtGui.QSpinBox()
+        self.bays.setRange(1, 30)
+        row.addRow("Bays", self.bays)
+        lay.addLayout(row)
+        self.list.currentRowChanged.connect(self._picked)
+        self.list.setCurrentRow(0)
+        self.result = None
+        ACTIVE = self
+
+    def _picked(self, k):
+        e = self.examples[k]
+        self.about.setText("%s\nSource: %s" % (e.about, e.source))
+        self.bays.setValue(e.bays)
+
+    def example(self):
+        return self.examples[self.list.currentRow()]
+
+    def getStandardButtons(self):
+        return QtGui.QDialogButtonBox.Ok | QtGui.QDialogButtonBox.Cancel
+
+    def build(self):
+        from . import frameobj
+        e = self.example()
+        self.doc.openTransaction("New frame")
+        try:
+            self.result = frameobj.make_frame(self.doc, e.recipe(self.bays.value()),
+                                              e.values or None, e.title)
+        except ValueError as err:
+            self.doc.abortTransaction()
+            App.Console.PrintWarning("Mortise: %s\n" % err)
+            return False
+        self.doc.commitTransaction()
+        self.doc.recompute()
+        return True
+
+    def accept(self):
+        global ACTIVE
+        ok = self.build()
+        if ok:
+            ACTIVE = None
+            Gui.Control.closeDialog()
+        return ok
+
+    def reject(self):
+        global ACTIVE
+        ACTIVE = None
+        Gui.Control.closeDialog()
+        return True
+
+
+def show_new_frame_panel(doc=None):
+    doc = doc or App.ActiveDocument or App.newDocument()
+    p = NewFramePanel(doc)
+    if Gui.Control.activeDialog():
+        Gui.Control.closeDialog()
+    Gui.Control.showDialog(p)
+    return p
 
 
 def _option_widget(allowed, value, label=""):

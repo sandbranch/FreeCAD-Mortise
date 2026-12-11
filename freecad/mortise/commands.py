@@ -251,6 +251,21 @@ class BoxFrameCommand:
         taskpanels.show_frame_panel()
 
 
+class NewFrameCommand:
+    def GetResources(self):
+        return {"Pixmap": features.icon("timber"),
+                "MenuText": "New frame...",
+                "ToolTip": "Start a frame from the example library (box frames, cruck "
+                           "houses and halls, a cruck house with timber-framed gables, "
+                           "a Dutch barn); change any part of it later with Edit frame"}
+
+    def IsActive(self):
+        return not Gui.Control.activeDialog()
+
+    def Activated(self):
+        taskpanels.show_new_frame_panel()
+
+
 class EditFrameCommand:
     def GetResources(self):
         return {"Pixmap": features.icon("timber"),
@@ -617,6 +632,7 @@ Gui.addCommand("Mortise_Report", ReportCommand())
 Gui.addCommand("Mortise_BoxFrame", BoxFrameCommand())
 Gui.addCommand("Mortise_CruckFrame", CruckFrameCommand())
 Gui.addCommand("Mortise_EditFrame", EditFrameCommand())
+Gui.addCommand("Mortise_NewFrame", NewFrameCommand())
 Gui.addCommand("Mortise_GermanRoof", GermanRoofCommand())
 Gui.addCommand("Mortise_Wagoya", WagoyaCommand())
 Gui.addCommand("Mortise_ChineseHall", ChineseHallCommand())
@@ -634,9 +650,10 @@ Gui.addCommand("Mortise_RepairLinks", RepairLinksCommand())
 Gui.addCommand("Mortise_Tradition", TraditionCommand())
 Gui.addCommand("Mortise_TyingJoint", TyingJointCommand())
 
-TOOLBAR = ["Mortise_NewTimber", "Mortise_Joint", "Mortise_MortiseTenon", "Mortise_EditFrame",
+TOOLBAR = ["Mortise_NewTimber", "Mortise_Joint", "Mortise_MortiseTenon", "Mortise_NewFrame",
+           "Mortise_EditFrame",
            "Mortise_TyingJoint"]
-MENU = TOOLBAR + ["Separator", "Mortise_EditFrame", "Separator", "Mortise_BoxFrame", "Mortise_CruckFrame",
+MENU = TOOLBAR + ["Separator", "Mortise_BoxFrame", "Mortise_CruckFrame",
                   "Mortise_GermanRoof",
                   "Mortise_Wagoya", "Mortise_ChineseHall", "Mortise_Lanna",
                   "Mortise_SquareRule",

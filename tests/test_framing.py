@@ -124,3 +124,106 @@ def test_old_entry_points_are_recipes():
     assert frames.box_frame(1)[0] and crucks.cruck_frame(1)[0] and dutch_barn.dutch_barn(1)[0]
     for name in ("BoxBent", "CruckTruss", "DutchBent"):
         assert framing.BLOCKS[name].PER_LINE and framing.BLOCKS[name].KIND == "bent"
+
+
+# ------------------------------------------------------------ parts of other families
+from freecad.mortise.framing import library  # noqa: E402
+
+
+def gables(bays, inner=False, braces="Curved", **kw):
+    """A cruck frame with box frame bents carrying principal rafters: on
+    the end lines (timber-framed gables, Alcock p97 code T) or, with
+    ``inner``, between cruck gables (Alcock p73)."""
+    r = presets.cruck_frame(bays, braces=braces, **kw)
+    for i in (range(1, bays) if inner else (0, bays)):
+        r.lines[i] = {"bent": "BoxBent", "truss": "Principal rafters"}
+    return r
+
+
+@pytest.mark.parametrize("bays,inner,braces", [(1, False, "Curved"), (2, False, "Straight"),
+                                               (3, False, "None"), (2, True, "Curved"),
+                                               (3, True, "Straight")])
+def test_box_bents_in_a_cruck_frame(bays, inner, braces):
+    r = gables(bays, inner, braces)
+    F, cuts, results, _vals = lay_out(r)
+    assert problems(F, cuts, results) == []
+    box_lines = list(range(1, bays)) if inner else [0, bays]
+    for i in box_lines:
+        assert {"PostA%d" % i, "PostB%d" % i, "Tie%d" % i, "Principal%dA" % i,
+                "Principal%dB" % i} <= set(F)
+        assert "Blade%dA" % i not in F
+    # the purlins lie in trenches of the same depth in principals and blades,
+    # so the principals' backs are in the cruck roof plane
+    depths = {n: r_.results["HousingDepth"] for n, r_ in results.items()
+              if n.startswith("Trench")}
+    assert len(depths) == 2 * (bays + 1)
+    assert max(depths.values()) - min(depths.values()) < 1e-9
+    seats = [r_.results["HousingDepth"] for n, r_ in results.items()
+             if n.startswith("RidgeSeat")]
+    assert max(seats) - min(seats) < 1e-9
+    # the posts stand under the cruck frame's plates
+    for i in box_lines:
+        for s in "AB":
+            post, plate = F["Post%s%d" % (s, i)], [f for n, f in F.items()
+                                                    if n.startswith("Plate" + s)][0]
+            assert abs(post.start.y - plate.start.y) < 1e-9
+    if braces != "None":   # wind braces from the principals as from the blades
+        for i in box_lines:
+            assert any(n.startswith("WindBrace%d" % i) for n in F)
+
+
+def test_wall_braces_from_the_gable_posts():
+    r = gables(2)
+    r.blocks.append({"block": "BoxWallBraces"})
+    F, cuts, results, _vals = lay_out(r)
+    assert problems(F, cuts, results) == []
+    assert sorted(n for n in F if n.startswith("WallBrace")) == [
+        "WallBraceA0R", "WallBraceA2L", "WallBraceB0R", "WallBraceB2L"]
+
+
+def test_parts_that_do_not_fit_are_refused():
+    r = presets.cruck_frame(1, apex="Saddle")
+    r.lines[0] = {"bent": "BoxBent", "truss": "Principal rafters"}
+    with pytest.raises(ValueError, match="built for a crossed apex"):
+        framing.build(r)
+    r = presets.box_frame(1)
+    r.lines[0] = {"bent": "CruckTruss"}
+    with pytest.raises(ValueError, match="cannot go into"):
+        framing.build(r)
+    r = presets.box_frame(1)          # a box frame has no roof plane datum
+    r.lines[0] = {"bent": "BoxBent", "truss": "Principal rafters"}
+    with pytest.raises(ValueError, match="needs the frame's roof"):
+        framing.build(r)
+
+
+def test_parts_library():
+    names = lambda r, k=None: [b.NAME for b in framing.parts(r, k)]  # noqa: E731
+    cr = presets.cruck_frame(2)
+    assert names(cr, "bent") == ["BoxBent", "CruckTruss"]
+    assert "BoxWallBraces" in names(cr) and "BoxRuns" not in names(cr)
+    assert "CruckTruss" not in names(presets.box_frame(1))
+    assert "BoxBent" not in names(presets.dutch_barn(1))   # no plate datum (yet)
+
+
+@pytest.mark.parametrize("key", [e.key for e in library.EXAMPLES])
+def test_every_example_builds_clean(key):
+    e = library.BY_KEY[key]
+    r = e.recipe()
+    assert r.label == e.title and e.source
+    F, cuts, results, _vals = lay_out(r, e.values or None)
+    assert problems(F, cuts, results) == []
+    back = framing.Recipe.from_json(r.to_json())
+    assert back == r
+
+
+def test_a_part_follows_the_frames_tradition():
+    """A box frame bent (no tradition of its own) in a cruck frame takes the
+    cruck frame's, so it is sized as the frame was checked; in a box frame
+    it keeps the document default."""
+    from freecad.mortise import crucks
+    _ms, js, ts = framing.build(gables(1))
+    assert {j.params.get("Tradition") for j in js} == {crucks.TRADITION}
+    assert ts and {t.tradition for t in ts} == {crucks.TRADITION}   # tying joints too
+    _ms, js, ts = framing.build(presets.box_frame(1))
+    assert {j.params.get("Tradition") for j in js} == {None}
+    assert {t.tradition for t in ts} == {None}

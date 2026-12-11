@@ -316,6 +316,7 @@ def run():
     run_chinese(chk)
     run_lanna(chk)
     run_edit_frame(chk)
+    run_new_frame(chk)
     run_hodgson(chk)
     run_modular(chk)
     guard.stop()
@@ -1306,6 +1307,69 @@ def run_edit_frame(chk):
     bb = post.Shape.BoundBox
     chk(abs(bb.Center.x - 14000.0) < 120 and fc.recompute(log, doc, "wing"),
         "a second frame turned and moved by its sheet (%s)" % bb)
+    App.closeDocument(doc.Name)
+
+def run_new_frame(chk):
+    """New frame from the library: the command shows the examples, the
+    cruck house with timber-framed gables is made in one undo step "New
+    frame"; in Edit frame the parts library offers the box frame bent on a
+    cruck line, and line 1 turned into one with principal rafters is
+    rebuilt."""
+    import FreeCAD as App
+    import FreeCADGui as Gui
+
+    from freecad.mortise import features, frameobj, taskpanels
+    from freecad.mortise.framing import library
+
+    log("\n== New frame from the library")
+    doc = App.newDocument("MortiseGuiNewFrame")
+    doc.UndoMode = 1
+    chk(Gui.Command.get("Mortise_NewFrame").isActive(), "New frame command active")
+    Gui.runCommand("Mortise_NewFrame")
+    Gui.updateGui()
+    np_ = taskpanels.ACTIVE
+    chk(isinstance(np_, taskpanels.NewFramePanel), "New frame panel shown")
+    chk(np_.list.count() == len(library.EXAMPLES), "every example listed (%d)"
+        % np_.list.count())
+    k = [e.key for e in library.EXAMPLES].index("cruck-box-gables")
+    np_.list.setCurrentRow(k)
+    Gui.updateGui()
+    chk("Alcock p97" in np_.about.text() and np_.bays.value() == 2,
+        "the example's source and bays shown")
+    n0 = len(doc.UndoNames)
+    np_.accept()
+    Gui.updateGui()
+    chk(taskpanels.ACTIVE is None, "panel closed")
+    fr = frameobj.frames_in(doc)
+    chk(len(fr) == 1 and fr[0].Label == "Cruck house with timber-framed gables",
+        "the example made as a Frame %s" % [f.Label for f in fr])
+    fr = fr[0]
+    chk(doc.UndoNames[0] == "New frame" and len(doc.UndoNames) == n0 + 1,
+        "one undo step: %s" % doc.UndoNames[:2])
+    chk(fc.recompute(log, doc, "new frame"), "clean")
+    ts = [o for o in doc.Objects if features.is_type(o, features.Timber)]
+    chk(not [t.Label for t in ts if t.Warnings], "no warnings")
+    Gui.ActiveDocument.setEdit(fr.Name)
+    Gui.updateGui()
+    ep = taskpanels.ACTIVE
+    chk(isinstance(ep, taskpanels.EditFramePanel), "Edit frame panel shown")
+    combo, _opts = ep.line_rows[1]
+    items = [combo.itemText(i) for i in range(combo.count())]
+    chk("Box frame bent (jowl posts, tie beam) (box frame)" in items
+        and "Cruck truss" in items, "the parts library offers both bents %s" % items)
+    combo.setCurrentIndex(items.index("Box frame bent (jowl posts, tie beam) (box frame)"))
+    Gui.updateGui()
+    _combo, opts = ep.line_rows[1]
+    opts["truss"].setCurrentText("Principal rafters")
+    chk(ep.apply(), "applied: %s" % ep.message.text())
+    chk(fc.recompute(log, doc, "box bent on line 1"), "clean")
+    chk(doc.getObject(fr.Keys["m:Principal1A"].partition("|")[0]) is not None
+        and "m:Blade1A" not in fr.Keys, "line 1 is a box frame bent with principals")
+    ts = [o for o in doc.Objects if features.is_type(o, features.Timber)]
+    chk(not [t.Label for t in ts if t.Warnings], "no warnings %s"
+        % [(t.Label, list(t.Warnings)) for t in ts if t.Warnings][:3])
+    ep.reject()
+    Gui.updateGui()
     App.closeDocument(doc.Name)
 
 def run_chinese(chk):

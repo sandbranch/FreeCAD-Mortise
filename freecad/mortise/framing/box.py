@@ -18,6 +18,11 @@ class BoxFamily(Family):
     TRADITION = None          # the joints keep the document's default tradition
     PARAMS = frames.PARAMS
     OPTIONS = {"braces": frames.BRACES}
+    GIVES = ("ground",)
+
+    @classmethod
+    def datums(cls, ctx):
+        ctx.give("ground", z="0")
 
     @classmethod
     def normalise(cls, recipe):
@@ -79,15 +84,33 @@ class BoxRuns(Block):
     FAMILY = "box"
     KIND = "run"
     OPTIONS = {"sills": (True, False)}
+    GIVES = ("plate", "sill")
 
     def emit(self, ctx, line=None):
         g = ctx.geo["box"]
         for rn, y, _inward, _roll in g["rows"]:
             split(ctx, "Plate" + rn, y, g["plate_z"], p("PlateWidth"), p("PlateHeight"),
                   "plate")
+            ctx.give("plate", rn, run="Plate" + rn, y=y, z=g["plate_z"], w=p("PlateWidth"),
+                     h=p("PlateHeight"))
             if self.opt(ctx, "sills"):
-                split(ctx, "Sill" + rn, y, "-%s / 2" % p("SillHeight"), p("SillWidth"),
-                      p("SillHeight"), "sill")
+                z = "-%s / 2" % p("SillHeight")
+                split(ctx, "Sill" + rn, y, z, p("SillWidth"), p("SillHeight"), "sill")
+                ctx.give("sill", rn, run="Sill" + rn, y=y, z=z, w=p("SillWidth"),
+                         h=p("SillHeight"))
+
+
+ROWS = (("A", +1.0, 90.0), ("B", -1.0, -90.0))   # (side, inward, post roll)
+LAP = {"JointType": "HalfLap", "Pegs": 2}
+SEAT = {"JointType": "Trench", "SeatInLap": True}
+PEGGED = {"JointType": "MortiseTenon", "Through": False, "Pegs": 1, "PegDistance": 40.0}
+
+
+def on(ctx, run, y, w):
+    """Whether a member of width ``w`` at ``y`` stands on the run datum
+    ``run`` (its footprint inside the run's width): evaluated, so it is
+    decided when the frame is built, like any other topology."""
+    return abs(ctx.ev(y) - ctx.ev(run["y"])) + ctx.ev(w) / 2 <= ctx.ev(run["w"]) / 2 + 1e-6
 
 
 @block
@@ -95,25 +118,48 @@ class BoxBent(Block):
     """Jowl posts (the jowl facing in, TRADA pp57-58, p116) and a tie beam,
     the English tying joint at each post head (post into the plate, tie
     cogged over the plate, jowl into the tie), the feet tenoned into the
-    sills, a tie brace from each post (frames module doc)."""
+    sills, a tie brace from each post (frames module doc).
+
+    Built against the frame's datums (the plates, the sills, the ground),
+    so it stands on a line of any frame that has wall plates: the posts
+    under the plates, the tie over them. With ``truss`` "Principal
+    rafters" it carries the roof too: principal rafters from the tie to
+    the apex, their backs in the frame's roof plane, the purlins trenched
+    into them and the ridge seated in their crossing, as the timber-framed
+    end wall or hall truss of a cruck house (Alcock p97, end wall code T:
+    tie-beam and principal rafters; p75: cruck houses with box-frame
+    trusses; p73: crucks at the gables, tie-beam trusses between)."""
     NAME = "BoxBent"
     LABEL = "Box frame bent (jowl posts, tie beam)"
     FAMILY = "box"
     KIND = "bent"
     PER_LINE = True
+    OPTIONS = {"truss": ("None", "Principal rafters")}
+
+    @classmethod
+    def needs(cls, spec):
+        if spec.get("truss", "None") == "Principal rafters":
+            return ("plate", "ground", "roof", "ridge")
+        return ("plate", "ground")
 
     def emit(self, ctx, i):
-        g = ctx.geo["box"]
+        need = self.LABEL
+        pl = {rn: ctx.datum("plate", rn, need=need) for rn, _d, _r in ROWS}
+        ground = ctx.datum("ground", need=need)["z"]
         x, xv = ctx.grid_x(i), ctx.grid_xv(i)
+        a = pl["A"]
+        head = _sum(a["z"], "%s / 2" % a["h"], "-" + p("TieDrop"))   # post top = tie underside
+        tie_z = _sum(head, "%s / 2" % p("TieHeight"))
         jowl = {"Size": p("JowlSize"), "Length": p("JowlLength"), "Taper": p("JowlTaper"),
                 "Face": "+z", "End": "End"}
-        for rn, y, _inward, roll in g["rows"]:
+        for rn, _inward, roll in ROWS:
             # Roll turns the post so its +z (the jowl face) points into the
             # building: a vertical member's z is global X before Roll
-            ctx.member("Post%s%d" % (rn, i), (x, y, "0"), (x, y, g["head"]),
+            y = pl[rn]["y"]
+            ctx.member("Post%s%d" % (rn, i), (x, y, ground), (x, y, head),
                        p("PostSize"), p("PostSize"), roll, jowl=dict(jowl), role="post")
-        ctx.member("Tie%d" % i, (x, "-" + p("TieOverhang"), g["tie_z"]),
-                   (x, _sum(p("Span"), p("TieOverhang")), g["tie_z"]),
+        ctx.member("Tie%d" % i, (x, _sum(a["y"], "-" + p("TieOverhang")), tie_z),
+                   (x, _sum(pl["B"]["y"], p("TieOverhang")), tie_z),
                    p("TieWidth"), p("TieHeight"), role="tie")
         braces = braces_of(ctx)
         curve = None
@@ -122,13 +168,13 @@ class BoxBent(Block):
                      "StraightEnds": p("BraceStraightEnds")}
         brace_kw = {"JointType": "BraceTenon", "Pegs": 2,
                     "TenonDepth": p("BraceTenonDepth")}
-        for rn, y, inward, _roll in g["rows"]:
-            post = "Post%s%d" % (rn, i)
-            if ctx.has_run("Plate" + rn):
-                ctx.tying("Tying%s%d" % (rn, i), post, ctx.run_piece("Plate" + rn, xv),
-                          "Tie%d" % i)
-            if ctx.has_run("Sill" + rn):
-                ctx.joint("Foot%s%d" % (rn, i), post, ctx.run_piece("Sill" + rn, xv),
+        for rn, inward, _roll in ROWS:
+            post, y = "Post%s%d" % (rn, i), pl[rn]["y"]
+            ctx.tying("Tying%s%d" % (rn, i), post, ctx.run_piece(pl[rn]["run"], xv),
+                      "Tie%d" % i)
+            sill = ctx.datum("sill", rn)
+            if sill and on(ctx, sill, y, p("PostSize")):
+                ctx.joint("Foot%s%d" % (rn, i), post, ctx.run_piece(sill["run"], xv),
                           {"JointType": "MortiseTenon", "Through": False, "Pegs": 1,
                            "TenonAlign": "Mortise member axis"})
             if braces == "None":
@@ -136,15 +182,58 @@ class BoxBent(Block):
             # tie brace, in the cross frame, inwards
             nm = "TieBrace%s%d" % (rn, i)
             face = _sum(y, _mul(inward, "%s / 2" % p("PostSize")))
-            top = (x, _sum(face, _mul(inward, p("TieBraceReach"))), g["head"])
-            foot = (x, face, _sum(g["head"], "-" + p("TieBraceDrop")))
+            top = (x, _sum(face, _mul(inward, p("TieBraceReach"))), head)
+            foot = (x, face, _sum(head, "-" + p("TieBraceDrop")))
             ctx.member(nm, top, foot, p("BraceWidth"), p("BraceDepth"),
                        curve=dict(curve, CurveFace=frames.BOW_FACE) if curve else None,
                        role="brace")
             ctx.joint(nm + "Post", nm, post, dict(brace_kw))
             ctx.joint(nm + "Tie", nm, "Tie%d" % i, dict(brace_kw))
+        if self.opt(ctx, "truss") == "Principal rafters":
+            self.principals(ctx, i, x, xv, tie_z)
         ctx.publish(("posts", i), {"A": "PostA%d" % i, "B": "PostB%d" % i})
         ctx.publish(("tie", i), "Tie%d" % i)
+
+    def principals(self, ctx, i, x, xv, tie_z):
+        """Principal rafters on the tie: tenoned into its top, their backs
+        on the roof plane's carrier line (so the purlins lie in their
+        trenches as on the frame's other carriers), halved past each other
+        at the apex like a crossed cruck apex, the ridge seated in the
+        crossing."""
+        need = self.LABEL + " with principal rafters"
+        R = ctx.datum("roof", need=need)
+        rg = ctx.datum("ridge", need=need)
+        if rg.get("seat") != "crossed":
+            raise ValueError("%s are built for a crossed apex (the ridge seated in their "
+                             "crossing); this frame's ridge sits on a %s"
+                             % (need, rg.get("seat")))
+        hd = "(%s / 2)" % p("PrincipalDepth")
+        s, c = R["s"], R["c"]
+
+        def axis_y(z):        # the principal's axis y at height z (side A)
+            return _sum(R["back_y"](z), "%s / %s" % (hd, s))
+
+        def axis_z(y):
+            return _sum(R["back_z"](y), "-%s / %s" % (hd, c))
+        z_tt = _sum(tie_z, "%s / 2" % p("TieHeight"))
+        y_back_end = _sum(rg["y"], "%s / 2" % rg["w"], p("ApexReach"))
+        y_end = _sum(y_back_end, "%s * %s" % (hd, s))
+        tie, pr = "Tie%d" % i, {}
+        for sn, my in (("A", lambda y: y), ("B", R["my"])):
+            pr[sn] = nm = "Principal%d%s" % (i, sn)
+            ctx.member(nm, (x, my(axis_y(z_tt)), z_tt), (x, my(y_end), axis_z(y_end)),
+                       p("PrincipalWidth"), p("PrincipalDepth"), role="principal")
+            ctx.joint(nm + "Foot", nm, tie, dict(PEGGED))
+        ctx.joint("Apex%d" % i, pr["A"], pr["B"], dict(LAP))
+        for sn in "AB":
+            ctx.joint("RidgeSeat%d%s" % (i, sn), pr[sn], ctx.run_piece(rg["run"], xv),
+                      dict(SEAT))
+            pu = ctx.datum("purlin", sn)
+            if pu:
+                ctx.joint("Trench%d%s" % (i, sn), pr[sn], ctx.run_piece(pu["run"], xv),
+                          {"JointType": "Trench"})
+        ctx.publish(("carrier", i), {"A": pr["A"], "B": pr["B"],
+                                     "width": p("PrincipalWidth")})
 
 
 @block
@@ -154,12 +243,12 @@ class BoxWallBraces(Block):
     NAME = "BoxWallBraces"
     LABEL = "Wall braces"
     FAMILY = "box"
+    NEEDS = ("plate",)
 
     def emit(self, ctx, line=None):
         braces = braces_of(ctx)
         if braces == "None":
             return
-        g = ctx.geo["box"]
         curve = None
         if braces == "Curved":
             curve = {"Curve": core.ARCHED_AXIS, "Rise": p("BraceRise"),
@@ -167,7 +256,9 @@ class BoxWallBraces(Block):
         brace_kw = {"JointType": "BraceTenon", "Pegs": 2,
                     "TenonDepth": p("BraceTenonDepth")}
         bays = ctx.bays
-        for rn, y, _inward, _roll in g["rows"]:
+        for rn, _inward, _roll in ROWS:
+            pl = ctx.datum("plate", rn, need=self.LABEL)
+            y, top_z = pl["y"], _sum(pl["z"], "-%s / 2" % pl["h"])   # plate underside
             for i in range(bays + 1):
                 posts = ctx.slot(("posts", i))
                 if not posts:
@@ -179,14 +270,14 @@ class BoxWallBraces(Block):
                         continue
                     nm = "WallBrace%s%d%s" % (rn, i, "R" if d > 0 else "L")
                     face = _sum(x, _mul(d, "%s / 2" % p("PostSize")))
-                    top = (_sum(face, _mul(d, p("WallBraceReach"))), y, g["H"])
-                    foot = (face, y, _sum(g["H"], "-" + p("WallBraceDrop")))
+                    top = (_sum(face, _mul(d, p("WallBraceReach"))), y, top_z)
+                    foot = (face, y, _sum(top_z, "-" + p("WallBraceDrop")))
                     ctx.member(nm, top, foot, p("BraceWidth"), p("BraceDepth"),
                                curve=dict(curve, CurveFace=frames.BOW_FACE)
                                if curve else None, role="brace")
                     ctx.joint(nm + "Post", nm, post, dict(brace_kw))
                     hx = xv + d * (ctx.vals["PostSize"] / 2 + ctx.vals["WallBraceReach"])
-                    ctx.joint(nm + "Plate", nm, ctx.run_piece("Plate" + rn, hx),
+                    ctx.joint(nm + "Plate", nm, ctx.run_piece(pl["run"], hx),
                               dict(brace_kw))
 
 

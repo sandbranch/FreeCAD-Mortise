@@ -72,6 +72,16 @@ def main(f):
         f.write("%s\n" % shot(name, ht, (-1, 0, 0), size=(1200, 1000),
                               clip=((x - 300, -3000, -500), (x + 300, 9000, 9000))))
     App.closeDocument(d.Name)
+    from freecad.mortise.framing import library
+    d = App.newDocument("BoxGables")
+    e = library.BY_KEY["cruck-box-gables"]
+    _f, _s, ts, _j = frameobj.make_frame(d, e.recipe(2), None, e.title)
+    d.recompute()
+    ts = list(ts.values())
+    f.write("%s\n" % shot("frame_system_box_gables", ts, (1, 1.6, -0.8), size=(1600, 1100)))
+    f.write("%s\n" % shot("frame_system_box_gable_truss", ts, (-1, 0, 0), size=(1200, 1000),
+                          clip=((-300, -3000, -500), (300, 9000, 9000))))
+    App.closeDocument(d.Name)
 
 
 try:

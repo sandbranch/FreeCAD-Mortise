@@ -24,6 +24,18 @@ class CruckFamily(Family):
     TRADITION = crucks.TRADITION
     PARAMS = crucks.PARAMS
     OPTIONS = {"cruck": crucks.CRUCKS, "apex": crucks.APEXES, "braces": crucks.BRACES}
+    GIVES = ("ground", "roof")
+
+    @classmethod
+    def datums(cls, ctx):
+        G = ctx.geo["cruck"]["G"]
+        ctx.give("ground", z=G.fz)
+        # the carriers of the purlins: the blades' head legs (a base
+        # cruck's principals), their backs at the frame's roof plane
+        ctx.give("roof", pitch=G.pitch, s=G.s, c=G.c, tn=G.tn, my=G.my,
+                 back_y=G.back_y,
+                 back_z=lambda y: _sum(G.head_z(y), "%s / %s" % (G.hd, G.c)),
+                 along=G.along)
 
     @classmethod
     def normalise(cls, recipe):
@@ -131,6 +143,7 @@ class CruckRuns(Block):
     FAMILY = "cruck"
     KIND = "run"
     OPTIONS = {"sills": (True, False)}
+    GIVES = ("plate", "sill", "purlin", "ridge")
 
     def emit(self, ctx, line=None):
         g = ctx.geo["cruck"]
@@ -138,13 +151,20 @@ class CruckRuns(Block):
         for sn, my in g["sides"]:
             runs(ctx, "Plate" + sn, my(g["y_pc"]), g["z_pc"], p("PlateWidth"),
                  p("PlateHeight"), "plate", depth_v=v["PlateHeight"])
+            ctx.give("plate", sn, run="Plate" + sn, y=my(g["y_pc"]), z=g["z_pc"],
+                     w=p("PlateWidth"), h=p("PlateHeight"))
             if self.opt(ctx, "sills"):
-                runs(ctx, "Sill" + sn, my("0"), _sum(G.fz, "-%s / 2" % p("SillHeight")),
-                     p("SillWidth"), p("SillHeight"), "sill", depth_v=v["SillHeight"])
+                z = _sum(G.fz, "-%s / 2" % p("SillHeight"))
+                runs(ctx, "Sill" + sn, my("0"), z, p("SillWidth"), p("SillHeight"), "sill",
+                     depth_v=v["SillHeight"])
+                ctx.give("sill", sn, run="Sill" + sn, y=my("0"), z=z, w=p("SillWidth"),
+                         h=p("SillHeight"))
         for sn, my in g["sides"]:
             roll = G.pitch if sn == "A" else "0 deg - %s" % G.pitch
             runs(ctx, "Purlin" + sn, my(g["y_pur"]), g["z_pur"], p("PurlinWidth"),
                  p("PurlinDepth"), "purlin", roll, depth_v=v["PurlinDepth"])
+            ctx.give("purlin", sn, run="Purlin" + sn, y=my(g["y_pur"]), z=g["z_pur"],
+                     w=p("PurlinWidth"), h=p("PurlinDepth"), roll=roll)
         half, wr, apex = G.half, p("RidgeWidth"), g["apex"]
         if apex == "Butted":
             # diagonal ridge: top corner RidgeBirdsmouth above the rafters'
@@ -156,15 +176,20 @@ class CruckRuns(Block):
             z_ridge = _sum(z_top, "-%s * sqrt(2) / 2" % wr)
             runs(ctx, "Ridge", half, z_ridge, wr, wr, "ridge", "45 deg",
                  depth_v=v["RidgeWidth"])
+            ctx.give("ridge", run="Ridge", y=half, z=z_ridge, w=wr, h=wr, seat="butted")
         elif apex == "Crossed":
             z_ridge = _sum(g["z_rr"], "-%s / 2" % p("RidgeDepth"))
             runs(ctx, "Ridge", half, z_ridge, wr, p("RidgeDepth"), "ridge",
                  depth_v=v["RidgeDepth"])
+            ctx.give("ridge", run="Ridge", y=half, z=z_ridge, w=wr, h=p("RidgeDepth"),
+                     seat="crossed")
         else:
             z_rr, z_rb = g["z_rr"], g["z_rb"]
             rd = "((%s) - (%s))" % (z_rr, z_rb)
             runs(ctx, "Ridge", half, "((%s) + (%s)) / 2" % (z_rr, z_rb), wr, rd, "ridge",
                  depth_v=150.0)
+            ctx.give("ridge", run="Ridge", y=half, z="((%s) + (%s)) / 2" % (z_rr, z_rb),
+                     w=wr, h=rd, seat=apex.lower())
 
 
 @block
@@ -344,6 +369,8 @@ class CruckTruss(Block):
                           upper_at(upper, bl, sn, cruck, vals, "PurlinLevel"),
                           ctx.run_piece("Purlin" + sn, xv), dict(HOUSING))
         ctx.publish(("cruck", i), {"blades": bl, "upper": upper})
+        ctx.publish(("carrier", i), {sn: upper_at(upper, bl, sn, cruck, vals, "PurlinLevel")
+                                     for sn, _my in sides} | {"width": p("BladeWidth")})
 
 
 @block
@@ -354,6 +381,7 @@ class CruckWindBraces(Block):
     NAME = "CruckWindBraces"
     LABEL = "Wind braces"
     FAMILY = "cruck"
+    GIVES = ()
 
     def emit(self, ctx, line=None):
         braces = ctx.options.get("braces", "Straight")
@@ -362,22 +390,21 @@ class CruckWindBraces(Block):
         g = ctx.geo["cruck"]
         G, vals, cruck, bays = g["G"], ctx.vals, g["cruck"], ctx.bays
         y_pa, z_pa = g["y_pa"], g["z_pa"]
-        wb = {"JointType": "CompoundBrace", "Pegs": 1,
-              "TenonDepth": "%s * 0.4" % p("BladeWidth")}
         for i in range(bays + 1):
-            truss = ctx.slot(("cruck", i))
-            if not truss:
+            carriers = ctx.slot(("carrier", i))
+            if not carriers:
                 continue
+            cw = carriers["width"]
+            wb = {"JointType": "CompoundBrace", "Pegs": 1, "TenonDepth": "%s * 0.4" % cw}
             x = _mul(i, p("BayLength"))
             xv = i * vals["BayLength"]
             for sn, my in g["sides"]:
-                carrier = upper_at(truss["upper"], truss["blades"], sn, cruck, vals,
-                                   "PurlinLevel")
+                carrier = carriers[sn]
                 for d, ok in ((+1.0, i < bays), (-1.0, i > 0)):
                     if not ok:
                         continue
                     nm = "WindBrace%d%s%s" % (i, sn, "R" if d > 0 else "L")
-                    face = _sum(x, _mul(d, "%s / 2" % p("BladeWidth")))
+                    face = _sum(x, _mul(d, "%s / 2" % cw))
                     hx = _sum(face, _mul(d, p("WindBraceReach")))
                     # the band point under the purlin's axis: half the trench
                     # below the back, then along the slope
@@ -403,7 +430,7 @@ class CruckWindBraces(Block):
                     ctx.member(nm, (hx, my(hy), hz), (face, my(fy), fz), p("PurlinTrench"),
                                p("WindBraceDepth"), roll, curve=wcurve, role="windbrace")
                     ctx.joint(nm + "Blade", nm, carrier, dict(wb))
-                    hxv = xv + d * (vals["BladeWidth"] / 2 + vals["WindBraceReach"])
+                    hxv = xv + d * (ctx.ev(cw) / 2 + vals["WindBraceReach"])
                     ctx.joint(nm + "Purlin", nm, ctx.run_piece("Purlin" + sn, hxv),
                               dict(wb))
 

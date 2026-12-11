@@ -158,8 +158,9 @@ class JointDef:
 
 
 class TyingDef:
-    def __init__(self, name, post, plate, tie):
+    def __init__(self, name, post, plate, tie, tradition=None):
         self.name, self.post, self.plate, self.tie = name, post, plate, tie
+        self.tradition = tradition        # None: the document default
 
 
 def _scarf_clear(vals, off, braced, curved=False):

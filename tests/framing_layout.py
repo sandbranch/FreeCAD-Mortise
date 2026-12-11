@@ -45,5 +45,6 @@ def lay_out(recipe, values=None, default=TRADA):
     for t in ts:
         role = {"post": t.post, "plate": t.plate, "tie": t.tie}
         for suffix, a, b, params in TYING:
-            one(t.name + suffix, role[a], role[b], params)
+            one(t.name + suffix, role[a], role[b],
+                dict(params, Tradition=t.tradition) if t.tradition else params)
     return F, cuts, results, vals

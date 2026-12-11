@@ -1,7 +1,10 @@
 """Golden output of the box frame, cruck and Dutch barn generators, kept
 while they move onto the frame system (freecad/mortise/framing): every
 variant's members, joints and tying joints, or its refusal, as a hash of a
-canonical JSON dump.
+canonical JSON dump. Every expression is evaluated at the variant's values
+and rounded to 1e-3 mm (or deg), so the blocks may be rewritten (e.g. to
+read the frame's datums) as long as the frame stays where it was; names,
+joint types, roles and refusal messages must stay the same.
 
   python3 tests/framing_golden.py --update   # write tests/fixtures/framing_golden.json
   python3 tests/framing_golden.py VARIANT    # print one variant's dump
@@ -14,7 +17,8 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
-from freecad.mortise import crucks, dutch_barn, frames  # noqa: E402
+from freecad.mortise import crucks, dutch_barn, framing, frames  # noqa: E402
+from freecad.mortise.framing import presets  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GOLDEN = os.path.join(HERE, "fixtures", "framing_golden.json")
@@ -34,8 +38,8 @@ def variants():
         if vi and (bays != 2 or stub):
             continue
         yield ("box|%d|%s|%s|%s|%s|%d" % (bays, br, sills, roof, stub, vi),
-               lambda bays=bays, br=br, sills=sills, roof=roof, stub=stub, vi=vi:
-               frames.box_frame(bays, br, sills, roof, BOX_VALUES[vi], stub=stub))
+               lambda bays=bays, br=br, sills=sills, roof=roof, stub=stub:
+               presets.box_frame(bays, br, sills, roof, stub), BOX_VALUES[vi])
     for (bays, ck, apex, plates, br, roof, sills, arch, vi) in itertools.product(
             (1, 2), crucks.CRUCKS, crucks.APEXES, crucks.PLATES, crucks.BRACES,
             crucks.ROOFS, (True, False), crucks.ARCHES, range(len(CRUCK_VALUES))):
@@ -43,35 +47,55 @@ def variants():
             continue
         yield ("cruck|%d|%s|%s|%s|%s|%s|%s|%s|%d" % (bays, ck, apex, plates, br, roof, sills,
                                                    arch, vi),
-               lambda a=(bays, ck, apex, plates, br, roof, CRUCK_VALUES[vi], sills, arch):
-               crucks.cruck_frame(*a))
+               lambda a=(bays, ck, apex, plates, br, roof, sills, arch):
+               presets.cruck_frame(*a), CRUCK_VALUES[vi])
     for bays, sills, vi in itertools.product((1, 2, 3, 4, 5), (True, False),
                                              range(len(DUTCH_VALUES))):
         yield ("dutch|%d|%s|%d" % (bays, sills, vi),
-               lambda bays=bays, sills=sills, vi=vi:
-               dutch_barn.dutch_barn(bays, DUTCH_VALUES[vi], sills))
+               lambda bays=bays, sills=sills: presets.dutch_barn(bays, sills),
+               DUTCH_VALUES[vi])
 
 
-def _plain(v):
+def _number(x):
+    s = "%.3f" % x
+    return "0.000" if s == "-0.000" else s
+
+
+def _plain(v, vals):
     if isinstance(v, (list, tuple)):
-        return [_plain(x) for x in v]
+        return [_plain(x, vals) for x in v]
     if isinstance(v, dict):
-        return {k: _plain(v[k]) for k in sorted(v)}
-    if isinstance(v, float):
-        return repr(v)
+        return {k: _plain(v[k], vals) for k in sorted(v)}
+    if isinstance(v, bool) or v is None:
+        return v
+    if isinstance(v, (int, float)):
+        return _number(float(v))
+    if isinstance(v, str):
+        try:
+            return _number(frames.evaluate(v, vals))
+        except Exception:
+            return v
     return v
 
 
-def dump(fn):
+def build(recipe, values):
+    """(members, joints, tyings, values) of a recipe."""
+    framing._load()
+    vals = framing.defaults(recipe)
+    vals.update(framing.FAMILIES[recipe.family].prepare(recipe, values))
+    return framing.build(recipe, values) + (vals,)
+
+
+def dump(fn, values=None):
     try:
-        ms, js, ts = fn()
+        ms, js, ts, vals = build(fn(), values)
     except ValueError as e:
         return {"refused": str(e)}
     return {
         "members": sorted([_plain([m.name, m.start, m.end, m.width, m.height, m.roll,
-                                   m.jowl, m.curve, m.role]) for m in ms],
+                                   m.jowl, m.curve], vals) + [m.role] for m in ms],
                           key=lambda r: r[0]),
-        "joints": sorted([_plain([j.name, j.a, j.b, j.params]) for j in js],
+        "joints": sorted([[j.name, j.a, j.b, _plain(j.params, vals)] for j in js],
                          key=lambda r: r[0]),
         "tyings": sorted([[t.name, t.post, t.plate, t.tie] for t in ts]),
     }
@@ -83,8 +107,8 @@ def digest(d):
 
 def current():
     out = {}
-    for name, fn in variants():
-        d = dump(fn)
+    for name, fn, values in variants():
+        d = dump(fn, values)
         out[name] = {"hash": digest(d), "members": len(d.get("members", [])),
                      "joints": len(d.get("joints", [])),
                      "refused": d.get("refused")}
@@ -99,6 +123,6 @@ if __name__ == "__main__":
         print("wrote %d variants, %d refused" % (len(cur),
                                                  sum(1 for v in cur.values() if v["refused"])))
     elif sys.argv[1:]:
-        for name, fn in variants():
+        for name, fn, values in variants():
             if name == sys.argv[1]:
-                print(json.dumps(dump(fn), indent=1, sort_keys=True))
+                print(json.dumps(dump(fn, values), indent=1, sort_keys=True))

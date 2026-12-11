@@ -47,6 +47,21 @@ from ..frames import JointDef, MemberDef, TyingDef, _sum, p  # noqa: F401
 FAMILIES = {}
 BLOCKS = {}
 
+# The datums: what blocks of any family build against, published by the
+# runs that make them and by the frame's primary family. A block written
+# against datums works in any frame that gives them (a box frame bent
+# closing a cruck hall); a side is "A" (y = 0 side) or "B".
+DATUMS = {
+    "ground": "where feet stand: z",
+    "plate": "a wall plate (per side): run, y, z (centre), w, h",
+    "sill": "a sill (per side): run, y, z (centre), w, h",
+    "purlin": "a purlin (per side): run, y, z (centre), w, h, roll",
+    "ridge": "the ridge: run, y, z (centre), w, h, seat (how it sits on what carries it)",
+    "roof": "the roof plane of what carries the purlins: pitch, s, c, tn (expressions), "
+            "back_y(z) and back_z(y) of the carriers' backs on side A, along(f) on their "
+            "axis, my(y) to mirror a y to side B",
+}
+
 
 def family(cls):
     FAMILIES[cls.NAME] = cls
@@ -139,6 +154,22 @@ class Ctx:
 
     def line_spec(self, i):
         return self.recipe.lines[i] or {}
+
+    # ------------------------------------------------------------ datums
+    def give(self, name, side=None, **d):
+        """Publish a datum (see DATUMS): what other blocks may build
+        against, whichever family made it."""
+        self.slots[("datum", name, side)] = d
+
+    def datum(self, name, side=None, need=None):
+        """A datum, or None. With ``need`` (the asking block's label) a
+        missing datum is an error saying what is missing."""
+        d = self.slots.get(("datum", name, side))
+        if d is None and need:
+            raise ValueError("%s needs the frame's %s%s (%s), which this frame does not "
+                             "have" % (need, name, " on side %s" % side if side else "",
+                                       DATUMS.get(name, "")))
+        return d
 
     # ------------------------------------------------------------ runs
     def split_run(self, base, y, z, w, h, role, roll, off_v, off_e, lo, hi, posts,
@@ -233,6 +264,11 @@ class Family:
     TRADITION = None          # stamped on every joint its blocks make
     PARAMS = ()
     OPTIONS = {}              # frame-wide option -> allowed values (first = default)
+    GIVES = ()                # datums it gives as a frame's primary family
+
+    @classmethod
+    def datums(cls, ctx):
+        """Publish the frame-wide datums (only for the primary family)."""
 
     @classmethod
     def defaults(cls):
@@ -258,6 +294,32 @@ class Family:
         the blocks were changed by hand."""
 
 
+def gives(recipe):
+    """The datums a recipe's frame gives (its family and its blocks)."""
+    _load()
+    out = set(FAMILIES[recipe.family].GIVES)
+    for spec in [x for x in recipe.lines if x] + recipe.blocks:
+        out.update(BLOCKS[spec.get("bent") or spec.get("block")].GIVES)
+    return out
+
+
+def usable(cls, recipe, spec=None):
+    """Whether a block can go into this recipe's frame: one of its own
+    family's, or one built against datums the frame gives."""
+    if cls.FAMILY == recipe.family:
+        return True
+    need = cls.needs(spec or {})
+    return need is not None and set(need) <= gives(recipe)
+
+
+def parts(recipe, kind=None):
+    """Every registered block (of a kind) usable in this frame: the parts
+    library offered by the Edit frame panel."""
+    _load()
+    return [b for b in BLOCKS.values() if (kind is None or b.KIND == kind)
+            and usable(b, recipe)]
+
+
 def blocks_of(family_name, kind=None):
     """The registered blocks of a family (optionally of one kind), in
     registration order."""
@@ -275,6 +337,14 @@ class Block:
     KIND = "bay"              # "bent", "run", "bay" or "roof"
     PER_LINE = False
     OPTIONS = {}              # option name -> allowed values (first = default)
+    NEEDS = None              # datums it is built against; None = only its own family
+    GIVES = ()                # datums it publishes
+
+    @classmethod
+    def needs(cls, spec):
+        """The datums this block needs with these options (None: it is
+        written against its own family and works only in such a frame)."""
+        return cls.NEEDS
 
     def __init__(self, spec):
         self.spec = dict(spec)
@@ -324,6 +394,13 @@ def build(recipe, values=None):
     ctx = Ctx(recipe, vals)
     for name in recipe.families():
         FAMILIES[name].setup(ctx)
+    fam.datums(ctx)
+    for spec in [x for x in recipe.lines if x] + recipe.blocks:
+        cls = BLOCKS[spec.get("bent") or spec.get("block")]
+        if not usable(cls, recipe, spec):
+            raise ValueError("%s (%s) cannot go into a %s: it is written against its own "
+                             "family's geometry" % (cls.LABEL, cls.FAMILY,
+                                                    FAMILIES[recipe.family].LABEL))
     made = []
     for spec in recipe.blocks:
         if BLOCKS[spec["block"]].KIND == "run":
@@ -335,21 +412,28 @@ def build(recipe, values=None):
         if BLOCKS[spec["block"]].KIND != "run":
             made.append((BLOCKS[spec["block"]](spec), None))
     for b, i in made:
-        n0 = len(ctx.joints)
+        n0, t0 = len(ctx.joints), len(ctx.tyings)
         b.emit(ctx, i)
-        _stamp(ctx, b, n0)
+        _stamp(ctx, b, n0, t0)
     for b, i in made:
-        n0 = len(ctx.joints)
+        n0, t0 = len(ctx.joints), len(ctx.tyings)
         b.emit_joints(ctx, i)
-        _stamp(ctx, b, n0)
+        _stamp(ctx, b, n0, t0)
     return ctx.members, ctx.joints, ctx.tyings
 
 
-def _stamp(ctx, b, n0):
-    trad = ctx.options.get("tradition") or FAMILIES[b.FAMILY].TRADITION
+def _stamp(ctx, b, n0, t0=0):
+    """The frame's tradition if one is set, else the block's family's,
+    else the frame's family's (a box frame bent in a cruck frame follows
+    the cruck frame's), else the document default."""
+    trad = (ctx.options.get("tradition") or FAMILIES[b.FAMILY].TRADITION
+            or FAMILIES[ctx.recipe.family].TRADITION)
     if trad:
         for j in ctx.joints[n0:]:
             j.params.setdefault("Tradition", trad)
+        for t in ctx.tyings[t0:]:
+            if t.tradition is None:
+                t.tradition = trad
 
 
 def _load():

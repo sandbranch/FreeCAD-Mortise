@@ -204,14 +204,28 @@ tradition for the whole frame. Apply rebuilds the frame in place in one
 undo step: timbers that stay keep their objects (and any joints you added
 to them), unchanged joints keep your edits. Each frame stands where four
 cells of its sheet put it (`FrameX`, `FrameY`, `FrameZ`, `FrameAngle`), so
-several frames share a document. The menu's buildings are starting
-recipes (`freecad/mortise/framing/presets.py`); so far the box frame, the
-cruck frame and the Dutch barn are built this way, the other generators
-follow. Design and what comes next: `docs/frame-system.md`.
+several frames share a document.
+
+Parts work across families: they are written against the frame's
+**datums** (wall plates, sills, purlins, ridge, the roof plane, the
+ground), not against one building. The box frame bent stands on a line of
+a cruck frame as well as a box frame: under the cruck frame's plates,
+and with principal rafters whose backs lie on the cruck roof plane, so the
+purlins sit in its trenches as in the blades. That is the timber-framed
+gable of a cruck house (Alcock p97, end wall code T) or, the other way
+round, tie-beam trusses between cruck gables (Alcock p73). Edit frame
+offers every part that fits the frame (the **parts library**).
+**Mortise > New frame** starts from the **example library** (box frames,
+cruck houses and halls, the two mixed cruck houses, a Dutch barn); an
+example is only a recipe, changed like any frame once made. So far the box
+frame, the cruck frame and the Dutch barn are built from parts; the other
+generators follow. Design and what comes next: `docs/frame-system.md`.
 
 | **A cruck hall and a box frame cross wing, two Frames in one document** | **Open inner truss (spurs, arch braces) and closed gable truss of the same hall** |
 |---|---|
 | ![A three bay cruck hall with curved wind braces and common rafters, and a two bay box frame wing turned at right angles beside its east end](docs/images/frame_system_hall_wing.png) | ![Section through an inner truss of the hall: blades on spurs carrying the plates, curved arch braces from the blades to the collar](docs/images/frame_system_open_truss.png) ![Section through the gable truss: a tie beam lapped across the blades with the plates on its ends](docs/images/frame_system_closed_truss.png) |
+| **A cruck house with timber-framed gables (box frame bents in a cruck frame)** | **The gable: jowl posts, tie beam, principal rafters carrying the cruck roof's purlins and ridge** |
+| ![A two bay cruck house whose end lines are box frame bents with principal rafters, cruck trusses between](docs/images/frame_system_box_gables.png) | ![Section through the gable: jowl posts under the plates, tie beam with curved tie braces, principal rafters crossing at the ridge, purlins trenched into their backs](docs/images/frame_system_box_gable_truss.png) |
 
 Box frame (**Mortise > Box frame...**, or `features.make_box_frame(doc,
 bays, braces, sills, values, roof=...)`): a UK green oak box frame in one undo step:

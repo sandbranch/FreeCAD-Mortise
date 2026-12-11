@@ -3359,3 +3359,71 @@ level), e.g. a box-framed gable closing a cruck hall; joining two Frames
 (the wing is placed beside the hall, not jointed to it); a New frame
 command from a preset or an empty grid. Vietnam waits (its papers are
 found, not read).
+
+### Step 4, piece 37 (2026-12-11): independent parts (datums), parts and example libraries
+
+David: "the parts of a building design split up into useful library
+pieces so you can choose what goes where ... perhaps a library of ready
+made example houses ... the parts need to work independently."
+
+**Datums** (`framing.DATUMS`, `Ctx.give` / `Ctx.datum`): ground, plate,
+sill, purlin (per side), ridge (with how it sits: crossed, saddle, yoke,
+butted) and the roof plane of the purlins' carriers (pitch, back line,
+mirror). Runs publish what they make, the primary family the ground and
+the roof plane. A block declares what it needs (`Block.needs(spec)`; None =
+only its own family); `framing.parts(recipe, kind)` is the parts library
+of a frame; `build` refuses a block that does not fit. Wind braces read a
+`("carrier", i)` slot instead of the cruck truss, so they work from any
+bent that carries purlins. A foreign block's joints (tying joints
+included, `TyingDef.tradition`) take the frame family's tradition.
+
+**Box frame bent written against datums**, so it stands on a cruck line:
+posts under the plates, the tie over them (English tying joint), feet
+tenoned only when the post stands on a sill (`on`), and with `truss`
+"Principal rafters" principals tenoned into the tie, backs on the roof
+plane, halved at the apex, ridge seated in the crossing, purlins
+trenched. Sources: Alcock p97 (end wall code T, tie-beam and principal
+rafters, with timber-framed walls), p75 (cruck houses with box-frame
+trusses), p73 (Surrey: crucks only at the gable, central trusses of
+tie-beam type). The golden became numeric (every expression evaluated
+and rounded to 1e-3), so blocks can be rewritten against datums; all 2316
+variants still equal.
+
+**Libraries:** `framing/library.py` (7 examples with sources: box frame,
+box frame with king post trusses, cruck house, cruck hall with an open
+truss, cruck house with timber-framed gables, cruck gables with tie-beam
+trusses between, Dutch barn); command Mortise > New frame
+(`NewFramePanel`); Edit frame lists `framing.parts` (foreign parts marked
+with their family).
+
+**Verification (2026-12-11, Flatpak FreeCAD 26.3.0):** pytest
+`test_framing.py` 28 (box bents on cruck gables and between cruck
+trusses for 1 to 3 bays and every brace kind with zero plan errors,
+conflicts and warnings; purlin trench and ridge seat depths equal on
+principals and blades; posts under the plates; wall braces from gable
+posts; refusals (saddle apex, cruck truss in a box frame, principals
+without a roof plane); parts library; every example clean; tradition).
+New `fc_framing_test.py` (MORTISE_FRAMING_OK, in CI): G the cruck house
+with timber-framed gables, built and after two sheet edits: clean
+recompute, Members where the layout puts them, valid single solids, zero
+interference, no warnings, bookkeeping (diff under 5e-5 mm^3), the purlin
+housed as deep in the principal as in the blade on the OCCT shapes; B
+rebuilt to cruck gables with a box bent between and wall braces, runs and
+rafters kept (28 of 28), undo, redo; L every example made as a Frame; R
+save, reopen, rebuild to an open arch-braced truss. Frame, cruck, cut
+list, drawings, BTLx, IFC and GUI suites pass (GUI: New frame from the
+library, the parts library in Edit frame, a box bent put on a cruck line).
+Found by the GUI suite (document default Placeholder): box parts in a
+cruck frame took the document default and collided; fixed by the
+tradition rule above. Pictures looked at:
+`docs/images/frame_system_box_gables.png`, `frame_system_box_gable_truss.png`.
+
+**Open:** the gable posts stand on the ground beside the cruck sills (the
+cruck sills run under the blade feet, the plates 350 outboard); an end
+sill or a wall sill line would carry them. The cruck truss still defines
+the roof plane, so it stands only in cruck frames; Dutch barn parts give
+no datums yet; roofs are still per family.
+
+**No legacy files** (David, 2026-12-11): nobody has saved a Mortise
+document, so old-file compatibility is not a concern; the legacy
+machinery is removed in the next commit.

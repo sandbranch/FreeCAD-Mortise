@@ -256,7 +256,7 @@ def _apply(frame, recipe, vals):
 
     want_m = {"m:" + m.name: m for m in placed}
     want_j = {"j:" + jd.name: (jd, _digest(jd.name, jd.a, jd.b, jd.params)) for jd in jdefs}
-    want_t = {"t:" + td.name: (td, _digest(td.name, td.post, td.plate, td.tie))
+    want_t = {"t:" + td.name: (td, _digest(td.name, td.post, td.plate, td.tie, td.tradition))
               for td in tdefs}
     m_digest = {k: _member_digest(m) for k, m in want_m.items()}
     # joints that go or change
@@ -305,6 +305,9 @@ def _apply(frame, recipe, vals):
             continue
         js = make_tying_joint(timbers[td.post], timbers[td.plate], timbers[td.tie],
                               label=td.name, doc=doc)
+        if td.tradition:
+            for j in js:
+                j.Tradition = td.tradition
         made.extend(js)
         new_keys[k] = "%s|%s" % (",".join(j.Name for j in js), dg)
     frame.Keys = new_keys
@@ -330,7 +333,8 @@ def make_frame(doc=None, recipe=None, values=None, label=None):
     # build once before anything is made, so a refused recipe leaves nothing
     members, _j, _t = framing.build(recipe, vals)
     framing.member_frames(framing.place(members, vals), vals)
-    frame = doc.addObject("App::DocumentObjectGroupPython", label or recipe.label or "Frame")
+    frame = doc.addObject("App::DocumentObjectGroupPython", "Frame")
+    frame.Label = label or recipe.label or "Frame"
     Frame(frame)
     if App.GuiUp:
         ViewProviderFrame(frame.ViewObject)
