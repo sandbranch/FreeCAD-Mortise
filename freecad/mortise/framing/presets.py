@@ -44,4 +44,12 @@ def dutch_barn(bays=4, sills=True):
                   {}, label="Dutch barn")
 
 
-PRESETS = {"Box frame": box_frame, "Cruck frame": cruck_frame, "Dutch barn": dutch_barn}
+def a_frame(bays=3, apex="Bridle", purlins=2, sills=True):
+    """An A-frame (``framing.aframe``): a couple on every line."""
+    return Recipe("aframe", bays, [{"bent": "AFrameCouple"}] * (max(int(bays), 0) + 1),
+                  [{"block": "AFrameRuns", "sills": bool(sills)}],
+                  {"apex": apex, "purlins": int(purlins)}, label="A-frame")
+
+
+PRESETS = {"Box frame": box_frame, "Cruck frame": cruck_frame, "Dutch barn": dutch_barn,
+           "A-frame": a_frame}

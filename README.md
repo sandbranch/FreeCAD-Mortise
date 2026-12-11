@@ -218,8 +218,27 @@ offers every part that fits the frame (the **parts library**).
 **Mortise > New frame** starts from the **example library** (box frames,
 cruck houses and halls, the two mixed cruck houses, a Dutch barn); an
 example is only a recipe, changed like any frame once made. So far the box
-frame, the cruck frame and the Dutch barn are built from parts; the other
-generators follow. Design and what comes next: `docs/frame-system.md`.
+frame, the cruck frame, the Dutch barn and the A-frame are built from
+parts; the other generators follow.
+
+The **A-frame** (examples "A-frame cabin" and "A-frame with a ridge
+beam") is the first style written as parts from the start: couples of
+rafters that are wall and roof at once, an equilateral triangle 16 ft on
+every side (Lantz, *Everyone's Cabin in the Woods*, USDA Forest Service
+2010, p49, plan 29L), 7 ft apart. The rafter feet are tenoned and pegged
+into a floor tie, which is cogged over a sill under each row of feet. A
+collar at loft height is half lapped to both rafters (Mulfinger, *Back to
+the Cabin* p89: the midspan ties carry the loft). The apex is a bridle,
+or the rafters are halved past each other with a seated ridge. Purlins
+are trenched into the rafters' backs, clear of the collar laps. Edit
+frame sets the apex, the purlin count and, per line, whether a couple has
+a collar. Sizes are chosen; see `docs/aframe-sources.md`.
+
+| **A-frame cabin, three bays** | **A couple: floor tie, collar, bridle apex** |
+|---|---|
+| ![Four A-frame couples on floor ties over two sills, collars at loft height, two purlins a side](docs/images/frame_aframe.png) | ![Section through a couple: rafters meeting in a bridle, a collar half lapped at mid height, purlins in the rafters' backs, the floor tie on two sills](docs/images/frame_aframe_couple.png) |
+| **With a halved apex and a ridge** | **The foot taken apart** |
+| ![The A-frame with rafters crossing at the apex and a ridge seated in the crossing, three purlins a side](docs/images/frame_aframe_ridge_couple.png) | ![A rafter foot lifted off its floor tie, showing the tenon and peg hole; the tie lifted off the sill, showing the cog](docs/images/aframe_foot_apart.png) | Design and what comes next: `docs/frame-system.md`.
 
 | **A cruck hall and a box frame cross wing, two Frames in one document** | **Open inner truss (spurs, arch braces) and closed gable truss of the same hall** |
 |---|---|
@@ -984,6 +1003,9 @@ and the same FreeCAD suites against the official FreeCAD 1.1.4 AppImage
 - Modular post and beam joints, grid plan and storage referred to by
   page: James Mitchell, *The Craft of Modular Post & Beam*, Hartley &
   Marks 1997.
+- The A-frame triangle and its parts referred to by page: K. Nicole Lantz,
+  *Everyone's Cabin in the Woods*, USDA Forest Service, Alaska Region
+  2010; Dale Mulfinger, *Back to the Cabin*.
 - The cape, its timber orders and the New England joinery rules referred
   to by page: Stewart Elliott and Eugenie Wallas, *The Timber Framing
   Book*, Housesmiths Press 1977.

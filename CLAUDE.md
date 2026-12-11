@@ -3427,3 +3427,51 @@ no datums yet; roofs are still per family.
 **No legacy files** (David, 2026-12-11): nobody has saved a Mortise
 document, so old-file compatibility is not a concern; the legacy
 machinery is removed in the next commit.
+
+### Step 4, piece 38 (2026-12-11): A-frame family
+
+David's inspiration folder (Library/Maker/Tiny Houses/A-frame cabin,
+photographs only). Sources in `docs/aframe-sources.md`: Lantz, *Everyone's
+Cabin in the Woods* (USDA FS 2010) p43 and p49 (plan 29L, an equilateral
+triangle 16 ft on all sides), Mulfinger, *Back to the Cabin* pp87, 89
+(midspan ties carry the loft), Rahn, *The Modern A-Frame* (Reemelin, 7 ft
+spacing). Every size and joint chosen.
+
+**Built natively as frame system parts** (`framing/aframe.py`, family
+"aframe", tradition US square rule): `AFrameCouple` (bent per line, option
+collar): floor tie, two rafters with blind pegged tenons into it, apex
+`TongueFork` (option apex "Bridle") or `HalfLap` past each other with a
+`Trench` SeatInLap into the ridge ("Halved, ridge"), collar half lapped
+and pegged at `CollarLevel` of the rise, cogs onto the sills, trenches for
+every purlin piece. `AFrameRuns`: sills (option), purlins (option
+purlins 0-4 per side, rolled to the slope, PurlinTrench into the backs),
+the ridge; all scarfed by `split_run`. Gives ground and roof datums, so
+other families' parts can read them. Presets `a_frame`, library examples
+"aframe" and "aframe-ridge".
+
+**Found:** the tie heights were unbracketed sums, so `zt - x` flipped a
+sign (the collar sat 250 mm high and purlins landed in the collar lap at
+some pitches); bracketed. The collar's tee lap takes the rafter's whole
+depth over its band, so purlins are spread over the stretches below and
+above it (measured at the trench depth, half a purlin clear), each going
+to the stretch with the wider spacing; refused when they do not fit. The
+B side purlin roll "0 deg - Pitch" was Invalid; now "-(Pitch)".
+fc_framing_test's hole bookkeeping now counts a TongueFork's peg holes
+(regions of both members).
+
+**Verification (2026-12-11, Flatpak FreeCAD 26.3.0):** pytest
+`tests/test_aframe.py` 21 (13 parameter sets x 2 apexes x 0-4 purlins x 1
+and 3 bays x sills on/off with zero plan errors, conflicts and warnings;
+scarfs on a 5 bay frame; equilateral geometry; 7 ft spacing and collar at
+half the rise; purlin trench depth and placement; ridge seat; joint types
+and tradition; refusals; parts and examples). `run_freecad_tests.sh
+framing` new section A: three bays built, Pitch 55 and Span 5500 sheet
+edits, rebuilt with a halved apex, a ridge and one couple without a
+collar; each step clean recompute, Members where the layout puts them,
+valid single solids, zero interference, no warnings, bookkeeping closes;
+the apex at Span tan(60) / 2 over the tie top on the OCCT shapes, purlins
+housed exactly 50 deep. Pictures looked at: `docs/images/frame_aframe*.png`,
+`aframe_foot_apart.png`.
+
+**Open:** end walls (glazed, non-bearing), dormers, loft joists, guidance
+tables per style and joint choice per connection (asked, not answered).

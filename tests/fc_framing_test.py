@@ -22,6 +22,11 @@ Sections
      that stay keep their objects
   L  every example of the library made as a Frame: recompute clean, valid
      single solids, no warnings, the timber count of the pure layout
+  A  the A-frame cabin (framing/aframe.py), three bays: the rafters'
+     outer faces meet at the apex Span tan(60) / 2 over the floor tie
+     (Lantz p49: equilateral), each purlin housed PurlinTrench deep; sheet
+     edits of the pitch and the span; rebuilt with a halved apex and a
+     ridge, one couple without its collar
   R  save, reopen, full recompute, rebuild after reopening
 """
 import os
@@ -69,6 +74,15 @@ def main():
             if j.JointType in ("BridleScarf", "HalvedScarf", "Scarf"):
                 holes += [shapes.solid(x) for c in (ct, cm) for x in c.subs
                           if isinstance(x, core.Cyl)]
+                continue
+            if j.JointType == "TongueFork":
+                # the tongue is cut from its member, not added: its peg
+                # hole is a region of that member (as the fork's holes are
+                # of the other)
+                for c, m in ((ct, j.TenonMember), (cm, j.MortiseMember)):
+                    box = shapes.member_solid(features.frame_of(m), None, None)
+                    holes += [shapes.solid(x).common(box) for x in c.regions
+                              if isinstance(x, core.Cyl)]
                 continue
             if j.JointType == "HalfLap":
                 holes += [shapes.solid(x) for c in (ct, cm) for x in c.regions
@@ -234,6 +248,47 @@ def main():
         chk(len(ts) == len(ms), "%s: %d timbers as the layout" % (e.key, len(ts)))
         check_frame("L " + e.key, f, books=False)
         App.closeDocument(d.Name)
+
+    # ------------------------------------------------------------ A
+    log("\n== A: A-frame cabin")
+    import math
+    d = App.newDocument("FramingA")
+    d.UndoMode = 1
+    e = library.BY_KEY["aframe"]
+    fa, _s, _t, _m = frameobj.make_frame(d, e.recipe(), None, e.title)
+    check_frame("A build", fa)
+    t = timbers_of(fa)
+    v = frameobj.values_of(fa)
+    zt = v["SillHeight"] - v["CogDepth"] + v["TieHeight"]
+    want = zt + v["Span"] / 2 * math.tan(math.radians(v["Pitch"]))
+    got = max(t["Rafter1A"].Shape.BoundBox.ZMax, t["Rafter1B"].Shape.BoundBox.ZMax)
+    chk(abs(got - want) < 1e-6, "outer faces meet at the apex %.3f over the ground "
+        "(%.3f; equilateral)" % (want, got))
+    tw = t["Rafter1A"].Member.Width.Value
+    for k in (1, 2):
+        pu = [o for n, o in t.items() if n.startswith("PurlinA%d" % k)]
+        pu = [o for o in pu if o.Shape.BoundBox.XMin < 7 * 304.8 < o.Shape.BoundBox.XMax][0]
+        vol = trench_depth(t["Rafter1A"], pu)
+        exp = v["PurlinTrench"] * v["PurlinWidth"] * tw
+        chk(abs(vol - exp) < 1e-3, "purlin %d housed %.0f deep (%.3f == %.3f mm^3)"
+            % (k, v["PurlinTrench"], vol, exp))
+    built = frameobj.values_of(fa)
+    for name, value in (("Pitch", 55.0), ("Span", 5500.0)):
+        d.openTransaction(name)
+        set_cell(fa, name, value)
+        d.commitTransaction()
+        check_frame("A %s %g" % (name, value), fa, topo=built)
+    r = frameobj.recipe_of(fa)
+    r.options["apex"] = "Halved, ridge"
+    r.lines[1] = {"bent": "AFrameCouple", "collar": False}
+    d.openTransaction("Edit frame")
+    frameobj.rebuild_frame(fa, r)
+    d.commitTransaction()
+    check_frame("A halved apex, ridge, no collar on line 1", fa)
+    t = timbers_of(fa)
+    chk("Ridge" in t or "Ridge1" in t, "the ridge is made")
+    chk("Collar1" not in t and "Collar0" in t, "line 1 has no collar")
+    App.closeDocument(d.Name)
 
     # ------------------------------------------------------------ R
     log("\n== R: save, reopen, rebuild")

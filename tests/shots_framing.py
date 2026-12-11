@@ -82,6 +82,36 @@ def main(f):
     f.write("%s\n" % shot("frame_system_box_gable_truss", ts, (-1, 0, 0), size=(1200, 1000),
                           clip=((-300, -3000, -500), (300, 9000, 9000))))
     App.closeDocument(d.Name)
+    for key, name in (("aframe", "frame_aframe"), ("aframe-ridge", "frame_aframe_ridge")):
+        d = App.newDocument("AFrame")
+        e = library.BY_KEY[key]
+        _f, _s, ts, _j = frameobj.make_frame(d, e.recipe(), None, e.title)
+        d.recompute()
+        ts = list(ts.values())
+        f.write("%s\n" % shot(name, ts, (1, 1.6, -0.8), size=(1400, 1100)))
+        x = 7 * 304.8
+        f.write("%s\n" % shot(name + "_couple", ts, (-1, 0, 0), size=(1100, 1100),
+                              clip=((x - 300, -1000, -500), (x + 300, 7000, 7000))))
+        App.closeDocument(d.Name)
+    d = App.newDocument("AFrameApart")
+    _f, _s, ts, _j = frameobj.make_frame(d, library.BY_KEY["aframe"].recipe(1), None, "A")
+    d.recompute()
+    import Part
+    import FreeCAD as App2
+    parts = []
+    for n, t in ts.items():
+        sh = t.Shape.copy()
+        if n.startswith("Rafter0A") or n == "FloorTie0":
+            off = {"Rafter0A": (0, -250, 250), "FloorTie0": (0, 0, -250)}[n]
+            sh.translate(App2.Vector(*off))
+        if n in ("Rafter0A", "Rafter0B", "FloorTie0", "SillA", "Collar0"):
+            o = d.addObject("Part::Feature", "Apart" + n)
+            o.Shape = sh
+            parts.append(o)
+    d.recompute()
+    f.write("%s\n" % shot("aframe_foot_apart", parts, (1, 1.3, -0.6), size=(1200, 1000),
+                          clip=((-400, -700, -400), (400, 1200, 1400))))
+    App.closeDocument(d.Name)
 
 
 try:

@@ -437,7 +437,7 @@ def _stamp(ctx, b, n0, t0=0):
 
 
 def _load():
-    from . import box, cruck, dutch  # noqa: F401  (register the blocks)
+    from . import aframe, box, cruck, dutch  # noqa: F401  (register the blocks)
 
 
 # ------------------------------------------------------------ placement

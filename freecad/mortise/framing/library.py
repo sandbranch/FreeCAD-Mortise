@@ -75,6 +75,19 @@ EXAMPLES = [
             "Alcock p73 (Surrey: crucks only at the gable, central trusses of tie-beam "
             "type); p75 (cruck houses with box-frame trusses)",
             _cruck_gables_box_hall, 3),
+    Example("aframe", "A-frame cabin",
+            "Couples of rafters that are roof and wall at once, an equilateral triangle "
+            "16 ft on every side, 7 ft apart: feet tenoned into floor ties cogged over the "
+            "sills, a bridle at the apex, collars at loft height, purlins trenched into "
+            "the backs.",
+            "Lantz 2010 (USDA Forest Service plan 29L, p49); Rahn, The Modern A-Frame "
+            "(Reemelin, 7 ft); Mulfinger, Back to the Cabin p89",
+            lambda b: presets.a_frame(b), 3),
+    Example("aframe-ridge", "A-frame with a ridge beam",
+            "The A-frame with the rafters halved past each other at the apex and a ridge "
+            "seated in the crossing, three purlins a side.",
+            "as the A-frame cabin; apex and ridge chosen",
+            lambda b: presets.a_frame(b, "Halved, ridge", 3), 3),
     Example("dutch", "New World Dutch barn",
             "H-bents with anchorbeams and tusk tenons, purlin plates, side walls of posts "
             "and studs, rafters.", "Sobon, Historic American Timber Joinery",
