@@ -169,6 +169,7 @@ def main():
     # ------------------------------------------------------------ G
     log("\n== G: cruck house with timber-framed gables (Alcock p97, code T)")
     doc = App.newDocument("FramingG")
+    doc.UndoMode = 1          # off by default in FreeCADCmd 1.1.4, on in 26.3
     ex = library.BY_KEY["cruck-box-gables"]
     fr, sheet, timbers, made = frameobj.make_frame(doc, ex.recipe(2), None, ex.title)
     chk(frameobj.is_frame(fr) and fr.Label == ex.title, "the example is a Frame")
