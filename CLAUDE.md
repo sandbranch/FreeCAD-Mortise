@@ -3090,3 +3090,50 @@ joint New England; the Joint command's offers include Housed end.
 **Open:** sill and plate splices (p40), the two small tenons over a
 corner post (p44), the collar's half dovetail, rafter to purlin braces
 (p55), the ridge top cut to the pitch (p103), decks, chimney, stairs.
+
+### Step 4, piece 33 (2026-12-11): cape sill splices, collar half dovetail, roof braces
+
+David asked for the cape's missing pieces. Book read again
+(`docs/cape-sources.md`): p22 (half dovetail: joins collar ties to the
+rafters, rendered), p40 (sill and plate splices), p44 (the two small
+tenons over a corner post and the three-way plate and girt joint, both
+drawings rendered at 250 dpi), p55 (braces between rafters and purlins).
+
+**Built:** `cape_frame(..., splices=True, roof_braces=False,
+brace_purlin=None)`; panel checkboxes. Sills in the order's pieces (p141),
+spliced with the plain edge-halved `HalvedScarf` (p40: halves alike, no
+pins drawn), 8 in. long (`SillSplice`, chosen), long sill splices just
+outside the chimney girts' housings (`SillSpliceGap` 0: the middle piece
+is exactly the order's 10 ft), end sill splices between two joists. New
+half lap option `LapDovetail` (a new Joint property, default 0 = the old
+plain lap, so no legacy step; snapshot updated): on a tee lap the first
+member's tongue is narrowed at the shoulder on one edge and runs out to
+full width at its end, the partner keeping that sliver; the cape's
+collars use 1 in. (`CollarDovetail`, chosen) on the upper edge. Roof
+braces (off by default; the p143 order has none): 4 x 4 in the purlins'
+band, `CompoundBrace` into the rafter side and the purlin's lower face,
+from both rafters of each end bay to one purlin per slope;
+`roof_brace_purlin` picks the purlin nearest mid-slope whose braces miss
+the collar's lap, the next purlin's pocket and the plate (found by the
+pure checks at pitch 16, where the foot landed in the collar lap). The
+chosen purlin is topology (`brace_purlin`), so sheet edits keep it.
+
+Found by the FreeCAD bookkeeping: the first dovetail tool overshot the
+shoulder at the neck (2.58e3 mm^3 too much off each collar); the neck is
+now exact.
+
+**Not built, and why:** the plate splices and the corner post's two small
+tenons (p44): the text is clear, the drawings do not settle which timber
+keeps which half nor how a tenon reaches the upper timber through the
+lower; the three-way joint needs one tenon shared by two plate pieces,
+which the pairwise Joint model does not have.
+
+**Verification (2026-12-11, Flatpak FreeCAD 26.3.0):** pytest 830 passed
+(`test_cape.py`: layouts clean with roof braces and without splices,
+sill splice pieces and joints, the collar dovetail's wedge volume and its
+refusals, roof brace geometry and the refusal). `run_freecad_tests.sh
+cape` 0 failed (MORTISE_CAPE_OK): 149 timbers with the splices, every
+sheet edit with zero interference and closed bookkeeping; section N with
+roof braces (8) at pitch 10, 12 and 14 and a reach edit. Joints, legacy
+(22 fixtures identical) and GUI suites pass (GUI: roof braces from the
+panel, 153 timbers).

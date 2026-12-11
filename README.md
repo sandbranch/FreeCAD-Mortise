@@ -430,10 +430,13 @@ each outer end. Defaults: Fig 4.3's 9 m roof with a 4 m opening and five
 | **Notch** | **Drawn apart** |
 | ![The inner end of one beam resting on the next](docs/images/joint_reciprocal_notch.png) | ![The upper beam lifted: the notch in its underside; the lower beam uncut](docs/images/joint_reciprocal_notch_apart.png) |
 
-Cape (**Mortise > Cape...**, or `features.make_cape(doc, values, ridge)`):
+Cape (**Mortise > Cape...**, or `features.make_cape(doc, values, ridge,
+splices=True, roof_braces=False)`):
 the worked example of Stewart Elliott and Eugenie Wallas, *The Timber
 Framing Book* (Housesmiths Press 1977, pp136-143), a 26 x 32 ft New
-England cape with a central chimney bay. Sills half lapped at the corners;
+England cape with a central chimney bay. Sills half lapped at the corners
+and spliced end to end with half laps into the order's 12, 10 and 13 ft
+pieces (p40);
 two 8 x 10 chimney girts dovetailed through the long sills; 4 x 8 joists
 on 2 ft centres in L-shaped half laps, left out of the chimney opening;
 eight 7 x 9 posts with 4 in. tenons by the book's 2 in. rule, pegged a
@@ -441,13 +444,17 @@ third of the tenon; plates and girts half lapped over the posts; two 8 x
 12 summers dovetailed through the girts; 6 x 6 joists plate to summer;
 sixteen 4 ft braces flush outside; five pairs of 6 x 8 principal rafters
 birdsmouthed over the plates and tenoned at the peak, collar ties 7 ft
-over the deck, 4 x 4 purlins on 4 ft centres and a 4 x 4 ridge pole
+over the deck with a half dovetail at each end (p22; new half lap option
+`LapDovetail`), 4 x 4 purlins on 4 ft centres and a 4 x 4 ridge pole
 corner up, all housed 2 in. into the rafters (new joint type Housed end).
 The book's orders match: 20 second floor joists of 13 ft, 16 braces, 36
 purlin and ridge pieces, rafters 18 ft 5 in. on the top line. Every joint
 records the tradition "New England (Elliott and Wallas)". The ridge pole
 fits 12 / 12 only (the book cuts its top to other pitches, p103, not
-built), so other pitches are generated without it. Sources and what is
+built), so other pitches are generated without it. Optional braces
+between the rafters and purlins (p55), in opposing pairs in the end bays.
+The plate splices and the small tenons over a corner post (pp40, 44) are
+not built: their drawings leave the arrangement open. Sources and what is
 chosen: `docs/cape-sources.md`.
 
 | **Cape, 26 x 32 ft** | **West gable** |

@@ -166,7 +166,7 @@ def test_geometry_after_the_book(default):
     low = b.start.z - v["BraceWidth"] / 2 * math.sqrt(2)
     assert low == pytest.approx(v["PostHeight"] - v["BraceLength"] / math.sqrt(2))
     # every timber flush outside: plates, posts, sills and braces at y = 0
-    for nm in ("SillFront", "PlateFront", "PostF2", "BraceF2E"):
+    for nm in ("SillFront1", "SillFront2", "PlateFront", "PostF2", "BraceF2E"):
         assert min(p.y for p in _verts(F[nm])) == pytest.approx(0.0, abs=1e-9)
 
 
@@ -203,3 +203,101 @@ def test_ifc_roles():
     ms = cape.cape_frame()[0]
     for m in ms:
         assert m.role in ifc.ROLE_CLASS, m.role
+
+
+# ------------------------------------------- splices, collar dovetail, roof braces
+
+@pytest.mark.parametrize("vals,ridge", CLEAN[::2])
+def test_layouts_clean_roof_braces(vals, ridge):
+    F, cuts, res, v = lay_out(vals, ridge=ridge, roof_braces=True)
+    assert problems(F, cuts, res) == []
+    assert sum(n.startswith("RoofBrace") for n in F) == 8
+
+
+@pytest.mark.parametrize("vals", [{}, {"Width": 28 * FT}, {"FloorJoistSpacing": 20 * IN}])
+def test_layouts_clean_without_splices(vals):
+    F, cuts, res, v = lay_out(vals, splices=False)
+    assert problems(F, cuts, res) == []
+    assert {n for n in F if n.startswith("Sill")} == {"SillFront", "SillBack", "SillWest",
+                                                       "SillEast"}
+
+
+def test_sill_splices(default):
+    """p40: two sections of a sill joined end to end with a half lap, the
+    halves alike; p141 orders the sills as 12, 10 and 13 ft pieces."""
+    F, cuts, res, v = default
+    sp = [n for n in res if "Splice" in n]
+    assert len(sp) == 6
+    for n in sp:
+        r = res[n]
+        assert r.summary.startswith("Edge-halved scarf, 203.2 mm long")
+        assert r.loose == []
+        # the halving plane is level (the step is seen on the side)
+        assert all(abs(c.end_plane.normal.z) < 1e-9 for c in r.cuts if c.end_plane)
+    half = v["SillSplice"] / 2
+    stock = {n: F[n].length + half for n in F if n.startswith("Sill")}
+    for side in ("Front", "Back"):
+        assert stock["Sill%s1" % side] == pytest.approx(11 * FT + 8 * IN)
+        assert F["Sill%s2" % side].length + 2 * half == pytest.approx(10 * FT)
+        assert stock["Sill%s3" % side] == pytest.approx(11 * FT + 8 * IN)
+    for side in ("West", "East"):
+        assert stock["Sill%s1" % side] == pytest.approx(13 * FT + 4 * IN)
+    # the floor girts dovetail into the middle pieces, the corner posts into
+    # the end pieces, and each splice clears the girt's housing
+    assert res["FloorGirt1F"].cuts[1] in [c for _, c in cuts["SillFront2"]]
+    assert res["PostF1Foot"].cuts[1] in [c for _, c in cuts["SillFront1"]]
+
+
+def test_collar_half_dovetail(default):
+    """p22: collar ties join the rafters with a half dovetail; here the
+    collar's upper edge narrowed CollarDovetail at the shoulder."""
+    F, cuts, res, v = default
+    r = res["Collar2F"]
+    assert "half dovetail 25.4 mm" in r.summary
+    ca, cb = r.cuts
+    assert sum(x.volume() for x in ca.regions) == pytest.approx(r.expected["removed_a"])
+    assert cb.regions[0].volume() == pytest.approx(r.expected["removed_b"])
+    plain = joints.layout_members("HalfLap", F["Collar2"], F["Rafter2F"],
+                                  Tradition=NE.name)
+    wedge = r.expected["removed_a"] - plain.expected["removed_a"]
+    # a triangle: the collar's depth crossed, 1 in. at the shoulder, times
+    # the half the rafter keeps
+    assert wedge > 0
+    assert plain.expected["removed_b"] - r.expected["removed_b"] == pytest.approx(wedge)
+    # the sliver the collar gives up lies at its upper edge
+    w = ca.regions[1]
+    zc = F["Collar2"].start.z
+    assert min(p.z for p in w.vertices) > zc
+    # refused on a corner lap and when wider than half the tongue
+    with pytest.raises(ValueError, match="tee lap"):
+        joints.layout_members("HalfLap", F["SillWest1"], F["SillFront1"],
+                              LapDovetail=10.0, Tradition=NE.name)
+    with pytest.raises(ValueError, match="more than half"):
+        joints.layout_members("HalfLap", F["Collar2"], F["Rafter2F"],
+                              LapDovetail=150.0, Tradition=NE.name)
+
+
+def test_roof_braces_geometry():
+    """p55: braces between rafters and purlins, opposing each other; in the
+    purlins' band, thickness square to the slope (chosen sizes)."""
+    F, cuts, res, v = lay_out(roof_braces=True)
+    r = v["Pitch"] / 12
+    braces = sorted(n for n in F if n.startswith("RoofBrace"))
+    assert len(braces) == 8
+    for n in braces:
+        f = F[n]
+        nrm = core.Vec(0, r if n[10] == "B" else -r, 1).normalized()
+        assert abs(f.y.dot(nrm)) == pytest.approx(1.0)
+        assert abs(f.x.dot(nrm)) == pytest.approx(0.0, abs=1e-9)
+        assert f.width == f.height == v["PurlinWidth"]
+        for end in ("Purlin", "Rafter"):
+            assert res[n + end].results["TenonDepth"] if "TenonDepth" in \
+                res[n + end].results else True
+    # opposing pairs: in each end bay one brace from each rafter
+    assert {n[-1] for n in braces} == {"E", "W"}
+    assert sum(1 for n in braces if n.endswith("E")) == 4
+
+
+def test_roof_brace_refusal():
+    with pytest.raises(ValueError, match="roof braces"):
+        cape.cape_frame({"RoofBraceDrop": 4 * FT}, roof_braces=True)

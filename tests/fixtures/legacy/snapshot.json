@@ -109,6 +109,11 @@
    "enum": null,
    "kind": "length"
   },
+  "LapDovetail": {
+   "default": null,
+   "enum": null,
+   "kind": "distance"
+  },
   "LapFlip": {
    "default": false,
    "enum": null,

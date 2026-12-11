@@ -43,7 +43,7 @@ class HalfLap(JointType):
     LABEL = "Half lap"
     KINDS = (core.CROSSING, core.CORNER, core.END_SIDE, core.SIDE_END)
     ROLES = ("first", "second")
-    USES = ("Tradition", "LapDepth", "LapFlip", "Pegs", "PegDiameter")
+    USES = ("Tradition", "LapDepth", "LapFlip", "LapDovetail", "Pegs", "PegDiameter")
     VARIANTS = {core.CROSSING: "cross lap", core.CORNER: "end lap",
                 core.END_SIDE: "tee lap", core.SIDE_END: "tee lap"}
 
@@ -119,7 +119,44 @@ class HalfLap(JointType):
             pt = o + along * value
             return core.Plane(pt, sign_vec)
 
-        cut_a = core.MemberCut(subs=[a_tool], regions=[a_reg], intrusions=[a_reg],
+        a_subs, a_regs = [a_tool], [a_reg]
+        wedge = 0.0
+        fl = float(p.get("LapDovetail") or 0.0)
+        if abs(fl) > core.TOL:
+            # half dovetail (Elliott and Wallas p22: collar ties to rafters):
+            # the first member's tongue narrowed by |fl| at the shoulder on
+            # one edge, full width at its end; the second member keeps that
+            # sliver, so the tongue cannot be drawn out along its axis
+            if kind != core.END_SIDE:
+                raise ValueError("a half dovetail lap needs the first member's end on "
+                                 "the second member's side (a tee lap)")
+            tsg = 1.0 if fl > 0 else -1.0
+            fl = abs(fl)
+            if fl >= ta - core.TOL:
+                raise ValueError("the half dovetail narrows the tongue by %.1f mm, "
+                                 "more than half its width (%.1f)" % (fl, ta))
+            s_end, s_neck = a_far, -a_far
+            p1 = f.pt(s_neck, tsg * (ta - fl), 0.0)
+            p2 = f.pt(s_end, tsg * ta, 0.0)
+            pl = core.Plane(p1, (p2 - p1).cross(n).normalized())
+            out_pt = f.pt(s_neck, tsg * ta, 0.0)
+            in_pt = f.pt(0.0, 0.0, 0.0)
+            s_lo, s_hi = min(s_neck, s_end), max(s_neck, s_end)
+            t_in, t_out = tsg * (ta - fl), tsg * ta
+            w_reg = core.clip_convex(f.box(s_lo, s_hi, min(t_in, t_out), max(t_in, t_out),
+                                           *b_rng), pl, out_pt)
+            t_tool = tsg * (ta + db)
+            # the shoulder at the neck is exact; the end side is trimmed anyway
+            t_lo, t_hi = (s_lo, s_hi + da) if s_end > s_neck else (s_lo - da, s_hi)
+            w_tool = core.clip_convex(
+                f.box(t_lo, t_hi, min(t_in, t_tool), max(t_in, t_tool),
+                      *c_tool(b_rng, a_lo, a_hi)), pl, out_pt)
+            b_reg = core.clip_convex(b_reg, pl, in_pt)
+            b_tool = core.clip_convex(b_tool, pl, in_pt)
+            a_subs.append(w_tool)
+            a_regs.append(w_reg)
+            wedge = 0.5 * (2 * sb) * fl * a.x.cross(b.x).length * (b_rng[1] - b_rng[0])
+        cut_a = core.MemberCut(subs=a_subs, regions=a_regs, intrusions=list(a_regs),
                                add_noun="lap", cut_noun="lap")
         cut_b = core.MemberCut(subs=[b_tool], regions=[b_reg], intrusions=[b_reg],
                                add_noun="lap", cut_noun="lap")
@@ -131,7 +168,7 @@ class HalfLap(JointType):
         for m, cut, trimmed, label in ((a, cut_a, a_trim, "first"),
                                        (b, cut_b, b_trim, "second")):
             if not trimmed:
-                out = [q for q in cut.regions[0].vertices if not m.contains(q)]
+                out = [q for r in cut.regions for q in r.vertices if not m.contains(q)]
                 if out:
                     raise ValueError("the lap breaks out of the %s member (its end "
                                      "is too close to the crossing)" % label)
@@ -152,11 +189,13 @@ class HalfLap(JointType):
         if pegs:
             summary += ", %d peg%s of %.1f mm" % (len(pegs), "s" if len(pegs) > 1 else "",
                                                   2 * pegs[0].radius)
-        return JointResult(self.NAME, kind, (cut_a, cut_b), display=[a_reg, b_reg],
+        if wedge:
+            summary += ", half dovetail %.1f mm" % fl
+        return JointResult(self.NAME, kind, (cut_a, cut_b), display=a_regs + [b_reg],
                            loose=pegs, summary=summary, warnings=warns,
                            results={"Variant": variant},
-                           expected={"removed_a": area * (a_rng[1] - a_rng[0]),
-                                     "removed_b": area * (b_rng[1] - b_rng[0]),
+                           expected={"removed_a": area * (a_rng[1] - a_rng[0]) + wedge,
+                                     "removed_b": area * (b_rng[1] - b_rng[0]) - wedge,
                                      "zone_area": area, "plane": plane,
                                      "shared": hi - lo, "holes": holes},
                            detail={"frame": f, "plane": plane, "lo": lo, "hi": hi})

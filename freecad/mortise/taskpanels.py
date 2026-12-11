@@ -1028,6 +1028,12 @@ class CapePanel(FramePanel):
         self.ridge = QtGui.QCheckBox("Ridge pole between the rafter pairs")
         self.ridge.setChecked(True)
         lay.addRow(self.ridge)
+        self.splices = QtGui.QCheckBox("Sills spliced as the order (p40)")
+        self.splices.setChecked(True)
+        lay.addRow(self.splices)
+        self.roof_braces = QtGui.QCheckBox("Braces between rafters and purlins (p55)")
+        self.roof_braces.setChecked(False)
+        lay.addRow(self.roof_braces)
         note = QtGui.QLabel("Stewart Elliott and Eugenie Wallas, The Timber Framing "
                             "Book: a 26 x 32 ft cape with a central chimney bay, "
                             "summers, principal rafters on 8 ft centres and purlins "
@@ -1043,8 +1049,10 @@ class CapePanel(FramePanel):
         vals["Pitch"] = self.pitch.value()
         self.doc.openTransaction("Cape")
         try:
-            self.result = features.make_cape(self.doc, values=vals,
-                                             ridge=self.ridge.isChecked())
+            self.result = features.make_cape(
+                self.doc, values=vals, ridge=self.ridge.isChecked(),
+                splices=self.splices.isChecked(),
+                roof_braces=self.roof_braces.isChecked())
         except ValueError as e:
             self.doc.abortTransaction()
             App.Console.PrintWarning("Mortise: %s\n" % e)

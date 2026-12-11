@@ -16,7 +16,8 @@ holes.
 Sections
   F  the 26 x 32 ft cape (pp136-143): edits of post height, chimney bay,
      collar height, length and the purlin pocket through the sheet
-  N  no ridge pole, pitch 10 and 14 through the sheet
+  N  no ridge pole, roof braces (p55), pitch 10 and 14 and the brace reach
+     through the sheet
   E  exports: cut list (total volume == the shapes, the pegs), BTLx (a part
      per timber), IFC (8 posts IfcColumn, validate clean)
   R  save, reopen, forced full recompute, undo and redo of a sheet edit
@@ -74,7 +75,7 @@ def main():
         ok = chk(fc.recompute(log, doc, label), "recompute clean")
         log("   recompute %.1f s" % (time.time() - t0))
         vals = sheet_values(sheet)
-        ms, _js, _ts = db.cape_frame(vals, ridge=kw.get("ridge", True))
+        ms, _js, _ts = db.cape_frame(vals, **kw)
         want = db.member_frames(ms, vals)
         ok &= chk(sorted(m.name for m in ms) == sorted(timbers),
                   "the layout at these values has the same timbers")
@@ -152,7 +153,7 @@ def main():
     doc.UndoMode = 1
     group, sheet, timbers, made = features.make_cape(doc)
     ms, js, _ = db.cape_frame()
-    chk(len(timbers) == len(ms) == 143 and len(made) == len(js),
+    chk(len(timbers) == len(ms) == 149 and len(made) == len(js),
         "%d timbers, %d joints as the layout" % (len(timbers), len(made)))
     chk(sheet in group.Group, "frame group holds the timbers and the sheet")
     jobs = [o for o in doc.Objects if features.is_type(o, features.Joint)]
@@ -160,7 +161,8 @@ def main():
         "every joint records the New England tradition")
     kinds = sorted({j.JointType for j in jobs})
     chk(kinds == ["Birdsmouth", "BraceTenon", "DropInPocket", "EndHousing", "HalfLap",
-                  "HousedDovetail", "MortiseTenon", "TongueFork"], "joint types %s" % kinds)
+                  "HalvedScarf", "HousedDovetail", "MortiseTenon", "TongueFork"],
+        "joint types %s" % kinds)
     check_frame("F1 defaults", doc, sheet, timbers)
     v = sheet_values(sheet)
     zt = v["PostHeight"] + v["PlateDepth"]
@@ -170,6 +172,15 @@ def main():
         "stock (p142)" % (bb.ZLength / IN))
     bb = timbers["Collar2"].Shape.BoundBox
     chk(abs(bb.ZMin - (zt + 84 * IN)) < 1e-6, "collar underside 7 ft over the deck (p143)")
+    bb = timbers["SillFront2"].Shape.BoundBox
+    chk(abs(bb.XLength - 120 * IN) < 1e-6, "middle sill piece 10 ft with both splice "
+        "halves (p141 order): %.3f in." % (bb.XLength / IN))
+    bb = timbers["SillWest1"].Shape.BoundBox
+    chk(abs(bb.YLength - 160 * IN) < 1e-6, "end sill piece 13 ft 4 in.: %.3f in."
+        % (bb.YLength / IN))
+    for j in jobs:
+        if j.Label in ("Collar2F", "Collar2B"):
+            chk(abs(j.LapDovetail.Value - IN) < 1e-9, "%s half dovetail 1 in." % j.Label)
     bb = timbers["SummerWest"].Shape.BoundBox
     chk(abs(bb.XMin) < 1e-6, "the summer's dovetail comes through the end girt (p46)")
     for name, val in (("PostHeight", 90 * IN), ("ChimneyBay", 100 * IN),
@@ -184,11 +195,13 @@ def main():
     # ------------------------------------------------------------ N
     log("\n== N: no ridge pole")
     ndoc = App.newDocument("CapeN")
-    _g, nsheet, ntimbers, _m = features.make_cape(ndoc, ridge=False)
-    check_frame("N defaults", ndoc, nsheet, ntimbers, dict(ridge=False))
-    for name, val in (("Pitch", 10.0), ("Pitch", 14.0)):
+    _g, nsheet, ntimbers, _m = features.make_cape(ndoc, ridge=False, roof_braces=True)
+    kw = dict(ridge=False, roof_braces=True, brace_purlin=db.roof_brace_purlin())
+    chk(sum(n.startswith("RoofBrace") for n in ntimbers) == 8, "8 roof braces (p55)")
+    check_frame("N defaults", ndoc, nsheet, ntimbers, kw)
+    for name, val in (("Pitch", 10.0), ("Pitch", 14.0), ("RoofBraceReach", 30 * IN)):
         set_param(nsheet, name, val)
-        check_frame("N %s %s" % (name, val), ndoc, nsheet, ntimbers, dict(ridge=False))
+        check_frame("N %s %s" % (name, val), ndoc, nsheet, ntimbers, kw)
     others.append(ndoc)
 
     # ------------------------------------------------------------ E

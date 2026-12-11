@@ -1209,13 +1209,15 @@ def run_cape(chk):
     chk(isinstance(cp, taskpanels.CapePanel), "cape panel shown")
     cp.pitch.setValue(10.0)
     cp.ridge.setChecked(False)
+    cp.roof_braces.setChecked(True)
     cp.fields["PostHeight"].setValue(90 * 25.4)
     cp.accept()
     Gui.updateGui()
     chk(taskpanels.ACTIVE is None, "panel closed")
     ts = [o for o in doc.Objects if features.is_type(o, features.Timber)]
-    chk(len(ts) == 139 and not any(t.Label.startswith("Ridge") for t in ts),
-        "139 timbers, no ridge pole: %d" % len(ts))
+    chk(len(ts) == 153 and not any(t.Label.startswith("Ridge") for t in ts),
+        "153 timbers (spliced sills, 8 roof braces), no ridge pole: %d" % len(ts))
+    chk(sum(t.Label.startswith("RoofBrace") for t in ts) == 8, "roof braces from the panel")
     chk(doc.UndoNames[0] == "Cape" and len(doc.UndoNames) == n0 + 1,
         "one undo step: %s" % doc.UndoNames[:2])
     chk(fc.recompute(log, doc, "cape gui"), "clean")

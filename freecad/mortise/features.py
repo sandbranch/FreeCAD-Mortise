@@ -1033,12 +1033,14 @@ def make_reciprocal_roof(doc=None, n=5, values=None, posts=True,
     return _build_frame(doc, label, reciprocal.PARAMS, vals, members, jdefs, tdefs)
 
 
-def make_cape(doc=None, values=None, ridge=True, label="Cape"):
+def make_cape(doc=None, values=None, ridge=True, label="Cape", splices=True,
+              roof_braces=False):
     """Build the New England cape of Elliott and Wallas (cape.cape_frame:
     sills, chimney girts and joists, eight posts, plates, girts and summers,
     second floor joists, braces, principal rafters with collars, purlins
-    and a ridge pole) driven by a Spreadsheet as the box frame. Returns
-    (group, sheet, timbers by name, joints)."""
+    and a ridge pole; sills spliced, roof braces optional) driven by a
+    Spreadsheet as the box frame. Returns (group, sheet, timbers by name,
+    joints)."""
     from . import cape
     doc = doc or App.ActiveDocument or App.newDocument()
     unknown = set(values or {}) - set(cape.DEFAULTS)
@@ -1046,7 +1048,8 @@ def make_cape(doc=None, values=None, ridge=True, label="Cape"):
         raise ValueError("unknown frame parameters: %s" % ", ".join(sorted(unknown)))
     vals = dict(cape.DEFAULTS)
     vals.update(values or {})
-    members, jdefs, tdefs = cape.cape_frame(values, ridge=ridge)
+    members, jdefs, tdefs = cape.cape_frame(values, ridge=ridge, splices=splices,
+                                            roof_braces=roof_braces)
     cape.member_frames(members, vals)             # raises before anything is made
     return _build_frame(doc, label, cape.PARAMS, vals, members, jdefs, tdefs)
 

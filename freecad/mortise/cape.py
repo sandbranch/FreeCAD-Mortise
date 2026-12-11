@@ -86,6 +86,12 @@ PARAMS = (
                                "10 / 6 / 10 ft)"),
     ("SillWidth", 8 * IN, "sill width (p141: 8 x 8)"),
     ("SillDepth", 8 * IN, "sill depth"),
+    ("SillSplice", 8 * IN, "length of each sill splice, a half lap with both halves "
+                           "alike (p40); chosen: one sill width, the corner lap's "
+                           "length (p39)"),
+    ("SillSpliceGap", 0.0, "wood between a long sill's splice and the chimney girt's "
+                           "housing (chosen: 0, so the middle piece is the order's 10 "
+                           "ft)"),
     ("FloorGirtWidth", 8 * IN, "first floor chimney girt width (p141: 8 x 10)"),
     ("FloorGirtDepth", 10 * IN, "first floor chimney girt depth"),
     ("FloorJoistWidth", 4 * IN, "first floor joist width (p141: 4 x 8)"),
@@ -134,9 +140,20 @@ PARAMS = (
     ("CollarWidth", 4 * IN, "collar tie section (p143: 4 x 8)"),
     ("CollarDepth", 8 * IN, "collar tie depth"),
     ("CollarHeight", 7 * FT, "deck (plate top) to the collar's underside (p143: 7 ft)"),
+    ("CollarDovetail", 1 * IN, "half dovetail on each collar end (p22: collar ties join "
+                               "the rafters with a half dovetail): the upper edge narrowed "
+                               "this much at the shoulder (chosen; the book gives no "
+                               "size); 0 = a plain half lap"),
     ("PurlinWidth", 4 * IN, "purlin and ridge pole section, square (p143: 4 x 4)"),
     ("PurlinSpacing", 4 * FT, "purlin centres down the rafter top from the peak (p142: 4 "
                               "ft; laid out from the peak, p97)"),
+    ("RoofBraceReach", 2 * FT, "roof brace head along the purlin from the rafter's face "
+                               "(chosen; p55 asks for braces between rafters and "
+                               "purlins in a straight run gable roof, no sizes)"),
+    ("RoofBraceDrop", 2 * FT, "roof brace foot down the rafter from the purlin's lower "
+                              "face (chosen)"),
+    ("RoofBraceTenon", 2 * IN, "roof brace tenon depth into rafter and purlin (chosen: "
+                               "half the 4 in. purlin)"),
     ("PurlinPocket", 2 * IN, "purlin and ridge pole housing into the rafter (shed p154: "
                              "4x4x2 pockets)"),
 )
@@ -206,9 +223,13 @@ def _lap_flip(fr, a, b, a_on_top):
     return up != a_on_top
 
 
-def cape_frame(values=None, ridge=True):
+def cape_frame(values=None, ridge=True, splices=True, roof_braces=False,
+               brace_purlin=None):
     """Members and joints of Elliott and Wallas's cape (see module doc).
-    Returns (members, joints, [])."""
+    ``splices``: sills in the order's pieces, spliced (p40); ``roof_braces``:
+    braces between rafters and purlins (p55) to purlin ``brace_purlin``
+    (1 = nearest the peak; None: ``roof_brace_purlin``). Returns
+    (members, joints, [])."""
     vals = dict(DEFAULTS)
     vals.update(values or {})
     _check(vals, ridge)
@@ -231,14 +252,49 @@ def cape_frame(values=None, ridge=True):
 
     # ---- sills: the long sills on top at the corners
     zs = "-" + h(SD)
-    members.append(MemberDef("SillFront", ("0", h(S), zs), (L, h(S), zs), S, SD, role="sill"))
-    members.append(MemberDef("SillBack", ("0", back(h(S)), zs), (L, back(h(S)), zs), S, SD,
-                             role="sill"))
-    members.append(MemberDef("SillWest", (h(S), "0", zs), (h(S), W, zs), S, SD, role="sill"))
-    members.append(MemberDef("SillEast", (_sum(L, "-" + h(S)), "0", zs),
-                             (_sum(L, "-" + h(S)), W, zs), S, SD, role="sill"))
-    # ---- first floor chimney girts, tops flush with the sills, through
+    # (splices: p40, the long sills in three pieces with the splices just
+    # outside the chimney girts, the end sills in two between two joists;
+    # the order's 12 / 10 / 12 and 13 / 13 ft pieces, p141)
     xg = [_sum(h(L), "-" + h(p("ChimneyBay"))), _sum(h(L), h(p("ChimneyBay")))]
+    off = "(%s)" % _sum(h(p("FloorGirtWidth")), p("SillSpliceGap"), h(p("SillSplice")))
+    xsp = [_sum(xg[0], "-" + off), _sum(xg[1], off)]
+    km = nfj // 2
+    ysp = "(%s * %s / %d)" % (km + 0.5, W, nfj)
+    sill_splices = []
+
+    def sill_run(name, a, b, cuts, at):
+        # a, b: end points as functions of the run coordinate
+        pts = ["0"] + (cuts if splices else []) + [at]
+        names = [name] if len(pts) == 2 else ["%s%d" % (name, i + 1)
+                                               for i in range(len(pts) - 1)]
+        for i, nm in enumerate(names):
+            members.append(MemberDef(nm, a(pts[i]), a(pts[i + 1]), S, SD, role="sill"))
+        for i in range(len(names) - 1):
+            sill_splices.append(("%sSplice%d" % (name, i + 1), names[i], names[i + 1]))
+        return names
+
+    pieces = {
+        "SillFront": sill_run("SillFront", lambda x: (x, h(S), zs), None, xsp, L),
+        "SillBack": sill_run("SillBack", lambda x: (x, back(h(S)), zs), None, xsp, L),
+        "SillWest": sill_run("SillWest", lambda y: (h(S), y, zs), None, [ysp], W),
+        "SillEast": sill_run("SillEast", lambda y: (_sum(L, "-" + h(S)), y, zs), None,
+                             [ysp], W),
+    }
+
+    def sill_at(name, where):
+        """The piece of a sill at 'start', 'middle' or 'end' (or a joist index
+        kk on an end sill)."""
+        ps = pieces[name]
+        if len(ps) == 1:
+            return ps[0]
+        if where == "start":
+            return ps[0]
+        if where == "end":
+            return ps[-1]
+        if where == "middle":
+            return ps[1]
+        return ps[0] if where <= km else ps[1]
+    # ---- first floor chimney girts, tops flush with the sills, through
     zfg = "-" + h(p("FloorGirtDepth"))
     for i, x in enumerate(xg, start=1):
         members.append(MemberDef("FloorGirt%d" % i, (x, "0", zfg), (x, W, zfg),
@@ -256,7 +312,8 @@ def cape_frame(values=None, ridge=True):
             members.append(MemberDef(nm, (x0, fjy[kk], zfj), (x1, fjy[kk], zfj),
                                      p("FloorJoistWidth"), p("FloorJoistDepth"),
                                      role="joist"))
-            floor.append((nm, m0, m1))
+            floor.append((nm, sill_at(m0, kk) if m0.startswith("Sill") else m0,
+                          sill_at(m1, kk) if m1.startswith("Sill") else m1))
     # ---- posts: corners and chimney posts, the 7 in. across the wall
     xc = [h(PD), xg[0], xg[1], _sum(L, "-" + h(PD))]
     posts = []
@@ -377,6 +434,43 @@ def cape_frame(values=None, ridge=True):
                 members.append(MemberDef(nm, (xa, y, zz), (xb, y, zz), PuW, PuW, rl,
                                          role="purlin"))
                 purlins.append((nm, pairs[kk][side], pairs[kk + 1][side]))
+    # roof braces (p55: in a straight run gable roof braces must go between
+    # the rafters and purlins; placed so they oppose each other, p55): in
+    # each end bay and on each slope, from both rafters to the middle purlin,
+    # in the purlins' band under the roof (tops flush), 4 x 4 like them;
+    # thickness square to the slope (the wind brace roll of frames.py)
+    rbraces = []
+    if roof_braces:
+        jm = brace_purlin or roof_brace_purlin(vals)
+        if jm is None:
+            raise ValueError("no purlin leaves room for the roof braces clear of the "
+                             "collar's lap and the next purlin: shorten RoofBraceDrop "
+                             "or move the collar (CollarHeight)")
+        s_j = _mul(jm, p("PurlinSpacing"))
+        yy = _sum(h(W), "-(%s) / %s" % (s_j, k), "(%s) / 2 * %s / %s" % (PuW, r, k))
+        zz = _sum(ztop_peak, "-(%s) * %s / %s" % (s_j, r, k), "-(%s) / 2 / %s" % (PuW, k))
+        R_, D_ = p("RoofBraceReach"), p("RoofBraceDrop")
+        bays_b = sorted({0, len(pairs) - 2})
+        for kk in bays_b:
+            for d, (x, a_, b_) in ((1.0, pairs[kk]), (-1.0, pairs[kk + 1])):
+                face = _sum(x, ("" if d > 0 else "-") + h(RW))
+                hx = _sum(face, _mul(d, R_))
+                hd_ = "(%s / 2)" % PuW
+                fd_ = "(%s / 2 + %s)" % (PuW, D_)
+                ux = "(%s) / sqrt(%s * %s + %s * %s)" % (_mul(-d, R_), R_, R_, D_, D_)
+                for sn, side in (("F", 1), ("B", 2)):
+                    def yz(dd, sn=sn):
+                        y = _sum(yy, "-(%s) / %s" % (dd, k))
+                        z = _sum(zz, "-(%s) * %s / %s" % (dd, r, k))
+                        return (y if sn == "F" else back(y)), z
+                    hy, hz = yz(hd_)
+                    fy, fz = yz(fd_)
+                    roll = "90 deg %s atan((%s) * %s)" % ("+" if sn == "F" else "-", ux, r)
+                    nm = "RoofBrace%d%s%s" % (kk + 1, sn, "E" if d > 0 else "W")
+                    members.append(MemberDef(nm, (hx, hy, hz), (face, fy, fz), PuW, PuW,
+                                             roll, role="brace"))
+                    rbraces.append((nm, (a_, b_)[side - 1],
+                                    "Purlin%d%s%d" % (kk + 1, sn, jm)))
     ridges = []
     if ridge:
         # corner up, the top corner at the rafter tops' meeting line
@@ -401,10 +495,18 @@ def cape_frame(values=None, ridge=True):
     def lap(a, b, a_on_top):
         return {"JointType": "HalfLap", "LapFlip": _lap_flip(fr, a, b, a_on_top)}
 
-    for sill, end in (("SillFront", "SillWest"), ("SillFront", "SillEast"),
-                      ("SillBack", "SillWest"), ("SillBack", "SillEast")):
-        joints.append(JointDef("Corner%s%s" % (sill[4:], end[4:]), sill, end,
-                               lap(sill, end, True)))
+    for sill, end, xw, yw in (("SillFront", "SillWest", "start", "start"),
+                              ("SillFront", "SillEast", "end", "start"),
+                              ("SillBack", "SillWest", "start", "end"),
+                              ("SillBack", "SillEast", "end", "end")):
+        a_, b_ = sill_at(sill, xw), sill_at(end, yw)
+        joints.append(JointDef("Corner%s%s" % (sill[4:], end[4:]), a_, b_,
+                               lap(a_, b_, True)))
+    for nm, a_, b_ in sill_splices:
+        # p40: the two halves the same length and depth; no pins drawn
+        joints.append(JointDef(nm, a_, b_, {
+            "JointType": "HalvedScarf", "ScarfPlane": "Height", "ScarfEnds": "Plain",
+            "ScarfLength": p("SillSplice"), "Pegs": 0}))
 
     def dovetail(recv_w):
         # pp46-49: a haunched half lap, the dovetail on top; tenon = the
@@ -416,7 +518,7 @@ def cape_frame(values=None, ridge=True):
     for i in (1, 2):
         g = "FloorGirt%d" % i
         for sn, sill in (("F", "SillFront"), ("B", "SillBack")):
-            joints.append(JointDef(g + sn, g, sill, dovetail(S)))
+            joints.append(JointDef(g + sn, g, sill_at(sill, "middle"), dovetail(S)))
 
     def pocket(depth, reach):
         # the L-shaped half lap, p39: the plain square end from the tradition
@@ -440,7 +542,8 @@ def cape_frame(values=None, ridge=True):
             full = dict(Thickness=T, TenonWidth=_sum(PD, "-" + p("Relish")),
                         WidthOffset="%s * %s / 2" % (inward * sz, p("Relish")),
                         TenonLength=p("PostTenon"))
-            sill = "SillFront" if sn == "F" else "SillBack"
+            sill = sill_at("SillFront" if sn == "F" else "SillBack",
+                           "start" if i == 0 else "end")
             joints.append(JointDef(nm + "Foot", nm, sill, mt(**full, **peg)))
             joints.append(JointDef(nm + "Head", nm, plate, mt(**full, **peg)))
         else:
@@ -478,11 +581,18 @@ def cape_frame(values=None, ridge=True):
             "JointType": "TongueFork", "Thickness": p("PeakTenon"), "Pegs": 1,
             "PegDiameter": p("Peg")}))
         c = "Collar%d" % kk
-        joints.append(JointDef(c + "F", c, a, {"JointType": "HalfLap"}))
-        joints.append(JointDef(c + "B", c, b, {"JointType": "HalfLap"}))
+        dt = {"JointType": "HalfLap", "LapDovetail": p("CollarDovetail")}
+        joints.append(JointDef(c + "F", c, a, dict(dt)))
+        joints.append(JointDef(c + "B", c, b, dict(dt)))
     for nm, r0, r1 in purlins:
         joints.append(JointDef(nm + "_0", nm, r0, {"JointType": "EndHousing"}))
         joints.append(JointDef(nm + "_1", nm, r1, {"JointType": "EndHousing"}))
+    for nm, raf, pur in rbraces:
+        rb = {"JointType": "CompoundBrace", "TenonDepth": p("RoofBraceTenon"),
+              "Pegs": 1, "PegDiameter": "%s / 3" % p("RoofBraceTenon"),   # p60
+              "PegDistance": "%s / 2" % p("RoofBraceTenon")}
+        joints.append(JointDef(nm + "Purlin", nm, pur, dict(rb)))
+        joints.append(JointDef(nm + "Rafter", nm, raf, dict(rb)))
     for nm, pa, pb in ridges:
         for tag, pr in (("0", pa), ("1", pb)):
             joints.append(JointDef("%s_%sF" % (nm, tag), nm, pr[1],
@@ -527,17 +637,51 @@ def _check(v, ridge=True):
     # the collar's lap and a purlin's pocket share a rafter face: the band
     # the collar crosses in the rafter's top PurlinWidth must miss every
     # pocket (s measured down the rafter top from the peak)
-    sa, ca = r / k, 1 / k
-    zpk = v["Width"] / 2 * r - v["BirdsmouthDepth"] + v["RafterDepth"] * k   # over deck
-    zlo, zhi = v["CollarHeight"], v["CollarHeight"] + v["CollarDepth"]
-    s0 = (zpk - zhi - v["PurlinWidth"] * ca) / sa
-    s1 = (zpk - zlo) / sa
+    s0, s1 = _collar_band(v)
     for j in range(1, counts(v)[1] + 1):
         c = j * v["PurlinSpacing"]
         if c + v["PurlinWidth"] / 2 > s0 + 1e-6 and c - v["PurlinWidth"] / 2 < s1 - 1e-6:
             raise ValueError("the collar tie's lap runs into purlin %d's pocket in the "
                              "rafter: move the collar (CollarHeight) or the purlins "
                              "(PurlinSpacing)" % j)
+
+
+def _collar_band(v):
+    """(s0, s1): the stretch of the rafter's top PurlinWidth band, measured
+    down the rafter top from the peak, that the collar's lap crosses."""
+    r, k = _slope(v)
+    sa, ca = r / k, 1 / k
+    zpk = v["Width"] / 2 * r - v["BirdsmouthDepth"] + v["RafterDepth"] * k   # over deck
+    zlo, zhi = v["CollarHeight"], v["CollarHeight"] + v["CollarDepth"]
+    return (zpk - zhi - v["PurlinWidth"] * ca) / sa, (zpk - zlo) / sa
+
+
+def roof_brace_purlin(values=None):
+    """The purlin (1 = nearest the peak) the roof braces go to: the one
+    nearest the middle of the slope whose braces' feet stay clear of the
+    collar's lap and of the next purlin's pocket; None if none does."""
+    v = dict(DEFAULTS)
+    v.update(values or {})
+    n = counts(v)[1]
+    s0, s1 = _collar_band(v)
+    w, sp = v["PurlinWidth"], v["PurlinSpacing"]
+    ok = []
+    for j in range(1, n + 1):
+        c = j * sp
+        lo = c + w / 2                                  # the purlin's lower face
+        hi = lo + v["RoofBraceDrop"] + 1.5 * w          # past the brace foot
+        if hi > s0 - 1e-6 and lo < s1 + 1e-6:
+            continue
+        if j < n and hi > (j + 1) * sp - w / 2 - 1e-6:
+            continue
+        r, k = _slope(v)
+        if j == n and hi > v["Width"] / 2 * k - 1e-6:   # past the plate's outer face
+            continue
+        ok.append(j)
+    if not ok:
+        return None
+    mid = (n + 1) / 2.0
+    return min(ok, key=lambda j: (abs(j - mid), j))
 
 
 def member_frames(members, values=None):

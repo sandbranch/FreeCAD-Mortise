@@ -121,6 +121,12 @@ PROPS = (
          "plate; anything less leaves a seat cut across the tie's underside)"),
     Prop("LapFlip", "bool", "Half lap",
          "Cut the first member from its top (+ side) instead of its bottom", False),
+    Prop("LapDovetail", "distance", "Half lap",
+         "Tee lap only: shape the first member's end as a half dovetail, its "
+         "edge on the second member's End side (negative: the Start side) "
+         "narrowed this much at the shoulder and running out to full width at "
+         "the end, so the end cannot be drawn out along its axis; 0 = a plain "
+         "lap"),
     # scarf
     Prop("ScarfLength", "length", "Scarf",
          "Length of the splice along the axis; 0 = auto (from the tradition)"),

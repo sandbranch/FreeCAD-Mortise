@@ -19,7 +19,7 @@ drawings looked at on the page.
 | house | 26 x 32 ft cape | p140 | `Length`, `Width` |
 | chimney girts | two, front to back, 8 ft apart, 12 ft from each end, the space centred | p140 | `ChimneyBay` |
 | masonry space | 4 to 8 ft a fireplace; plan 10 / 6 / 10 ft across | pp139-140 | `ChimneyOpening` 6 ft: middle bay joists inside it left out |
-| first floor order | sills 8 x 8 (4/13, 4/12, 2/10), girts 8 x 10 (2/26 or 4/14), joists 4 x 8 (24/12, 9/8) on 2 ft centres | p141 | sills and girts in one piece; 24 + 10 joists (the opening rule leaves 10 in the middle bay, the book orders 9) |
+| first floor order | sills 8 x 8 (4/13, 4/12, 2/10), girts 8 x 10 (2/26 or 4/14), joists 4 x 8 (24/12, 9/8) on 2 ft centres | p141 | long sills in three pieces (11 ft 8 in., 10 ft, 11 ft 8 in. with their splice halves), end sills in two of 13 ft 4 in.; girts in one piece; 24 + 10 joists (the opening rule leaves 10 in the middle bay, the book orders 9) |
 | posts | eight, one at each major intersection | p141 | corner and chimney posts |
 | second floor order | girts 7 x 9 (4/26), plates (4/12, 2/8; the OCR reads "7 x 6", the page then orders the plates, posts and girts together as 7 x 9), posts 7 x 9 (8/8), summers 8 x 12 (2/12), joists 6 x 6 (20/13 on 2 ft centres; 30 in. or 3 ft centres also listed) | p142 | all as listed; plates and girts in one piece |
 | joists | the second floor joists run the other way from the first floor's | p142 | across the house, plate to summer |
@@ -41,6 +41,10 @@ drawings looked at on the page.
 | summer and girt dovetail | a half lap with the dovetail on top, a 1 1/2 to 2 in. haunch letting in the whole section, the tenon the receiving timber's width less the haunch | pp28, 46-49 | `HousedDovetail`, through |
 | joists | an L-shaped half lap, half the joist's depth, half the receiving timber long; 3 in. into a timber fed from both sides with 6 in. between the mortises | pp39, 41 | `DropInPocket` with the plain square end; 2 in. into the 8 in. chimney girts (chosen: 6 in. between cannot be had) |
 | sill corners | half laps | p39 | `HalfLap`, the long sills on top |
+| sill splices | two sections of a sill joined end to end: a half lap, both halves the same length, depth and width; no pins drawn | p40 | `HalvedScarf` plain, edge-halved (step seen on the side), `SillSplice` 8 in. long (chosen: the corner lap's length, p39); long sill splices just outside the chimney girts' housings (`SillSpliceGap` 0, so the middle piece is the order's 10 ft), end sill splices midway between two joists |
+| plate splices | two sections of a plate joined over a post: the post 2 in. wider than the lap, else the lap shortened | p40 | not built (below) |
+| half dovetail | looks like half a dovetail; joins collar ties to the rafters (also sill corners and corner braces) | p22 | `HalfLap` with `LapDovetail`: the collar's upper edge narrowed `CollarDovetail` 1 in. at the shoulder (chosen: no size given), full width at its end |
+| roof braces | in a straight run gable roof braces must go between the rafters and purlins; braces placed to oppose each other | p55 | `roof_braces` (off by default: the p143 order has no roof braces): 4 x 4 like the purlins, in the purlins' band under the roof, from both rafters of each end bay to one purlin on each slope, `CompoundBrace` 2 in. deep, one peg a third of the tenon (p60); reach and drop 2 ft (chosen); the purlin nearest mid-slope whose braces clear the collar's lap and the next purlin's pocket (`roof_brace_purlin`) |
 | plates and girts | half lapped over the posts, two small tenons tying all three at a corner post | p44 | half lap, girts on top; the two small tenons not built |
 | braces | 45 deg, the long points sqrt(8) ft from the inside corner for a 4 ft brace | p58 | `BraceLength` |
 | brace tenon | 3 in. long | p57 figure | `BraceTenon` |
@@ -66,8 +70,15 @@ in the corner posts); first floor joist reach into the chimney girts.
 
 ## Not built
 
-Sill and plate splices (the orders list 12 and 13 ft pieces joined over
-posts, p40); the two small tenons over a corner post (p44); the half
-dovetail of the collar tie (a plain half lap here); braces between
-rafters and purlins (p55, no sizes); decks, chimney and stairs; the ridge
-pole's top cut to a pitch other than 12 / 12 (p103).
+Plate splices and the two small tenons over a corner post (pp40, 44).
+The text says: over a corner post two small tenons on the post's top tie
+the three timbers, each lapped timber mortised for one, the tenons as long
+as the lap is deep; where two plates and a girt meet over a post, the
+plates share a tenon, their laps half the normal length, and the girt
+takes the smaller tenon. The two drawings (labelled L' = W, D' = D, W' =
+L and W' = L/2 + L/2) were looked at at 250 dpi, but which timber keeps
+which half and how a tenon reaches the upper timber through the lower one
+is not settled from them; the plate pieces butting under a girt also need
+a joint the pairwise model does not have (one tenon shared by two
+members). Plates stay one piece. Also not built: decks, chimney and
+stairs; the ridge pole's top cut to a pitch other than 12 / 12 (p103).
