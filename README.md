@@ -191,6 +191,28 @@ tangent, so every end joint type works on it. Draw the brace from face to
 face; a shoulder landing on the curve itself is refused with advice. A
 curved member takes joints at its ends only.
 
+**Frames are built from parts, not picked from a catalogue.** A generated
+frame is a Frame object: a grid of bent lines across the building, a
+bent on each line (a box frame bent, a cruck truss, a Dutch barn
+H-bent), runs along the building (sills, plates, purlins, ridge), infill
+between the lines (wall braces, studs, wind braces) and a roof, kept as
+a recipe. **Mortise > Edit frame** (or a double click on the frame)
+changes it after it is made: the number of bays, the bent on each line
+and its own options (closed trusses at the gables, open arch-braced ones
+in the hall), which parts the frame has, the roof, and one joint
+tradition for the whole frame. Apply rebuilds the frame in place in one
+undo step: timbers that stay keep their objects (and any joints you added
+to them), unchanged joints keep your edits. Each frame stands where four
+cells of its sheet put it (`FrameX`, `FrameY`, `FrameZ`, `FrameAngle`), so
+several frames share a document. The menu's buildings are starting
+recipes (`freecad/mortise/framing/presets.py`); so far the box frame, the
+cruck frame and the Dutch barn are built this way, the other generators
+follow. Design and what comes next: `docs/frame-system.md`.
+
+| **A cruck hall and a box frame cross wing, two Frames in one document** | **Open inner truss (spurs, arch braces) and closed gable truss of the same hall** |
+|---|---|
+| ![A three bay cruck hall with curved wind braces and common rafters, and a two bay box frame wing turned at right angles beside its east end](docs/images/frame_system_hall_wing.png) | ![Section through an inner truss of the hall: blades on spurs carrying the plates, curved arch braces from the blades to the collar](docs/images/frame_system_open_truss.png) ![Section through the gable truss: a tie beam lapped across the blades with the plates on its ends](docs/images/frame_system_closed_truss.png) |
+
 Box frame (**Mortise > Box frame...**, or `features.make_box_frame(doc,
 bays, braces, sills, values, roof=...)`): a UK green oak box frame in one undo step:
 jowl posts (jowl facing in), wall plates, a tie beam over each pair of
@@ -866,8 +888,14 @@ object carries a hidden format number for later migration steps.
 - `freecad/mortise/joints/`: one small pure Python module per joint type
   (parameters, geometry in a connection frame, validity checks) and the
   registry; adding a type means adding a module there.
-- `freecad/mortise/frames.py`: the box frame layout as expressions in the
-  frame parameters (pure Python).
+- `freecad/mortise/framing/`: the frame system (pure Python): grid,
+  blocks (bents per line, runs, infill, roofs), families, recipes and
+  `build`; `box.py`, `cruck.py`, `dutch.py` hold the blocks,
+  `presets.py` the buildings as recipes.
+- `freecad/mortise/frameobj.py`: the Frame document object, `make_frame`
+  and `rebuild_frame` (a recipe made into timbers and changed in place).
+- `freecad/mortise/frames.py`: the box frame's parameters and geometry
+  helpers as expressions in the frame parameters (pure Python).
 - `freecad/mortise/crucks.py`: the cruck frame layout as expressions in
   its parameters (pure Python).
 - `freecad/mortise/german_roofs.py`, `freecad/mortise/wagoya.py`,

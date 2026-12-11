@@ -310,7 +310,7 @@ def export(doc, path, timbers=None):
     # assemblies: one per document group holding timbers
     in_assembly, n_asm = set(), 0
     for g in doc.Objects:
-        if g.TypeId != "App::DocumentObjectGroup":
+        if not g.isDerivedFrom("App::DocumentObjectGroup"):
             continue
         members = [o.Name for o in g.Group if o.Name in by_name]
         if not members:

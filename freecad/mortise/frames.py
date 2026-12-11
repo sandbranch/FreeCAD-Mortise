@@ -287,129 +287,17 @@ def _pieces(total_lo, total_hi, posts, vals, off):
 
 def box_frame(bays=1, braces="Straight", sills=True, roof="None", values=None,
               stub=False):
-    """Members, joints and tying joints of a box frame (see module doc).
+    """Members, joints and tying joints of a box frame (see module doc), now
+    the recipe ``framing.presets.box_frame`` built by ``framing.build``.
     ``values``: parameter values deciding the topology (where plates and
     sills are scarfed, how many rafters a bay gets); positions stay
     expressions in the sheet. ``stub``: the truss joints are unpegged stub
     tenons a third of the timber they enter, and the wind braces
     unpegged (Hodgson p252 rule 9: trusses stub-tenoned, held by iron
     straps and bolts, which are not modelled; the third is chosen)."""
-    if int(bays) < 1:
-        raise ValueError("a frame needs at least one bay")
-    if braces not in BRACES:
-        raise ValueError("braces must be one of %s" % ", ".join(BRACES))
-    if roof not in ROOFS:
-        raise ValueError("roof must be one of %s" % ", ".join(ROOFS))
-    vals = dict(DEFAULTS)
-    vals.update(values or {})
-    bays = int(bays)
-    H = p("PostHeight")
-    head = _sum(H, p("PlateHeight"), "-" + p("TieDrop"))     # post top = tie underside
-    plate_z = _sum(H, "%s / 2" % p("PlateHeight"))
-    tie_z = _sum(head, "%s / 2" % p("TieHeight"))
-    rows = (("A", "0", +1.0, 90.0), ("B", p("Span"), -1.0, -90.0))
-    members, joints, tyings = [], [], []
-    length_lo = "-" + p("PlateOverhang")
-    length_hi = _sum(_mul(bays, p("BayLength")), p("PlateOverhang"))
-    lo_v, hi_v = -vals["PlateOverhang"], bays * vals["BayLength"] + vals["PlateOverhang"]
-    posts_v = [(i, i * vals["BayLength"]) for i in range(bays + 1)]
-    scarf_kw = {"JointType": "BridleScarf", "ScarfLength": p("ScarfLength"), "Pegs": 2}
-    jowl = {"Size": p("JowlSize"), "Length": p("JowlLength"), "Taper": p("JowlTaper"),
-            "Face": "+z", "End": "End"}
-    piece_of = {}
-
-    def split_runs(base, y, z, w, h, role, roll=0.0):
-        """One member per piece between scarfs, BridleScarf joints between."""
-        off_v, off_e = scarf_offset(vals, role, braces != "None", braces == "Curved")
-        splits = _pieces(lo_v, hi_v, posts_v, vals, off_v)
-        xs = [length_lo] + [_sum(_mul(i, p("BayLength")), off_e)
-                            for i, _x in splits] + [length_hi]
-        xv = [lo_v] + [x for _i, x in splits] + [hi_v]
-        names = [base] if len(xs) == 2 else ["%s%d" % (base, k + 1) for k in range(len(xs) - 1)]
-        for k, nm in enumerate(names):
-            members.append(MemberDef(nm, (xs[k], y, z), (xs[k + 1], y, z), w, h, roll,
-                                     role=role))
-        for k in range(len(names) - 1):
-            joints.append(JointDef("Scarf%s%d" % (base, k + 1), names[k], names[k + 1],
-                                   dict(scarf_kw)))
-        piece_of[base] = (names, xv)
-
-    for rn, y, inward, roll in rows:
-        split_runs("Plate" + rn, y, plate_z, p("PlateWidth"), p("PlateHeight"), "plate")
-        if sills:
-            sz = "-%s / 2" % p("SillHeight")
-            split_runs("Sill" + rn, y, sz, p("SillWidth"), p("SillHeight"), "sill")
-        for i in range(bays + 1):
-            x = _mul(i, p("BayLength"))
-            # Roll turns the post so its +z (the jowl face) points into the
-            # building: a vertical member's z is global X before Roll
-            members.append(MemberDef("Post%s%d" % (rn, i), (x, y, "0"), (x, y, head),
-                                     p("PostSize"), p("PostSize"), roll, jowl=dict(jowl),
-                                     role="post"))
-
-    def piece(base, xval):
-        names, xv = piece_of[base]
-        for k, nm in enumerate(names):
-            if xv[k] - 1e-9 <= xval <= xv[k + 1] + 1e-9:
-                return nm
-        return names[-1]
-
-    for i in range(bays + 1):
-        x = _mul(i, p("BayLength"))
-        members.append(MemberDef("Tie%d" % i, (x, "-" + p("TieOverhang"), tie_z),
-                                 (x, _sum(p("Span"), p("TieOverhang")), tie_z),
-                                 p("TieWidth"), p("TieHeight"), role="tie"))
-    brace_kw = {"JointType": "BraceTenon", "Pegs": 2,
-                "TenonDepth": p("BraceTenonDepth")}
-    curve = None
-    if braces == "Curved":
-        curve = {"Curve": core.ARCHED_AXIS, "Rise": p("BraceRise"),
-                 "StraightEnds": p("BraceStraightEnds")}
-    for rn, y, inward, _roll in rows:
-        for i in range(bays + 1):
-            post = "Post%s%d" % (rn, i)
-            x = _mul(i, p("BayLength"))
-            xv = i * vals["BayLength"]
-            tyings.append(TyingDef("Tying%s%d" % (rn, i), post, piece("Plate" + rn, xv),
-                                   "Tie%d" % i))
-            if sills:
-                joints.append(JointDef("Foot%s%d" % (rn, i), post, piece("Sill" + rn, xv),
-                                       {"JointType": "MortiseTenon", "Through": False,
-                                        "Pegs": 1, "TenonAlign": "Mortise member axis"}))
-            if braces == "None":
-                continue
-            # wall braces, in the wall plane, towards each neighbouring bay
-            for d, ok in ((+1.0, i < bays), (-1.0, i > 0)):
-                if not ok:
-                    continue
-                nm = "WallBrace%s%d%s" % (rn, i, "R" if d > 0 else "L")
-                face = _sum(x, _mul(d, "%s / 2" % p("PostSize")))
-                top = (_sum(face, _mul(d, p("WallBraceReach"))), y, H)
-                foot = (face, y, _sum(H, "-" + p("WallBraceDrop")))
-                members.append(MemberDef(nm, top, foot, p("BraceWidth"), p("BraceDepth"),
-                                         curve=dict(curve, CurveFace=BOW_FACE)
-                                         if curve else None, role="brace"))
-                joints.append(JointDef(nm + "Post", nm, post, dict(brace_kw)))
-                hx = xv + d * (vals["PostSize"] / 2 + vals["WallBraceReach"])
-                joints.append(JointDef(nm + "Plate", nm, piece("Plate" + rn, hx),
-                                       dict(brace_kw)))
-            # tie brace, in the cross frame, inwards
-            nm = "TieBrace%s%d" % (rn, i)
-            face = _sum(y, _mul(inward, "%s / 2" % p("PostSize")))
-            top = (x, _sum(face, _mul(inward, p("TieBraceReach"))), head)
-            foot = (x, face, _sum(head, "-" + p("TieBraceDrop")))
-            members.append(MemberDef(nm, top, foot, p("BraceWidth"), p("BraceDepth"),
-                                     curve=dict(curve, CurveFace=BOW_FACE)
-                                     if curve else None, role="brace"))
-            joints.append(JointDef(nm + "Post", nm, post, dict(brace_kw)))
-            joints.append(JointDef(nm + "Tie", nm, "Tie%d" % i, dict(brace_kw)))
-    if roof == "Coupled rafters":
-        _coupled_roof(bays, vals, members, joints, piece)
-    elif roof in TRUSSES:
-        _principal_roof(bays, vals, members, joints, piece, split_runs, braces,
-                        TRUSSES[roof], stub)
-    return members, joints, tyings
-
+    from . import framing
+    from .framing import presets
+    return framing.build(presets.box_frame(bays, braces, sills, roof, stub), values)
 
 def _coupled_roof(bays, vals, members, joints, piece):
     """Common rafter pairs on the wall plates, birdsmouthed over them,

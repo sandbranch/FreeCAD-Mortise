@@ -598,6 +598,279 @@ def show_frame_panel(doc=None):
 
 
 # ------------------------------------------------------------- cruck frame
+class EditFramePanel:
+    """Change a Frame after it is made: the bays, the frame-wide options,
+    the bent on each grid line with its own options, which other parts
+    (runs, infill, roof) the frame has, and one joint tradition for the
+    whole frame. Apply rebuilds the frame in place (one undo step, "Edit
+    frame"): timbers still wanted stay, joints whose definition did not
+    change are kept with any edits made to them, new parts are added and
+    parts no longer wanted removed (frameobj.rebuild_frame)."""
+
+    TRADITION_OWN = "Each part's own"
+
+    def __init__(self, frame):
+        global ACTIVE
+        from . import framing, frameobj, traditions
+        self.frame = frame
+        self.doc = frame.Document
+        self.recipe = frameobj.recipe_of(frame)
+        self.family = framing.FAMILIES[self.recipe.family]
+        self.form = QtGui.QWidget()
+        self.form.setWindowTitle("Edit frame")
+        outer = QtGui.QVBoxLayout(self.form)
+        head = QtGui.QLabel("%s: %s" % (frame.Label, self.family.LABEL))
+        head.setWordWrap(True)
+        outer.addWidget(head)
+        # frame-wide
+        box = QtGui.QGroupBox("Frame")
+        lay = QtGui.QFormLayout(box)
+        self.bays = QtGui.QSpinBox()
+        self.bays.setRange(1, 30)
+        self.bays.setValue(self.recipe.bays)
+        self.bays.valueChanged.connect(self._bays_changed)
+        lay.addRow("Bays", self.bays)
+        self.options = {}
+        for name, allowed in self.family.OPTIONS.items():
+            w = _option_widget(allowed, self.recipe.options.get(name, allowed[0]))
+            lay.addRow(name.capitalize(), w)
+            self.options[name] = w
+        self.tradition = QtGui.QComboBox()
+        self.tradition.addItems([self.TRADITION_OWN] + [t.name for t in traditions.TRADITIONS])
+        cur = self.recipe.options.get("tradition")
+        if cur:
+            self.tradition.setCurrentText(cur)
+        lay.addRow("Joint tradition", self.tradition)
+        outer.addWidget(box)
+        # lines
+        self.lines_box = QtGui.QGroupBox("Grid lines (what stands on each)")
+        self.lines_lay = QtGui.QGridLayout(self.lines_box)
+        outer.addWidget(self.lines_box)
+        self.line_specs = [dict(x) if x else None for x in self.recipe.lines]
+        self.line_rows = []
+        self._fill_lines()
+        # other parts
+        parts = QtGui.QGroupBox("Parts along and between the lines")
+        play = QtGui.QFormLayout(parts)
+        have = {b["block"]: b for b in self.recipe.blocks}
+        self.parts = {}
+        for cls in framing.blocks_of(self.recipe.family):
+            if cls.KIND in ("bent", "roof"):
+                continue
+            chk = QtGui.QCheckBox(cls.LABEL)
+            chk.setChecked(cls.NAME in have)
+            play.addRow(chk)
+            opts = {}
+            for name, allowed in cls.OPTIONS.items():
+                w = _option_widget(allowed, have.get(cls.NAME, {}).get(name, allowed[0]),
+                                   label=name.capitalize())
+                play.addRow("    " + name.capitalize(), w)
+                opts[name] = w
+            self.parts[cls.NAME] = (chk, opts)
+        self.roof = QtGui.QComboBox()
+        self.roof_items = [("None", None, {})]
+        for cls in framing.blocks_of(self.recipe.family, "roof"):
+            if cls.OPTIONS:
+                (name, allowed), = cls.OPTIONS.items()
+                for v in allowed:
+                    self.roof_items.append(("%s (%s)" % (cls.LABEL, v), cls.NAME, {name: v}))
+            else:
+                self.roof_items.append((cls.LABEL, cls.NAME, {}))
+        self.roof.addItems([t for t, _n, _o in self.roof_items])
+        for k, (_t, n, o) in enumerate(self.roof_items):
+            b = have.get(n)
+            if b is not None and all(b.get(kk) == vv for kk, vv in o.items()):
+                self.roof.setCurrentIndex(k)
+        if len(self.roof_items) > 1:
+            play.addRow("Roof", self.roof)
+        outer.addWidget(parts)
+        self.apply_btn = QtGui.QPushButton("Apply")
+        self.apply_btn.clicked.connect(self.apply)
+        outer.addWidget(self.apply_btn)
+        self.message = QtGui.QLabel("")
+        self.message.setWordWrap(True)
+        outer.addWidget(self.message)
+        ACTIVE = self
+
+    # ------------------------------------------------------------ lines
+    def _bents(self):
+        from . import framing
+        return [c for c in framing.blocks_of(self.recipe.family, "bent")]
+
+    def _fill_lines(self):
+        while self.lines_lay.count():
+            w = self.lines_lay.takeAt(0).widget()
+            if w is not None:
+                w.setParent(None)
+        self.line_rows = []
+        bents = self._bents()
+        for i, spec in enumerate(self.line_specs):
+            self.lines_lay.addWidget(QtGui.QLabel("Line %d" % i), i, 0)
+            combo = QtGui.QComboBox()
+            combo.addItems([c.LABEL for c in bents] + ["(nothing)"])
+            name = (spec or {}).get("bent")
+            idx = [c.NAME for c in bents].index(name) if name in [c.NAME for c in bents] \
+                else len(bents)
+            combo.setCurrentIndex(idx)
+            self.lines_lay.addWidget(combo, i, 1)
+            opts = {}
+            col = 2
+            cls = bents[idx] if idx < len(bents) else None
+            for oname, allowed in (cls.OPTIONS.items() if cls else ()):
+                w = _option_widget(allowed, (spec or {}).get(oname, allowed[0]),
+                                   label=oname.capitalize())
+                w.setToolTip(oname)
+                self.lines_lay.addWidget(w, i, col)
+                col += 1
+                opts[oname] = w
+            combo.currentIndexChanged.connect(lambda _k, i=i: self._bent_changed(i))
+            self.line_rows.append((combo, opts))
+
+    def _read_lines(self):
+        bents = self._bents()
+        out = []
+        for combo, opts in self.line_rows:
+            k = combo.currentIndex()
+            if k >= len(bents):
+                out.append(None)
+                continue
+            spec = {"bent": bents[k].NAME}
+            spec.update({n: _option_value(w) for n, w in opts.items()})
+            out.append(spec)
+        return out
+
+    def _bent_changed(self, i):
+        self.line_specs = self._read_lines()
+        self._fill_lines()
+
+    def _bays_changed(self, n):
+        old = self._read_lines()
+        inner = old[1:-1] or [old[0]]
+        if n + 1 > len(old):
+            old = old[:-1] + [dict(inner[-1]) if inner[-1] else None] * (n + 1 - len(old)) \
+                + [old[-1]]
+        else:
+            old = old[:n] + [old[-1]]
+        self.line_specs = old
+        self._fill_lines()
+
+    # ------------------------------------------------------------ recipe
+    def recipe_now(self):
+        from . import framing
+        r = self.recipe.copy()
+        r.bays = self.bays.value()
+        r.lines = self._read_lines()
+        for name, w in self.options.items():
+            r.options[name] = _option_value(w)
+        t = self.tradition.currentText()
+        if t == self.TRADITION_OWN:
+            r.options.pop("tradition", None)
+        else:
+            r.options["tradition"] = t
+        blocks = []
+        for b in self.recipe.blocks:        # keep the recipe's order
+            cls = framing.BLOCKS[b["block"]]
+            if cls.KIND == "roof":
+                continue
+            if b["block"] in self.parts:
+                chk, opts = self.parts[b["block"]]
+                if chk.isChecked():
+                    blocks.append(dict(b, **{n: _option_value(w) for n, w in opts.items()}))
+            else:
+                blocks.append(dict(b))
+        have = {b["block"] for b in blocks}
+        for name, (chk, opts) in self.parts.items():
+            if chk.isChecked() and name not in have:
+                blocks.append(dict({"block": name},
+                                   **{n: _option_value(w) for n, w in opts.items()}))
+        _t, roof, ropts = self.roof_items[self.roof.currentIndex()]
+        if roof:
+            blocks.append(dict({"block": roof}, **ropts))
+        r.blocks = blocks
+        self.family.normalise(r)
+        return r
+
+    def apply(self):
+        from . import frameobj
+        r = self.recipe_now()
+        self.doc.openTransaction("Edit frame")
+        try:
+            frameobj.rebuild_frame(self.frame, r)
+        except ValueError as e:
+            self.doc.abortTransaction()
+            self.message.setText("Not changed: %s" % e)
+            App.Console.PrintWarning("Mortise: %s\n" % e)
+            return False
+        self.doc.commitTransaction()
+        self.doc.recompute()
+        self.recipe = r
+        self.message.setText("Frame rebuilt: %d timbers." % sum(
+            1 for k in self.frame.Keys if k.startswith("m:")))
+        return True
+
+    def getStandardButtons(self):
+        return QtGui.QDialogButtonBox.Ok | QtGui.QDialogButtonBox.Cancel
+
+    def accept(self):
+        global ACTIVE
+        if self.recipe_now() != self.recipe and not self.apply():
+            return False
+        ACTIVE = None
+        Gui.Control.closeDialog()
+        if Gui.ActiveDocument is not None:
+            Gui.ActiveDocument.resetEdit()
+        return True
+
+    def reject(self):
+        global ACTIVE
+        ACTIVE = None
+        Gui.Control.closeDialog()
+        if Gui.ActiveDocument is not None:
+            Gui.ActiveDocument.resetEdit()
+        return True
+
+
+def _option_widget(allowed, value, label=""):
+    """A checkbox for a yes/no option, else a combo of the allowed values."""
+    if tuple(allowed) in ((True, False), (False, True)):
+        w = QtGui.QCheckBox(label)
+        w.setChecked(bool(value))
+        return w
+    w = QtGui.QComboBox()
+    w.addItems([str(a) for a in allowed])
+    w._values = list(allowed)
+    if value in allowed:
+        w.setCurrentIndex(list(allowed).index(value))
+    return w
+
+
+def _option_value(w):
+    if isinstance(w, QtGui.QCheckBox):
+        return w.isChecked()
+    return w._values[w.currentIndex()]
+
+
+def show_edit_frame_panel(frame=None):
+    """The Edit frame panel for a Frame (or the selected one)."""
+    from . import frameobj
+    if frame is None:
+        sel = [o for o in Gui.Selection.getSelection() if frameobj.is_frame(o)]
+        if not sel:
+            for o in Gui.Selection.getSelection():
+                sel = [g for g in o.InList if frameobj.is_frame(g)]
+                if sel:
+                    break
+        frame = sel[0] if sel else None
+    if frame is None:
+        App.Console.PrintWarning("Mortise: select a frame (or a timber in it)\n")
+        return None
+    p = EditFramePanel(frame)
+    if Gui.Control.activeDialog():
+        Gui.Control.closeDialog()
+    Gui.Control.showDialog(p)
+    return p
+
+
 class CruckFramePanel(FramePanel):
     """Cruck frame generator (crucks.py): type, apex, plates, braces, roof,
     bays and the main sizes; OK builds the frame in one undo step. All

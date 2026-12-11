@@ -315,6 +315,7 @@ def run():
     run_cape(chk)
     run_chinese(chk)
     run_lanna(chk)
+    run_edit_frame(chk)
     run_hodgson(chk)
     run_modular(chk)
     guard.stop()
@@ -1238,6 +1239,73 @@ def run_lanna(chk):
     doc.recompute()
     chk(not [o for o in doc.Objects if features.is_type(o, features.Timber)],
         "undo removes the frame")
+    App.closeDocument(doc.Name)
+
+def run_edit_frame(chk):
+    """Edit frame: a two bay cruck frame made by its command is opened in
+    the Edit frame panel by double click; three bays, the inner trusses open
+    (spurs, curved arch braces), Apply rebuilds it in one undo step "Edit
+    frame", keeping every timber that stays; the roof switched off; undo
+    goes back; a box frame wing placed beside it through its sheet."""
+    import FreeCAD as App
+    import FreeCADGui as Gui
+
+    from freecad.mortise import features, frameobj, taskpanels
+
+    log("\n== Edit frame")
+    doc = App.newDocument("MortiseGuiEditFrame")
+    doc.UndoMode = 1
+    doc.openTransaction("Cruck frame")
+    fr, sheet, ts, _js = features.make_cruck_frame(doc, bays=2, braces="Curved")
+    doc.commitTransaction()
+    doc.recompute()
+    chk(frameobj.is_frame(fr) and fr.Bays == 2, "the cruck frame is a Frame object")
+    chk(Gui.Command.get("Mortise_EditFrame") is not None, "Edit frame command registered")
+    Gui.Selection.clearSelection()
+    Gui.ActiveDocument.setEdit(fr.Name)
+    Gui.updateGui()
+    ep = taskpanels.ACTIVE
+    chk(isinstance(ep, taskpanels.EditFramePanel), "Edit frame panel shown on setEdit")
+    keep = {k: v.partition("|")[0] for k, v in fr.Keys.items() if k.startswith("m:")}
+    ep.bays.setValue(3)
+    Gui.updateGui()
+    chk(len(ep.line_rows) == 4, "four grid lines in the panel (%d)" % len(ep.line_rows))
+    for i in (1, 2):
+        _combo, opts = ep.line_rows[i]
+        opts["plates"].setCurrentText("Spurs")
+        opts["arch"].setCurrentText("Curved")
+    n0 = len(doc.UndoNames)
+    chk(ep.apply(), "applied: %s" % ep.message.text())
+    chk(doc.UndoNames[0] == "Edit frame" and len(doc.UndoNames) == n0 + 1,
+        "one undo step: %s" % doc.UndoNames[:2])
+    chk(fc.recompute(log, doc, "edit frame"), "clean")
+    names = {o.Label for o in doc.Objects if features.is_type(o, features.Timber)}
+    chk({"ArchBrace1A", "ArchBrace2B", "Spur1A", "Tie0", "Tie3"} <= names
+        and "Tie1" not in names and "ArchBrace0A" not in names,
+        "closed gable trusses, open arch-braced inner trusses")
+    kept = [k for k, n in keep.items() if k in fr.Keys and fr.Keys[k].startswith(n + "|")]
+    chk(len(kept) >= len(keep) - 6, "timbers that stay keep their objects (%d of %d)"
+        % (len(kept), len(keep)))
+    ts = [o for o in doc.Objects if features.is_type(o, features.Timber)]
+    chk(not [t.Label for t in ts if t.Warnings], "no warnings %s"
+        % [(t.Label, list(t.Warnings)) for t in ts if t.Warnings][:3])
+    ep.roof.setCurrentIndex(0)
+    chk(ep.apply(), "roof off")
+    doc.recompute()
+    chk(not [o for o in doc.Objects if o.Label.startswith("Rafter")], "no rafters")
+    ep.reject()
+    Gui.updateGui()
+    doc.undo()
+    doc.recompute()
+    chk(len([o for o in doc.Objects if o.Label.startswith("Rafter")
+             and features.is_type(o, features.Timber)]) > 0, "undo brings the rafters back")
+    wing = features.make_box_frame(doc, bays=1, values={"FrameAngle": 90.0,
+                                                       "FrameX": 14000.0})[0]
+    doc.recompute()
+    post = [o for o in wing.Group if o.Label.startswith("PostA0")][0]
+    bb = post.Shape.BoundBox
+    chk(abs(bb.Center.x - 14000.0) < 120 and fc.recompute(log, doc, "wing"),
+        "a second frame turned and moved by its sheet (%s)" % bb)
     App.closeDocument(doc.Name)
 
 def run_chinese(chk):

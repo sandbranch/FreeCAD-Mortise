@@ -3284,3 +3284,78 @@ joint Lanna. Pictures looked at (`tests/shots_lanna.py`):
 **Open:** chapter 3's tang mai (standing pillar) system of the temple
 halls, round pillars, hanging posts, the halved arms at corner pillars,
 the granary's pile substructure; Vietnam (AIJ papers on J-STAGE).
+
+### Step 4, piece 36 (2026-12-11): the frame system (grids, blocks, recipes, Frame object)
+
+David (2026-12-11): "do not make the workbench just about individual
+house presentations ... otherwise it just turns into a catalog of premade
+frames." Agreed plan: three layers (joints and traditions; building
+blocks on a grid; buildings as recipes), a Frame object that keeps its
+recipe and is edited after it is made; start with the box frame, cruck
+and Dutch barn. Design in `docs/frame-system.md`.
+
+**Pure layer** `freecad/mortise/framing/` (`__init__.py`: `Recipe`
+(JSON), `Ctx`, `Family`, `Block`, `build`, `table`, `place`,
+`PLACEMENT`; `box.py`, `cruck.py`, `dutch.py`: the blocks; `presets.py`:
+the three buildings as recipes). Bents are PER_LINE blocks, each grid line
+names its own bent and options; runs split into scarfed pieces
+(`Ctx.split_run`, `run_piece`); infill and roofs read what bents publish
+(`Ctx.publish`/`slot`). A bent makes the joints where its members take a
+run. Two passes (`emit`, `emit_joints`: the Dutch barn's joints read every
+member's evaluated frame). Each block stamps its family's tradition
+(`options["tradition"]` overrides for the whole frame). The box frame's
+truss roof is still one block (`frames._principal_roof`).
+
+**Equivalence, proved before switching:** `tests/framing_golden.py`
+dumped the old generators' output for 2316 variants (box 180+, cruck
+2112 incl. 1008 refusals, Dutch 30) as hashes in
+`tests/fixtures/framing_golden.json`; the recipes give exactly the same
+members, joints, tying joints and refusal messages, down to the expression
+text. Then `frames.box_frame`, `crucks.cruck_frame`, `dutch_barn.dutch_barn`
+became wrappers over the recipes (old bodies removed) and
+`make_box_frame`, `make_cruck_frame`, `make_dutch_barn` go through
+`frameobj.make_frame`.
+
+**Frame object** `frameobj.py`: `App::DocumentObjectGroupPython`
+(`Recipe`, `Family`, `Bays`, `Sheet`, hidden `Keys` = recipe name -> object
+name | digest of its definition). `rebuild_frame(frame, recipe, values)`:
+members that stay keep their Member and Timber (set again only when their
+definition changed, so hand-made joints on them survive), unchanged joints
+are kept with their edits, changed ones remade, gone ones deleted
+(`features.delete_timber`), new sheet rows appended. Placement: four sheet
+cells (`FrameX/Y/Z`, `FrameAngle`) wrap every point; a vertical member's
+roll gains the angle (its reference is global X), others keep theirs
+(checked rigid to 1e-9 on all three families). The DAG is unchanged (the
+Frame only groups; members never read it). IFC: any group-derived object
+holding timbers is an assembly (was the plain group's TypeId only).
+
+**GUI:** Mortise > Edit frame (toolbar and menu; double click on a Frame):
+bays (new inner lines copy the last inner line), the family's frame-wide
+options, one joint tradition for the frame, per line the bent and its
+options, the parts as checkboxes with their options, the roof as one
+combo; Apply rebuilds in one undo step "Edit frame", OK applies changes
+and closes.
+
+**Verification (2026-12-11, Flatpak FreeCAD 26.3.0):** pytest
+`tests/test_framing.py` 12 (golden equivalence, recipe JSON, placement
+rigid for three families, a cruck hall with closed gable trusses and open
+arch-braced inner trusses for 2, 3, 4 bays laid out with zero plan errors,
+conflicts and warnings, a line's options checked on their own, a box frame
+without wall braces, the parameter table union, old entry points);
+`tests/framing_layout.py` lays out any recipe purely. FreeCAD suites on
+the new path, all 0 failed: frame, cruck, Dutch barn, cut list, drawings,
+BTLx (valid), IFC, legacy (22 fixtures identical), GUI (new `run_edit_frame`:
+a two bay cruck frame opened by setEdit, three bays with open inner
+trusses applied in one undo step, 56 of 58 timbers kept as the same
+objects, no warnings, roof off and undo, a box frame wing turned 90 deg
+and moved by its sheet). Pictures looked at (`tests/shots_framing.py`):
+`docs/images/frame_system_hall_wing.png`, `frame_system_open_truss.png`,
+`frame_system_closed_truss.png`.
+
+**Next:** the other eight generators onto blocks; the box truss roof as
+a truss per line plus purlin and rafter blocks; bents of another family on
+a line (written against frame datums: plate line, rafter plane, sill
+level), e.g. a box-framed gable closing a cruck hall; joining two Frames
+(the wing is placed beside the hall, not jointed to it); a New frame
+command from a preset or an empty grid. Vietnam waits (its papers are
+found, not read).

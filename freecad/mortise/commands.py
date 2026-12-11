@@ -251,6 +251,22 @@ class BoxFrameCommand:
         taskpanels.show_frame_panel()
 
 
+class EditFrameCommand:
+    def GetResources(self):
+        return {"Pixmap": features.icon("timber"),
+                "MenuText": "Edit frame...",
+                "ToolTip": "Change a generated frame: the bays, the bent on each grid "
+                           "line (e.g. closed trusses at the gables, open arch-braced "
+                           "ones inside), which plates, braces and roof it has, and the "
+                           "joint tradition; the frame is rebuilt in place"}
+
+    def IsActive(self):
+        return App.ActiveDocument is not None and not Gui.Control.activeDialog()
+
+    def Activated(self):
+        taskpanels.show_edit_frame_panel()
+
+
 class CruckFrameCommand:
     def GetResources(self):
         return {"Pixmap": features.icon("timber"),
@@ -600,6 +616,7 @@ Gui.addCommand("Mortise_CutList", CutListCommand())
 Gui.addCommand("Mortise_Report", ReportCommand())
 Gui.addCommand("Mortise_BoxFrame", BoxFrameCommand())
 Gui.addCommand("Mortise_CruckFrame", CruckFrameCommand())
+Gui.addCommand("Mortise_EditFrame", EditFrameCommand())
 Gui.addCommand("Mortise_GermanRoof", GermanRoofCommand())
 Gui.addCommand("Mortise_Wagoya", WagoyaCommand())
 Gui.addCommand("Mortise_ChineseHall", ChineseHallCommand())
@@ -617,9 +634,9 @@ Gui.addCommand("Mortise_RepairLinks", RepairLinksCommand())
 Gui.addCommand("Mortise_Tradition", TraditionCommand())
 Gui.addCommand("Mortise_TyingJoint", TyingJointCommand())
 
-TOOLBAR = ["Mortise_NewTimber", "Mortise_Joint", "Mortise_MortiseTenon",
+TOOLBAR = ["Mortise_NewTimber", "Mortise_Joint", "Mortise_MortiseTenon", "Mortise_EditFrame",
            "Mortise_TyingJoint"]
-MENU = TOOLBAR + ["Separator", "Mortise_BoxFrame", "Mortise_CruckFrame",
+MENU = TOOLBAR + ["Separator", "Mortise_EditFrame", "Separator", "Mortise_BoxFrame", "Mortise_CruckFrame",
                   "Mortise_GermanRoof",
                   "Mortise_Wagoya", "Mortise_ChineseHall", "Mortise_Lanna",
                   "Mortise_SquareRule",

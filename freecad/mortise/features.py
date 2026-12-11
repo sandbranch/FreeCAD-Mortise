@@ -858,6 +858,9 @@ def make_tying_joint(t1, t2, t3, lap="Cog", label="Tying", doc=None, pegs=1):
 
 
 # ----------------------------------------------------------- frame generator
+_PLACEMENT_NAMES = {"FrameX", "FrameY", "FrameZ", "FrameAngle"}
+
+
 def make_box_frame(doc=None, bays=1, braces="Straight", sills=True, values=None,
                    label="Frame", roof="None", covering="tiles"):
     """Build a UK green oak box frame (frames.box_frame: jowl posts, wall
@@ -881,7 +884,7 @@ def make_box_frame(doc=None, bays=1, braces="Straight", sills=True, values=None,
     doc = doc or App.ActiveDocument or App.newDocument()
     vals = dict(frames.DEFAULTS)
     vals.update(values or {})
-    unknown = set(values or {}) - set(frames.DEFAULTS)
+    unknown = set(values or {}) - set(frames.DEFAULTS) - _PLACEMENT_NAMES
     if unknown:
         raise ValueError("unknown frame parameters: %s" % ", ".join(sorted(unknown)))
     stub = False
@@ -892,9 +895,10 @@ def make_box_frame(doc=None, bays=1, braces="Straight", sills=True, values=None,
                 vals[k] = v
         stub = True
         App.Console.PrintMessage("Mortise: %s\n" % "; ".join(notes))
-    members, jdefs, tdefs = frames.box_frame(bays, braces, sills, roof, vals, stub=stub)
-    frames.member_frames(members, vals)          # raises before anything is made
-    return _build_frame(doc, label, frames.PARAMS, vals, members, jdefs, tdefs)
+    from . import frameobj
+    from .framing import presets
+    return frameobj.make_frame(doc, presets.box_frame(bays, braces, sills, roof, stub), vals,
+                               label)
 
 
 def make_cruck_frame(doc=None, bays=1, cruck="Full", apex="Crossed", plates="Tie ends",
@@ -909,14 +913,13 @@ def make_cruck_frame(doc=None, bays=1, cruck="Full", apex="Crossed", plates="Tie
     tree). Returns (group, sheet, timbers by name, joints)."""
     from . import crucks
     doc = doc or App.ActiveDocument or App.newDocument()
-    unknown = set(values or {}) - set(crucks.DEFAULTS)
+    unknown = set(values or {}) - set(crucks.DEFAULTS) - _PLACEMENT_NAMES
     if unknown:
         raise ValueError("unknown frame parameters: %s" % ", ".join(sorted(unknown)))
-    vals = crucks.values_for(cruck, values)
-    members, jdefs, tdefs = crucks.cruck_frame(bays, cruck, apex, plates, braces, roof,
-                                               values, sills, arch)
-    crucks.member_frames(members, vals)          # raises before anything is made
-    return _build_frame(doc, label, crucks.PARAMS, vals, members, jdefs, tdefs)
+    from . import frameobj
+    from .framing import presets
+    return frameobj.make_frame(doc, presets.cruck_frame(bays, cruck, apex, plates, braces,
+                                                        roof, sills, arch), values, label)
 
 
 def make_german_roof(doc=None, bays=2, stuhl="Standing", couples=3, wallplates=True,
@@ -1045,14 +1048,12 @@ def make_dutch_barn(doc=None, bays=4, values=None, sills=True, label="Dutch barn
     joints)."""
     from . import dutch_barn
     doc = doc or App.ActiveDocument or App.newDocument()
-    unknown = set(values or {}) - set(dutch_barn.DEFAULTS)
+    unknown = set(values or {}) - set(dutch_barn.DEFAULTS) - _PLACEMENT_NAMES
     if unknown:
         raise ValueError("unknown frame parameters: %s" % ", ".join(sorted(unknown)))
-    vals = dict(dutch_barn.DEFAULTS)
-    vals.update(values or {})
-    members, jdefs, tdefs = dutch_barn.dutch_barn(bays, values, sills=sills)
-    dutch_barn.member_frames(members, vals)       # raises before anything is made
-    return _build_frame(doc, label, dutch_barn.PARAMS, vals, members, jdefs, tdefs)
+    from . import frameobj
+    from .framing import presets
+    return frameobj.make_frame(doc, presets.dutch_barn(bays, sills), values, label)
 
 
 def make_reciprocal_roof(doc=None, n=5, values=None, posts=True,

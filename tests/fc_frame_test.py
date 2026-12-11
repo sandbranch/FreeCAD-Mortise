@@ -158,8 +158,9 @@ def main():
     group, sheet, timbers, made = features.make_box_frame(doc, bays=1)
     chk(len(timbers) == 18 and len(made) == 32, "18 timbers, 32 joints (%d, %d)"
         % (len(timbers), len(made)))
-    chk(group.TypeId == "App::DocumentObjectGroup" and sheet in group.Group,
-        "frame group holds the timbers and the sheet")
+    from freecad.mortise import frameobj
+    chk(frameobj.is_frame(group) and sheet in group.Group and group.Family == "box",
+        "a Frame object holds the timbers and the sheet")
     chk(timbers["PostA0"].Member.ExpressionEngine != [], "members bound to the sheet")
     check_frame("F1 defaults", doc, sheet, timbers, 1, "Straight", True)
     pegs = sum(j.LooseParts for j in made)
