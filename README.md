@@ -397,6 +397,23 @@ wall plates and the purlin plates. Sources and what is chosen:
 | **Anchorbeam joint (HATJ Fig 14)** | **Drawn apart** |
 | ![The anchorbeam's tenon standing past the post's outside face with its wedge](docs/images/joint_anchorbeam.png) | ![The post's through mortise with the 1 in. housing; the anchorbeam's 3 in. tenon with two pin holes and the wedge hole; the wedge and pins](docs/images/joint_anchorbeam_apart.png) |
 
+Roof by span (box frame roof choice **By span (Hodgson)**, or
+`make_box_frame(..., roof=hodgson.AUTO, covering="tiles")`): Fred T.
+Hodgson's rules (*Light and Heavy Timber Framing Made Easy*, 1909,
+pp252-256) pick the roof form from the span (couple, couple close and
+collar roofs to 17 ft as coupled rafters, king post trusses to 30 ft,
+queen post trusses to 46 ft) and size the trusses: a king post truss
+span / 5 inches thick with a 9 in. tie and 5 in. principal at 20 ft and an
+inch more each per 5 ft, a queen post truss span / 8 inches thick (rounded
+up for tiles, down for slates) with 11 and 6 in. at 32 ft, the queens a
+third of the span in. Truss joints are unpegged stub tenons, as Hodgson's
+were (his iron straps are not modelled). Sources and what is chosen:
+`docs/hodgson-sources.md`.
+
+| **25 ft: king post truss** | **40 ft: queen post truss** |
+|---|---|
+| ![King post truss at Hodgson's sizes: 5 in. thick, tie 10 in., principals 6 in., king post and struts square](docs/images/roof_hodgson_king.png) | ![Queen post truss at Hodgson's sizes: queens a third of the span in, straining beam, struts](docs/images/roof_hodgson_queen.png) |
+
 Reciprocal frame roof (**Mortise > Reciprocal frame roof...**, or
 `features.make_reciprocal_roof(doc, n, values, posts)`): after Olga
 Popovic Larsen, *Reciprocal Frame Architecture* (pp37-41). n beams, each
@@ -758,6 +775,8 @@ object carries a hidden format number for later migration steps.
   likewise.
 - `freecad/mortise/reciprocal.py`: the reciprocal frame roof after Larsen,
   likewise.
+- `freecad/mortise/hodgson.py`: roof form and truss sizes by span after
+  Hodgson, for the box frame.
 - `freecad/mortise/modular_frame.py`: Mitchell's modular post and beam
   frame layout, likewise.
 - `freecad/mortise/assembly.py`: assembly order from the built geometry
@@ -795,7 +814,8 @@ the cruck frame pictures, `tests/shots_square_rule.py` the square rule
 frame and its joints, `tests/shots_modular.py` the modular frame and its
 joints, `tests/shots_english_barn.py` the English barn,
 `tests/shots_dutch_barn.py` the Dutch barn,
-`tests/shots_reciprocal.py` the reciprocal frame roof. `.github/workflows/test.yml` runs pytest
+`tests/shots_reciprocal.py` the reciprocal frame roof,
+`tests/shots_hodgson.py` the roofs by span. `.github/workflows/test.yml` runs pytest
 and the same FreeCAD suites against the official FreeCAD 1.1.4 AppImage
 (extracted, cached), grepping the same markers.
 
@@ -820,7 +840,8 @@ and the same FreeCAD suites against the official FreeCAD 1.1.4 AppImage
   Jack Sobon and Roger Schroeder, *Timber Frame Construction*, Storey
   1984; Jack Sobon, *Hand Hewn*, Storey 2019; Jack Sobon, *Historic
   American Timber Joinery: A Graphic Guide*, Timber Framers Guild 2004;
-  William Hodgson, *Light and Heavy Timber Framing Made Easy*, 1909.
+  Fred T. Hodgson, *Light and Heavy Timber Framing Made Easy*, 1909 (also
+  the roof form and truss sizes by span, pp252-256).
 - Reciprocal frame geometry (equations 4.1-4.7, after Chilton and Choo),
   worked example and proportions referred to by page: Olga Popovic Larsen,
   *Reciprocal Frame Architecture*, Architectural Press 2008.

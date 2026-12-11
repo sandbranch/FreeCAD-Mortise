@@ -859,7 +859,7 @@ def make_tying_joint(t1, t2, t3, lap="Cog", label="Tying", doc=None, pegs=1):
 
 # ----------------------------------------------------------- frame generator
 def make_box_frame(doc=None, bays=1, braces="Straight", sills=True, values=None,
-                   label="Frame", roof="None"):
+                   label="Frame", roof="None", covering="tiles"):
     """Build a UK green oak box frame (frames.box_frame: jowl posts, wall
     plates, tie beams, English tying joints, brace tenons, optional sills)
     driven by a Spreadsheet: every Member coordinate and size, and the brace
@@ -868,20 +868,31 @@ def make_box_frame(doc=None, bays=1, braces="Straight", sills=True, values=None,
     overrides ({alias: mm}). roof: "None", "Coupled rafters" (common
     rafters birdsmouthed over the plates, halved at the apex, collars) or
     "Principal trusses", "King post trusses" or "Queen post trusses"
-    (frames._principal_roof).
+    (frames._principal_roof), or hodgson.AUTO ("By span (Hodgson)"): the
+    form and the truss sizes from the Span by Hodgson's rules (hodgson.py;
+    ``covering`` "tiles" or "slates" rounds a queen truss's thickness),
+    truss joints stub tenons. Sizes given in ``values`` win over Hodgson's.
     Plates and sills longer than MaxPieceLength are scarfed. Where the
     scarfs go and how many rafters a bay gets are fixed when the frame is
     made (from these values); every position stays live in the sheet.
     Returns (group, sheet, timbers by name, joints).
     """
-    from . import frames
+    from . import frames, hodgson
     doc = doc or App.ActiveDocument or App.newDocument()
     vals = dict(frames.DEFAULTS)
     vals.update(values or {})
     unknown = set(values or {}) - set(frames.DEFAULTS)
     if unknown:
         raise ValueError("unknown frame parameters: %s" % ", ".join(sorted(unknown)))
-    members, jdefs, tdefs = frames.box_frame(bays, braces, sills, roof, vals)
+    stub = False
+    if roof == hodgson.AUTO:
+        roof, sizes, notes = hodgson.roof_for_span(vals["Span"], covering, values)
+        for k, v in sizes.items():
+            if k not in (values or {}):
+                vals[k] = v
+        stub = True
+        App.Console.PrintMessage("Mortise: %s\n" % "; ".join(notes))
+    members, jdefs, tdefs = frames.box_frame(bays, braces, sills, roof, vals, stub=stub)
     frames.member_frames(members, vals)          # raises before anything is made
     return _build_frame(doc, label, frames.PARAMS, vals, members, jdefs, tdefs)
 

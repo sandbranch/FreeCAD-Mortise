@@ -10,7 +10,7 @@ source gives is marked chosen here and in the parameter sheet.
 | Jack Sobon and Roger Schroeder, *Timber Frame Construction: All About Post-and-Beam Building*, Storey 1984 (EPUB with the print page markers) | cited by print page |
 | Jack Sobon, *Hand Hewn*, Storey 2019 | PDF = printed + 1 |
 | Jack Sobon, *Historic American Timber Joinery: A Graphic Guide*, Timber Framers Guild / NCPTT 2004 | PDF = printed + 3 |
-| William Hodgson, *Light and Heavy Timber Framing Made Easy*, 1909 | PDF = printed + 6 |
+| Fred T. Hodgson, *Light and Heavy Timber Framing Made Easy*, 1909 | PDF = printed + 6 |
 
 Every page below was read in the file; figures were looked at rendered.
 

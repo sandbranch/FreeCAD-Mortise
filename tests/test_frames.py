@@ -14,11 +14,11 @@ TYING = (("PostPlate", "post", "plate", {"JointType": "MortiseTenon", "Through":
          ("TiePlate", "tie", "plate", {"JointType": "Cog"}))
 
 
-def lay_out(bays, braces, sills, values=None, roof="None"):
+def lay_out(bays, braces, sills, values=None, roof="None", stub=False):
     """All joints of a generated frame laid out purely (curved members by
     their end frames, as features.joint_frames does). Returns (frames,
     {member: [(joint, MemberCut)]}, results)."""
-    ms, js, ts = frames.box_frame(bays, braces, sills, roof, values)
+    ms, js, ts = frames.box_frame(bays, braces, sills, roof, values, stub=stub)
     F = frames.member_frames(ms, values)
     cuts = {n: [] for n in F}
     results = {}

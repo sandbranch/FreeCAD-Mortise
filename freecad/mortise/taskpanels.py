@@ -531,9 +531,13 @@ class FramePanel:
         self.sills = QtGui.QCheckBox("Posts tenoned into sills")
         self.sills.setChecked(True)
         lay.addRow(self.sills)
+        from . import hodgson
         self.roof = QtGui.QComboBox()
-        self.roof.addItems(list(frames.ROOFS))
+        self.roof.addItems(list(frames.ROOFS) + [hodgson.AUTO])
         lay.addRow("Roof", self.roof)
+        self.covering = QtGui.QComboBox()
+        self.covering.addItems(list(hodgson.COVERINGS))
+        lay.addRow("Covering (Hodgson)", self.covering)
         self.pitch = _spin(frames.DEFAULTS["RoofPitch"], 1.0)
         lay.addRow("RoofPitch", self.pitch)
         self.fields["RoofPitch"] = self.pitch
@@ -542,7 +546,8 @@ class FramePanel:
                             "over 6 m are bridle scarfed near a post; the roof: common "
                             "rafters birdsmouthed over the plates with collars, or "
                             "principal trusses with trenched purlins, a ridge and "
-                            "wind braces. All "
+                            "wind braces; By span (Hodgson) picks the roof form and "
+                            "the truss sizes from the span. All "
                             "sizes stay editable in the frame's parameter spreadsheet.")
         note.setWordWrap(True)
         lay.addRow(note)
@@ -558,7 +563,8 @@ class FramePanel:
         try:
             self.result = features.make_box_frame(
                 self.doc, self.bays.value(), self.braces.currentText(),
-                self.sills.isChecked(), vals, roof=self.roof.currentText())
+                self.sills.isChecked(), vals, roof=self.roof.currentText(),
+                covering=self.covering.currentText())
         except ValueError as e:
             self.doc.abortTransaction()
             App.Console.PrintWarning("Mortise: %s\n" % e)

@@ -2959,3 +2959,53 @@ of Fig 4.1's plan), `joint_reciprocal_notch{,_apart}.png`.
 
 **Open:** a ring beam instead of posts, packing pieces for large h2,
 multiple and grid frames, the notch's fixing.
+
+### Step 4, piece 31 (2026-12-11): roof form and truss sizes by span (Hodgson)
+
+Survey entry 7. Source: Fred T. Hodgson, *Light and Heavy Timber Framing
+Made Easy* (Drake, Chicago 1909; PDF = printed + 6; the README credit said
+"William", corrected from the title page), pp251-256 read in the text
+layer; rows in `docs/hodgson-sources.md`.
+
+**Built** `hodgson.py` (pure): `form_for_span` (rule 8: couple to 11 ft,
+couple close to 14, collar to 17, king post to 30, queen post to 46; queen
+and princess posts and compound roofs refused), `king_sizes` (rule 13:
+span / 5 in. thick, tie 9 and principal 5 in. at 20 ft, 1 in. each per 5
+ft, in proportion), `queen_sizes` (rule 14: span / 8 in., up for tiles,
+down for slates, 11 and 6 in. at 32 ft), `queen_purlin_level` (rule 27:
+queens a third of the span in, by bisection on the pure layout, since the
+generator stands queens under the purlin point), `roof_for_span`. Box frame
+roof choice `hodgson.AUTO` "By span (Hodgson)" (`make_box_frame(...,
+covering=)`, panel combo and covering), sizes written into the sheet at
+generation (user values win). `box_frame(..., stub=True)` (rule 9: truss
+joints stub tenoned, iron straps and bolts, not modelled): every truss
+joint and the wind braces unpegged, tenons a third of the timber they
+enter (chosen). Why stub mode: with TRADA's pegged joints Hodgson's narrow
+pine trusses (4 in. thick at 20 ft) tripped peg spacing and relish
+warnings and colliding tenons in the king post; the sweep showed 27 of 144
+variants failing before, 0 after.
+
+**Found on the way (pre-existing):** a plate scarf placed "past the wall
+brace tenon" used a straight brace's footprint; curved braces reach
+further, so a box frame with a tie under 200 mm and curved braces (any two
+bays) had a brace mortise cutting into the scarf. `_scarf_clear` now lays
+the stand-in brace out as the real arched member (head on its end frame)
+and the fallback steps the scarf 10 mm at a time until the real conflict
+check is clear (20 mm here); defaults and straight braces unchanged.
+
+**Verification (2026-12-11, Flatpak FreeCAD 26.3.0):** pytest
+`tests/test_hodgson.py` 34 (rule 8 boundaries, refusals past 46 ft, rule
+13 at 20/25/30 ft, rule 14 at 32/36/40 ft tiles and slates, queens a third
+in, 8 frames clean, stub joints, the curved scarf fix); a sweep of 12
+spans x 2 coverings x 6 frame variants, 144 layouts, zero plan errors and
+warnings. `run_freecad_tests.sh frame` new section H: 25 ft king post
+(two bays, curved braces; 80 timbers, 161 joints) and 40 ft queen post
+roofs, Hodgson's sizes in the sheet, 46 and 32 truss joints unpegged,
+queens at 4064.0 / 8128.0 of 12192.0, zero interference, no warnings,
+bookkeeping (diff under 3e-5 mm^3), again after RoofPitch 40. GUI: the
+panel's "By span (Hodgson)" gives king post trusses 5 in. thick at 25 ft.
+Pictures looked at: `docs/images/roof_hodgson_king.png`,
+`roof_hodgson_queen.png`, `frame_hodgson_king.png`.
+
+**Open:** queen and princess posts, the tie's camber, iron straps,
+rule 29's slenderness check, scarfed ties.

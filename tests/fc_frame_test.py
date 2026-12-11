@@ -23,6 +23,10 @@ Sections
      king post size, ridge seat and wind brace rise
   Q  two bays, queen post trusses: queen posts, straining beams, struts,
      the ridge seat measured on every OCCT principal; edits
+  H  roof by span (Hodgson pp252-256): a 25 ft king post roof (two bays,
+     curved braces) and a 40 ft queen post roof, Hodgson's sizes in the
+     sheet, truss joints unpegged stub tenons, queens a third of the span
+     in; the same frame checks, also after a pitch edit
   R  save, reopen, forced full recompute, undo and redo of a sheet edit
 """
 import os
@@ -71,14 +75,14 @@ def main():
         return body.fuse(adds) if adds else body
 
     def check_frame(label, doc, sheet, timbers, bays, braces, sills, books=True,
-                    roof="None", topo=None):
+                    roof="None", topo=None, stub=False):
         log("\n-- " + label)
         t0 = time.time()
         ok = chk(fc.recompute(log, doc, label), "recompute clean")
         log("   recompute %.1f s" % (time.time() - t0))
         vals = sheet_values(sheet)
         # topology from the values the frame was made with, positions now
-        ms, _js, _ts = frames.box_frame(bays, braces, sills, roof, topo)
+        ms, _js, _ts = frames.box_frame(bays, braces, sills, roof, topo, stub=stub)
         want = frames.member_frames(ms, vals)
         worst = 0.0
         for m in ms:
@@ -335,6 +339,41 @@ def main():
                     roof=roof, books=name in ("RoofPitch", "PurlinLevel"))
     qdoc.saveAs(os.path.join(fc.OUT, "frame_q.FCStd"))
     App.closeDocument(qdoc.Name)
+
+    # ------------------------------------------------------------ H
+    log("\n== H: roof form and truss sizes by span (Hodgson pp252-256)")
+    from freecad.mortise import hodgson
+    for hname, ft, bays, braces, want_roof in (("HK", 25, 2, "Curved", "King post trusses"),
+                                              ("HQ", 40, 1, "Straight",
+                                               "Queen post trusses")):
+        hdoc = App.newDocument("Frame" + hname)
+        span = ft * hodgson.FT
+        _g, hsheet, htimbers, hmade = features.make_box_frame(
+            hdoc, bays=bays, braces=braces, roof=hodgson.AUTO, values={"Span": span})
+        roof, sizes, _notes = hodgson.roof_for_span(span)
+        v = sheet_values(hsheet)
+        chk(roof == want_roof and all(abs(v[k] - x) < 1e-6 for k, x in sizes.items()),
+            "%d ft: %s, the sheet holds Hodgson's sizes (truss %.2f in. thick, tie "
+            "%.2f in. deep)" % (ft, roof, v["TieWidth"] / hodgson.IN,
+                                v["TieHeight"] / hodgson.IN))
+        truss = [j for j in hmade if j.Label.startswith(("Principal", "KingPost",
+                                                         "QueenPost", "Strut",
+                                                         "StrainingBeam", "WindBrace"))]
+        chk(truss and all(j.Pegs == 0 for j in truss),
+            "%d truss and wind brace joints stub tenoned, unpegged (rule 9)" % len(truss))
+        topo = dict(v)
+        check_frame(hname + " built", hdoc, hsheet, htimbers, bays, braces, True,
+                    roof=roof, topo=topo, stub=True)
+        if roof == "Queen post trusses":
+            ys = sorted(htimbers[n].Shape.BoundBox.Center.y for n in htimbers
+                        if n.startswith("QueenPost"))
+            chk(abs(ys[0] - span / 3) < 1e-3 and abs(ys[-1] - 2 * span / 3) < 1e-3,
+                "queen posts a third of the span in (rule 27): %.1f, %.1f of %.1f"
+                % (ys[0], ys[-1], span))
+        set_param(hdoc, hsheet, "RoofPitch", 40)
+        check_frame(hname + " RoofPitch = 40", hdoc, hsheet, htimbers, bays, braces, True,
+                    roof=roof, topo=topo, stub=True)
+        App.closeDocument(hdoc.Name)
 
     # ------------------------------------------------------------ R
     log("\n== R: save, reopen, undo, redo")

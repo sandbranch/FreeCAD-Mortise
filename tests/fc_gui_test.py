@@ -312,6 +312,7 @@ def run():
     run_english_barn(chk)
     run_dutch_barn(chk)
     run_reciprocal(chk)
+    run_hodgson(chk)
     run_modular(chk)
     guard.stop()
 
@@ -1183,6 +1184,43 @@ def run_reciprocal(chk):
     doc.recompute()
     chk(not [o for o in doc.Objects if features.is_type(o, features.Timber)],
         "undo removes the roof")
+    App.closeDocument(doc.Name)
+
+
+def run_hodgson(chk):
+    """Box frame with the roof by span (Hodgson): from the panel, a 25 ft
+    span gives king post trusses with Hodgson's sizes in the sheet."""
+    import FreeCAD as App
+    import FreeCADGui as Gui
+
+    from freecad.mortise import features, frames, hodgson, taskpanels
+
+    log("\n== Box frame, roof by span (Hodgson)")
+    doc = App.newDocument("MortiseGuiHodgson")
+    doc.UndoMode = 1
+    Gui.runCommand("Mortise_BoxFrame")
+    Gui.updateGui()
+    fp = taskpanels.ACTIVE
+    chk(isinstance(fp, taskpanels.FramePanel), "frame panel shown")
+    fp.fields["Span"].setValue(25 * hodgson.FT)
+    fp.braces.setCurrentIndex(fp.braces.findText("None"))
+    fp.sills.setChecked(False)
+    i = fp.roof.findText(hodgson.AUTO)
+    chk(i >= 0, "roof choice '%s' offered" % hodgson.AUTO)
+    fp.roof.setCurrentIndex(i)
+    fp.accept()
+    Gui.updateGui()
+    chk(taskpanels.ACTIVE is None, "panel closed")
+    chk(doc.UndoNames[:1] == ["Box frame"], "one undo step: %s" % doc.UndoNames[:2])
+    chk(fc.recompute(log, doc, "hodgson gui"), "clean")
+    kp = [o for o in doc.Objects if features.is_type(o, features.Timber)
+          and o.Label.startswith("KingPost")]
+    sheet = doc.getObject(frames.SHEET)
+    chk(len(kp) == 2 and abs(float(sheet.get("TieWidth")) - 5 * hodgson.IN) < 1e-6,
+        "king post trusses, truss 5 in. thick (rule 13)")
+    ts = [o for o in doc.Objects if features.is_type(o, features.Timber)]
+    chk(not [t.Label for t in ts if t.Warnings], "no warnings %s"
+        % [(t.Label, list(t.Warnings)) for t in ts if t.Warnings][:3])
     App.closeDocument(doc.Name)
 
 

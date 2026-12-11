@@ -162,11 +162,12 @@ class TyingDef:
         self.name, self.post, self.plate, self.tie = name, post, plate, tie
 
 
-def _scarf_clear(vals, off, braced):
+def _scarf_clear(vals, off, braced, curved=False):
     """True when a plate scarf ``off`` past a post meets neither the tying
     joint's teazle mortise nor the wall brace's head tenon: both laid out
     purely on a stand-in post, plate pieces and brace (the real joint
-    types, the real conflict check)."""
+    types, the real conflict check; a curved brace as the arched member
+    the frame draws, its head laid out on its end frame)."""
     from . import joints
     trad = "TRADA green oak (UK)"
     H, ph, ps = vals["PostHeight"], vals["PlateHeight"], vals["PostSize"]
@@ -186,12 +187,17 @@ def _scarf_clear(vals, off, braced):
         items_a.append(("T", r.cuts[1]))
         if braced:
             face = ps / 2
+            curve = (core.Curve(core.ARCHED_AXIS, BOW_FACE, vals["BraceRise"],
+                                vals["BraceStraightEnds"]) if curved else None)
             br = core.member_frame((face + vals["WallBraceReach"], 0, H),
                                    (face, 0, H - vals["WallBraceDrop"]),
-                                   vals["BraceWidth"], vals["BraceDepth"])
+                                   vals["BraceWidth"], vals["BraceDepth"], 0.0, None, curve)
             for nm, items, plate in (("B", items_b, b), ("B", items_a, a)):
                 try:
-                    r = joints.layout("BraceTenon", br, plate, Pegs=2,
+                    bf = br
+                    if curved:
+                        bf = core.end_frame(br, core.connect(br, plate).a_end)
+                    r = joints.layout("BraceTenon", bf, plate, Pegs=2,
                                       TenonDepth=vals["BraceTenonDepth"], Tradition=trad)
                 except ValueError:
                     continue
@@ -205,7 +211,7 @@ def _scarf_clear(vals, off, braced):
     return True
 
 
-def scarf_offset(vals, kind, braced):
+def scarf_offset(vals, kind, braced, curved=False):
     """Where a scarf sits past a post: (offset value, offset expression).
     TRADA p50: a scarf at low bending stress, close to a brace support;
     p115: near the post head's tying joint but not in it. Sills: just past
@@ -230,16 +236,27 @@ def scarf_offset(vals, kind, braced):
     a_val = vals["TieWidth"] / 2 + gap + half_l + lean
     a_expr = _sum("%s / 2" % p("TieWidth"), p("ScarfGap"), "%s / 2" % p("ScarfLength"),
                   "%s / 4" % p("PlateHeight"))
-    if _scarf_clear(vals, a_val, braced):
+    if _scarf_clear(vals, a_val, braced, curved):
         return a_val, a_expr
     drop, reach = vals["WallBraceDrop"], vals["WallBraceReach"]
     fp = vals["BraceDepth"] / 2 * math.hypot(drop, reach) / drop
     fp_expr = "(%s / 2) * sqrt((%s) * (%s) + (%s) * (%s)) / (%s)" % (
         p("BraceDepth"), p("WallBraceDrop"), p("WallBraceDrop"), p("WallBraceReach"),
         p("WallBraceReach"), p("WallBraceDrop"))
-    return (vals["PostSize"] / 2 + reach + fp + gap + half_l + lean,
-            _sum("%s / 2" % p("PostSize"), p("WallBraceReach"), fp_expr, p("ScarfGap"),
-                 "%s / 2" % p("ScarfLength"), "%s / 4" % p("PlateHeight")))
+    b_val = vals["PostSize"] / 2 + reach + fp + gap + half_l + lean
+    b_expr = _sum("%s / 2" % p("PostSize"), p("WallBraceReach"), fp_expr, p("ScarfGap"),
+                  "%s / 2" % p("ScarfLength"), "%s / 4" % p("PlateHeight"))
+    if curved and braced:
+        # a curved brace's head leg meets the plate at another angle than
+        # the chord, so its mortise reaches further: step past it until the
+        # real conflict check is clear (the extra is fixed when the frame
+        # is made, like the split points)
+        extra = 0.0
+        while not _scarf_clear(vals, b_val + extra, braced, curved) and extra < 2000.0:
+            extra += 10.0
+        if extra:
+            return b_val + extra, _sum(b_expr, repr(extra))
+    return b_val, b_expr
 
 
 def _pieces(total_lo, total_hi, posts, vals, off):
@@ -268,11 +285,15 @@ def _pieces(total_lo, total_hi, posts, vals, off):
     return out
 
 
-def box_frame(bays=1, braces="Straight", sills=True, roof="None", values=None):
+def box_frame(bays=1, braces="Straight", sills=True, roof="None", values=None,
+              stub=False):
     """Members, joints and tying joints of a box frame (see module doc).
     ``values``: parameter values deciding the topology (where plates and
     sills are scarfed, how many rafters a bay gets); positions stay
-    expressions in the sheet."""
+    expressions in the sheet. ``stub``: the truss joints are unpegged stub
+    tenons a third of the timber they enter, and the wind braces
+    unpegged (Hodgson p252 rule 9: trusses stub-tenoned, held by iron
+    straps and bolts, which are not modelled; the third is chosen)."""
     if int(bays) < 1:
         raise ValueError("a frame needs at least one bay")
     if braces not in BRACES:
@@ -299,7 +320,7 @@ def box_frame(bays=1, braces="Straight", sills=True, roof="None", values=None):
 
     def split_runs(base, y, z, w, h, role, roll=0.0):
         """One member per piece between scarfs, BridleScarf joints between."""
-        off_v, off_e = scarf_offset(vals, role, braces != "None")
+        off_v, off_e = scarf_offset(vals, role, braces != "None", braces == "Curved")
         splits = _pieces(lo_v, hi_v, posts_v, vals, off_v)
         xs = [length_lo] + [_sum(_mul(i, p("BayLength")), off_e)
                             for i, _x in splits] + [length_hi]
@@ -386,7 +407,7 @@ def box_frame(bays=1, braces="Straight", sills=True, roof="None", values=None):
         _coupled_roof(bays, vals, members, joints, piece)
     elif roof in TRUSSES:
         _principal_roof(bays, vals, members, joints, piece, split_runs, braces,
-                        TRUSSES[roof])
+                        TRUSSES[roof], stub)
     return members, joints, tyings
 
 
@@ -447,7 +468,7 @@ def _coupled_roof(bays, vals, members, joints, piece):
 
 
 def _principal_roof(bays, vals, members, joints, piece, split_runs, braces="Straight",
-                    truss="collar"):
+                    truss="collar", stub=False):
     """Principal trusses over the tie beams with trenched purlins, a ridge,
     common rafters and wind braces.
 
@@ -592,6 +613,23 @@ def _principal_roof(bays, vals, members, joints, piece, split_runs, braces="Stra
                    WidthOffset="-%s / 6" % p("PrincipalDepth"))
     strut_kw = {"JointType": "BraceTenon", "Pegs": 1, "TenonDepth": p("BraceTenonDepth")}
     seat = {"JointType": "Trench", "SeatInLap": True}
+    # stub tenons (Hodgson): per receiving timber, a third of its depth
+    # the tenon enters
+    foot_kw = dict(mt)
+    tie_post_kw, prin_head_kw, king_head_kw = dict(post_mt), dict(head_mt), dict(king_mt)
+    strain_kw, strut_post_kw, strut_prin_kw = dict(mt), dict(strut_kw), dict(strut_kw)
+    if stub:
+        third = "%s / 3"
+        for kw, into in ((foot_kw, "TieHeight"), (tie_post_kw, "TieHeight"),
+                         (prin_head_kw, "PrincipalDepth"), (king_head_kw, "KingPostWidth"),
+                         (strain_kw, "KingPostWidth")):
+            kw.update(Pegs=0, TenonLength=third % p(into))
+            kw.pop("PegDistance", None)
+        strut_post_kw.update(Pegs=0, TenonDepth=third % p("KingPostWidth"))
+        strut_prin_kw.update(Pegs=0, TenonDepth=third % p("PrincipalDepth"))
+        # unpegged, a third into the principal (two from both sides of an
+        # inner principal then stay apart)
+        wb = dict(wb, Pegs=0, TenonDepth=third % p("PrincipalWidth"))
     for i in range(bays + 1):
         x = _mul(i, p("BayLength"))
         xv = i * vals["BayLength"]
@@ -608,8 +646,8 @@ def _principal_roof(bays, vals, members, joints, piece, split_runs, braces="Stra
                                  p("PrincipalDepth"), role="principal"))
         members.append(MemberDef(pb, (x, mirror(y_f), z_tt), end_b,
                                  p("PrincipalWidth"), p("PrincipalDepth"), role="principal"))
-        joints.append(JointDef(pa + "Foot", pa, "Tie%d" % i, dict(mt)))
-        joints.append(JointDef(pb + "Foot", pb, "Tie%d" % i, dict(mt)))
+        joints.append(JointDef(pa + "Foot", pa, "Tie%d" % i, dict(foot_kw)))
+        joints.append(JointDef(pb + "Foot", pb, "Tie%d" % i, dict(foot_kw)))
         if truss == "collar":
             members.append(MemberDef(col, (x, y_col, z_col), (x, mirror(y_col), z_col),
                                      p("CollarWidth"), p("CollarDepth"), role="collar"))
@@ -629,9 +667,9 @@ def _principal_roof(bays, vals, members, joints, piece, split_runs, braces="Stra
             kp = "KingPost%d" % i
             members.append(MemberDef(kp, (x, half, z_tt), (x, half, z_ua),
                                      p("KingPostWidth"), p("PrincipalWidth"), role="kingpost"))
-            joints.append(JointDef(kp + "Foot", kp, "Tie%d" % i, dict(post_mt)))
-            joints.append(JointDef(pa + "Head", pa, kp, dict(king_mt)))
-            joints.append(JointDef(pb + "Head", pb, kp, dict(king_mt)))
+            joints.append(JointDef(kp + "Foot", kp, "Tie%d" % i, dict(tie_post_kw)))
+            joints.append(JointDef(pa + "Head", pa, kp, dict(king_head_kw)))
+            joints.append(JointDef(pb + "Head", pb, kp, dict(king_head_kw)))
             joints.append(JointDef(kp + "Ridge", kp, ridge, {"JointType": "Trench"}))
             hy, hz = under(y_pa, z_pa)
             fz = _sum(z_tt, p("StrutFoot"))
@@ -640,9 +678,9 @@ def _principal_roof(bays, vals, members, joints, piece, split_runs, braces="Stra
                 st = "Strut%d%s" % (i, sn)
                 members.append(MemberDef(st, (x, my(hy), hz), (x, my(post_y), fz),
                                          p("StrutWidth"), p("StrutDepth"), role="strut"))
-                joints.append(JointDef(st + "Post", st, kp, dict(strut_kw)))
+                joints.append(JointDef(st + "Post", st, kp, dict(strut_post_kw)))
                 joints.append(JointDef(st + "Principal", st, pa if sn == "A" else pb,
-                                       dict(strut_kw)))
+                                       dict(strut_prin_kw)))
         if truss == "queen":
             # queen posts under the purlins, tenoned into the tie and up into
             # the principals; a straining beam between their heads; struts
@@ -668,15 +706,15 @@ def _principal_roof(bays, vals, members, joints, piece, split_runs, braces="Stra
                 members.append(MemberDef(qp, (x, my(yq), z_tt), (x, my(yq), zq_top),
                                          p("KingPostWidth"), p("PrincipalWidth"),
                                          role="queenpost"))
-                joints.append(JointDef(qp + "Foot", qp, "Tie%d" % i, dict(post_mt)))
-                joints.append(JointDef(qp + "Head", qp, prin, dict(head_mt)))
-                joints.append(JointDef(sb + sn, sb, qp, dict(mt)))
+                joints.append(JointDef(qp + "Foot", qp, "Tie%d" % i, dict(tie_post_kw)))
+                joints.append(JointDef(qp + "Head", qp, prin, dict(prin_head_kw)))
+                joints.append(JointDef(sb + sn, sb, qp, dict(strain_kw)))
                 st = "Strut%d%s" % (i, sn)
                 members.append(MemberDef(st, (x, my(hy), hz),
                                          (x, my(_sum(yq, "-" + kw2)), fz),
                                          p("StrutWidth"), p("StrutDepth"), role="strut"))
-                joints.append(JointDef(st + "Post", st, qp, dict(strut_kw)))
-                joints.append(JointDef(st + "Principal", st, prin, dict(strut_kw)))
+                joints.append(JointDef(st + "Post", st, qp, dict(strut_post_kw)))
+                joints.append(JointDef(st + "Principal", st, prin, dict(strut_prin_kw)))
         for sn, my, sg in sides:
             prin = pa if sn == "A" else pb
             joints.append(JointDef("Trench%s%d" % (sn, i), prin, piece("Purlin" + sn, xv),
