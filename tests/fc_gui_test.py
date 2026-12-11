@@ -311,6 +311,7 @@ def run():
     run_square_rule(chk)
     run_english_barn(chk)
     run_dutch_barn(chk)
+    run_reciprocal(chk)
     run_modular(chk)
     guard.stop()
 
@@ -1133,6 +1134,55 @@ def run_dutch_barn(chk):
     doc.recompute()
     chk(not [o for o in doc.Objects if features.is_type(o, features.Timber)],
         "undo removes the barn")
+    App.closeDocument(doc.Name)
+
+
+def run_reciprocal(chk):
+    """Reciprocal frame roof: the command builds Larsen's roof from its
+    panel in one undo step (six beams, rise 1500, no posts), every joint
+    TRADA whatever the document default; undo removes it."""
+    import math
+
+    import FreeCAD as App
+    import FreeCADGui as Gui
+
+    from freecad.mortise import features, reciprocal, taskpanels, traditions
+
+    log("\n== Reciprocal frame roof command")
+    doc = App.newDocument("MortiseGuiRecip")
+    doc.UndoMode = 1
+    n0 = len(doc.UndoNames)
+    chk(Gui.Command.get("Mortise_Reciprocal").isActive(), "reciprocal command active")
+    Gui.runCommand("Mortise_Reciprocal")
+    Gui.updateGui()
+    rp = taskpanels.ACTIVE
+    chk(isinstance(rp, taskpanels.ReciprocalPanel), "reciprocal panel shown")
+    rp.beams.setValue(6)
+    rp.fields["Rise"].setValue(1500.0)
+    rp.posts.setChecked(False)
+    rp.accept()
+    Gui.updateGui()
+    chk(taskpanels.ACTIVE is None, "panel closed")
+    ts = [o for o in doc.Objects if features.is_type(o, features.Timber)]
+    chk(len(ts) == 6 and not any("Post" in t.Label for t in ts),
+        "six beams, no posts: %d timbers" % len(ts))
+    chk(doc.UndoNames[0] == "Reciprocal frame roof" and len(doc.UndoNames) == n0 + 1,
+        "one undo step: %s" % doc.UndoNames[:2])
+    chk(fc.recompute(log, doc, "reciprocal gui"), "clean")
+    m = doc.getObject("Beam1").Member
+    d = m.End - m.Start
+    pitch = math.degrees(math.atan2(d.z, math.hypot(d.x, d.y)))
+    want = reciprocal.geometry(6, {"Rise": 1500.0})["pitch"]
+    chk(abs(pitch - want) < 1e-9, "rise from the panel: %.2f deg" % pitch)
+    chk(not [t.Label for t in ts if t.Warnings], "no warnings %s"
+        % [(t.Label, list(t.Warnings)) for t in ts if t.Warnings][:3])
+    js = [o for o in doc.Objects if features.is_type(o, features.Joint)]
+    chk(len(js) == 6 and all(j.Tradition == traditions.TRADA.name for j in js),
+        "six notches, every joint TRADA, whatever the document default")
+    doc.undo()
+    doc.recompute()
+    chk(not [o for o in doc.Objects if features.is_type(o, features.Timber)],
+        "undo removes the roof")
     App.closeDocument(doc.Name)
 
 

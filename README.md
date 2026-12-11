@@ -397,6 +397,22 @@ wall plates and the purlin plates. Sources and what is chosen:
 | **Anchorbeam joint (HATJ Fig 14)** | **Drawn apart** |
 | ![The anchorbeam's tenon standing past the post's outside face with its wedge](docs/images/joint_anchorbeam.png) | ![The post's through mortise with the 1 in. housing; the anchorbeam's 3 in. tenon with two pin holes and the wedge hole; the wedge and pins](docs/images/joint_anchorbeam_apart.png) |
 
+Reciprocal frame roof (**Mortise > Reciprocal frame roof...**, or
+`features.make_reciprocal_roof(doc, n, values, posts)`): after Olga
+Popovic Larsen, *Reciprocal Frame Architecture* (pp37-41). n beams, each
+resting its inner end in a notch on the next round a central opening,
+laid out by Larsen's equations 4.1-4.7 (after Chilton and Choo) from the
+outer radius, the inner radius and the rise; the notch is a trenched
+housing in the upper beam's underside, the lower beam uncut; a post under
+each outer end. Defaults: Fig 4.3's 9 m roof with a 4 m opening and five
+600 x 120 beams. Sources and what is chosen: `docs/reciprocal-sources.md`.
+
+| **Reciprocal frame roof, five beams** | **Plan** |
+|---|---|
+| ![Five beams rising from posts, each resting on the next round a pentagonal opening](docs/images/frame_reciprocal.png) | ![Plan: the beams cross on a pentagon round the opening](docs/images/reciprocal_plan.png) |
+| **Notch** | **Drawn apart** |
+| ![The inner end of one beam resting on the next](docs/images/joint_reciprocal_notch.png) | ![The upper beam lifted: the notch in its underside; the lower beam uncut](docs/images/joint_reciprocal_notch_apart.png) |
+
 Modular post and beam frame (**Mortise > Modular post and beam
 frame...**, or `features.make_modular_frame(doc, nx, ny, values)`): James
 Mitchell's grid plan from *The Craft of Modular Post & Beam* (Hartley &
@@ -740,6 +756,8 @@ object carries a hidden format number for later migration steps.
 - `freecad/mortise/english_barn.py`: Sobon's English barn layout, likewise.
 - `freecad/mortise/dutch_barn.py`: Sobon's New World Dutch barn layout,
   likewise.
+- `freecad/mortise/reciprocal.py`: the reciprocal frame roof after Larsen,
+  likewise.
 - `freecad/mortise/modular_frame.py`: Mitchell's modular post and beam
   frame layout, likewise.
 - `freecad/mortise/assembly.py`: assembly order from the built geometry
@@ -765,7 +783,7 @@ object carries a hidden format number for later migration steps.
 ```sh
 python3 -m pytest tests              # pure core, joint types, traditions, BTLx; no FreeCAD needed
                                      # (BTLx schema validation fetches the schema and needs lxml)
-tests/run_freecad_tests.sh           # headless, joint library, step 3, tying joints, step 4, frame, cruck frame, German roof, Japanese, modular, wagoya, square rule, English barn, Dutch barn, cut list, drawings, BTLx, old files, IFC and GUI tests in Flatpak FreeCAD
+tests/run_freecad_tests.sh           # headless, joint library, step 3, tying joints, step 4, frame, cruck frame, German roof, Japanese, modular, wagoya, square rule, English barn, Dutch barn, reciprocal frame, cut list, drawings, BTLx, old files, IFC and GUI tests in Flatpak FreeCAD
 ```
 
 The FreeCAD runner caps memory at 2 GB, runs the GUI test under `xvfb-run`
@@ -776,7 +794,8 @@ lap, jowl and tying joint pictures from the GUI test's saved document,
 the cruck frame pictures, `tests/shots_square_rule.py` the square rule
 frame and its joints, `tests/shots_modular.py` the modular frame and its
 joints, `tests/shots_english_barn.py` the English barn,
-`tests/shots_dutch_barn.py` the Dutch barn. `.github/workflows/test.yml` runs pytest
+`tests/shots_dutch_barn.py` the Dutch barn,
+`tests/shots_reciprocal.py` the reciprocal frame roof. `.github/workflows/test.yml` runs pytest
 and the same FreeCAD suites against the official FreeCAD 1.1.4 AppImage
 (extracted, cached), grepping the same markers.
 
@@ -802,6 +821,9 @@ and the same FreeCAD suites against the official FreeCAD 1.1.4 AppImage
   1984; Jack Sobon, *Hand Hewn*, Storey 2019; Jack Sobon, *Historic
   American Timber Joinery: A Graphic Guide*, Timber Framers Guild 2004;
   William Hodgson, *Light and Heavy Timber Framing Made Easy*, 1909.
+- Reciprocal frame geometry (equations 4.1-4.7, after Chilton and Choo),
+  worked example and proportions referred to by page: Olga Popovic Larsen,
+  *Reciprocal Frame Architecture*, Architectural Press 2008.
 - Modular post and beam joints, grid plan and storage referred to by
   page: James Mitchell, *The Craft of Modular Post & Beam*, Hartley &
   Marks 1997.

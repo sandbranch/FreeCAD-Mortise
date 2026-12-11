@@ -2900,3 +2900,62 @@ Fig 14 with a square tenon end), `dutch_purlin.png`.
 **Open:** rafter pins on the purlin plate, round tenon ends, crossing
 wind braces, pentice roofs, loft joists, end walls and doors, the lapped
 half dovetail sill joint (Fig 6).
+
+### Step 4, piece 30 (2026-12-11): reciprocal frame roof (Larsen)
+
+The frame survey's next candidate. Source read first, rows in
+`docs/reciprocal-sources.md`: Olga Popovic Larsen, *Reciprocal Frame
+Architecture* (Architectural Press 2008; PDF = printed + 11), pp37-41
+rendered (equations 4.1-4.7 after Chilton and Choo 1992, the worked
+example on p39, Fig 4.2, Fig 4.3's parametric table), pp51-52 and 58-59
+(supports, ring beam, notched connections).
+
+**Generator** `reciprocal.py` (`reciprocal_roof(n, values, posts)`,
+`geometry(n, values)` = the equations, `features.make_reciprocal_roof`,
+command Mortise > Reciprocal frame roof, `ReciprocalPanel`): n beams on the
+equations' polygon (each through two neighbouring intersection points on
+ri, its slope starting on ro at height 0, its centreline H above the
+support where it rests and h2 above the next beam there), the notch a
+`Trench` in the upper beam's underside (the lower beam uncut, Larsen p38),
+a post under each outer end with a blind pegged tenon into the beam's
+underside (PegDistance 30 / cos(pitch), so one peg diameter to the
+sloping face). Defaults Fig 4.3's 9 m span, 4 m opening, 600 x 120
+beams (span / 15), five beams, rise 1360 (chosen: 14.2 deg as the
+figure's cell). `_check` refuses fewer than three beams, ro <= ri, rise <=
+0, beams steeper than 60 deg (p40) and beams that do not touch (h2 at
+least a plumb beam depth, p39); a notch past half the beam is the
+Trench's own (exact) warning. The rule "centrelines one beam depth apart"
+matches Fig 4.3 within about 1.5 deg in most cells, not exactly (how the
+study modelled contact is not stated), so only the p39 worked example
+(h2 = 0.615 m) is a test.
+
+**Trench fix.** The housing face was the one with the shallowest depth,
+even when the housing ran right through that way: a beam crossing
+obliquely under a narrow one is shallower across the width (120) than from
+the underside, so most reciprocal roofs (and n = 7 at the defaults) were
+refused. Now a face whose housing stops inside wins over one that runs
+through; only joints refused before change. Legacy, frame, wagoya and
+cruck suites unchanged.
+
+**Verification (2026-12-11, Flatpak FreeCAD 26.3.0):** pytest
+`tests/test_reciprocal.py` 39 (worked example; 20 clean layouts for 3 to
+12 beams over four parameter sets; equations 4.1-4.7 on the members: plan
+line distance ri cos(theta / 2), H at the rest, h2 to the next beam, the
+support on ro at height 0, the pitch; notch on the underside, under half,
+partner uncut; posts; refusals; the half-depth warning; IFC roles).
+`run_freecad_tests.sh reciprocal` (new, in CI with its BTLx file
+validated): 130 checks, 0 failed: F five beams through six sheet edits
+(inner radius 1900, rise 1300, beam depth 650, outer radius 4800, post
+height 2600, beam width 140; notch 44.6 to 173.1 mm): clean recompute,
+Members where the layout puts them, valid single solids, zero
+interference, no warnings, bookkeeping (worst 3e-6 mm^3), every beam's
+notch touching the next beam (gap under 1e-12), pegs in their holes; a
+rise of 2500 leaves the five notches invalid, going back clears them;
+N six beams without posts; E cut list, BTLx, IFC (5 IfcColumn, 5 RAFTER,
+validate clean); R save, reopen, undo, redo. GUI: the command builds six
+beams without posts from its panel in one undo step. Pictures looked at:
+`docs/images/frame_reciprocal.png`, `reciprocal_plan.png` (the pentagon
+of Fig 4.1's plan), `joint_reciprocal_notch{,_apart}.png`.
+
+**Open:** a ring beam instead of posts, packing pieces for large h2,
+multiple and grid frames, the notch's fixing.

@@ -947,6 +947,58 @@ class DutchBarnPanel(FramePanel):
         return True
 
 
+class ReciprocalPanel(FramePanel):
+    """Reciprocal frame roof generator (reciprocal.py, after Larsen): the
+    number of beams, radii, rise and beam size; OK builds it in one undo
+    step."""
+
+    def __init__(self, doc):
+        global ACTIVE
+        from . import reciprocal
+        self.doc = doc
+        self.form = QtGui.QWidget()
+        self.form.setWindowTitle("Reciprocal frame roof")
+        lay = QtGui.QFormLayout(self.form)
+        self.beams = QtGui.QSpinBox()
+        self.beams.setRange(3, 16)
+        self.beams.setValue(5)
+        lay.addRow("Beams", self.beams)
+        self.fields = {}
+        for name in ("OuterRadius", "InnerRadius", "Rise", "BeamDepth", "BeamWidth",
+                     "PostHeight"):
+            sp = _spin(reciprocal.DEFAULTS[name], 1.0)
+            lay.addRow(name, sp)
+            self.fields[name] = sp
+        self.posts = QtGui.QCheckBox("A post under each beam's outer end")
+        self.posts.setChecked(True)
+        lay.addRow(self.posts)
+        note = QtGui.QLabel("Olga Popovic Larsen, Reciprocal Frame Architecture: each "
+                            "beam rests its inner end in a notch on the next, round a "
+                            "central opening (equations 4.1-4.7). The defaults are a "
+                            "9 m roof with a 4 m opening and five 600 x 120 beams "
+                            "(span / 15). Sizes in mm; all stay editable in the "
+                            "frame's parameter spreadsheet.")
+        note.setWordWrap(True)
+        lay.addRow(note)
+        self.result = None
+        ACTIVE = self
+
+    def build(self):
+        vals = {k: sp.value() for k, sp in self.fields.items()}
+        self.doc.openTransaction("Reciprocal frame roof")
+        try:
+            self.result = features.make_reciprocal_roof(
+                self.doc, n=self.beams.value(), values=vals,
+                posts=self.posts.isChecked())
+        except ValueError as e:
+            self.doc.abortTransaction()
+            App.Console.PrintWarning("Mortise: %s\n" % e)
+            return False
+        self.doc.commitTransaction()
+        self.doc.recompute()
+        return True
+
+
 class ModularPanel(FramePanel):
     """Modular post and beam frame generator (modular_frame.py, Mitchell's
     grid plan): grid modules each way and the main sizes; OK builds the
@@ -1018,6 +1070,15 @@ def show_modular_panel(doc=None):
 def show_english_barn_panel(doc=None):
     doc = doc or App.ActiveDocument or App.newDocument()
     p = EnglishBarnPanel(doc)
+    if Gui.Control.activeDialog():
+        Gui.Control.closeDialog()
+    Gui.Control.showDialog(p)
+    return p
+
+
+def show_reciprocal_panel(doc=None):
+    doc = doc or App.ActiveDocument or App.newDocument()
+    p = ReciprocalPanel(doc)
     if Gui.Control.activeDialog():
         Gui.Control.closeDialog()
     Gui.Control.showDialog(p)

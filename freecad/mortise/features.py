@@ -1004,6 +1004,24 @@ def make_dutch_barn(doc=None, bays=4, values=None, sills=True, label="Dutch barn
     return _build_frame(doc, label, dutch_barn.PARAMS, vals, members, jdefs, tdefs)
 
 
+def make_reciprocal_roof(doc=None, n=5, values=None, posts=True,
+                         label="Reciprocal frame roof"):
+    """Build a reciprocal frame roof after Larsen (reciprocal.reciprocal_roof:
+    n beams each resting its inner end in a notch on the next, round a
+    central opening, a post under each outer end) driven by a Spreadsheet
+    as the box frame. Returns (group, sheet, timbers by name, joints)."""
+    from . import reciprocal
+    doc = doc or App.ActiveDocument or App.newDocument()
+    unknown = set(values or {}) - set(reciprocal.DEFAULTS)
+    if unknown:
+        raise ValueError("unknown frame parameters: %s" % ", ".join(sorted(unknown)))
+    vals = dict(reciprocal.DEFAULTS)
+    vals.update(values or {})
+    members, jdefs, tdefs = reciprocal.reciprocal_roof(n, values, posts=posts)
+    reciprocal.member_frames(members, vals)       # raises before anything is made
+    return _build_frame(doc, label, reciprocal.PARAMS, vals, members, jdefs, tdefs)
+
+
 def make_modular_frame(doc=None, nx=4, ny=3, values=None, sills=True, braces=True,
                        ties=None, label="Modular frame"):
     """Build a modular post and beam frame after Mitchell's grid plan

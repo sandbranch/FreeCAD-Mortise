@@ -63,6 +63,10 @@ class Trench(JointType):
         # depth below each of the housed member's long faces; the housing
         # enters from the face it is shallowest under
         c = a.start + a.x * (a.length / 2)
+        # (a face whose housing would run right through loses to one whose
+        # housing stops inside: a beam crossing obliquely under a narrow
+        # one, as in a reciprocal frame, is shallower across the width
+        # than from the underside, but only the underside can be housed)
         best = None
         for ax, half in ((a.y, a.width / 2), (a.z, a.height / 2)):
             for s in (1.0, -1.0):
@@ -70,7 +74,8 @@ class Trench(JointType):
                 depths = [face - v.dot(ax) * s for v in region.vertices]
                 if min(depths) < core.TOL:
                     d = max(depths)
-                    if best is None or d < best[0]:
+                    key = (d >= 2 * half - core.TOL, d)
+                    if best is None or key < (best[0] >= best[1] - core.TOL, best[0]):
                         best = (d, 2 * half)
         slot = None
         if best is None or best[0] >= best[1] - core.TOL:

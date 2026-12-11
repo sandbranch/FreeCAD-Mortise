@@ -353,6 +353,22 @@ class DutchBarnCommand:
         taskpanels.show_dutch_barn_panel()
 
 
+class ReciprocalCommand:
+    def GetResources(self):
+        return {"Pixmap": features.icon("timber"),
+                "MenuText": "Reciprocal frame roof...",
+                "ToolTip": "Generate a reciprocal frame roof after Olga Popovic "
+                           "Larsen: beams each resting in a notch on the next round "
+                           "a central opening, posts under the outer ends, all "
+                           "driven by a parameter spreadsheet"}
+
+    def IsActive(self):
+        return not Gui.Control.activeDialog()
+
+    def Activated(self):
+        taskpanels.show_reciprocal_panel()
+
+
 class ModularFrameCommand:
     def GetResources(self):
         return {"Pixmap": features.icon("timber"),
@@ -540,6 +556,7 @@ Gui.addCommand("Mortise_Wagoya", WagoyaCommand())
 Gui.addCommand("Mortise_SquareRule", SquareRuleCommand())
 Gui.addCommand("Mortise_EnglishBarn", EnglishBarnCommand())
 Gui.addCommand("Mortise_DutchBarn", DutchBarnCommand())
+Gui.addCommand("Mortise_Reciprocal", ReciprocalCommand())
 Gui.addCommand("Mortise_ModularFrame", ModularFrameCommand())
 Gui.addCommand("Mortise_AssemblyOrder", AssemblyOrderCommand())
 Gui.addCommand("Mortise_Joint", JointCommand())
@@ -553,7 +570,7 @@ TOOLBAR = ["Mortise_NewTimber", "Mortise_Joint", "Mortise_MortiseTenon",
 MENU = TOOLBAR + ["Separator", "Mortise_BoxFrame", "Mortise_CruckFrame",
                   "Mortise_GermanRoof",
                   "Mortise_Wagoya", "Mortise_SquareRule", "Mortise_EnglishBarn",
-                  "Mortise_DutchBarn", "Mortise_ModularFrame",
+                  "Mortise_DutchBarn", "Mortise_Reciprocal", "Mortise_ModularFrame",
                   "Separator", "Mortise_CutList", "Mortise_AssemblyOrder",
                   "Mortise_Report", "Mortise_ShopDrawings", "Mortise_ExportBTLx",
                   "Mortise_ExportIFC",
