@@ -1,9 +1,8 @@
 """IFC4 export of the final timbers, through IfcOpenShell.
 
 Why a direct export and not the C2 option from the step 1 spike (an Arch
-Structure as the Member): C2 would change what a Member is, and with it
-every saved document (tests/fc_legacy_test.py holds eight generations of
-them), to get an IFC export that FreeCAD's BIM exporter would then write
+Structure as the Member): C2 would change what a Member is to get an IFC
+export that FreeCAD's BIM exporter would then write
 from the Structure's *definition* (a plain extrusion), not from the
 machined timber. Writing the final shapes ourselves keeps A3 untouched and
 puts in the file what the frame really is: each Timber with its tenons,

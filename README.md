@@ -878,20 +878,6 @@ features.make_joint(plate, other, JointType="Scarf", Pegs=4)
 App.ActiveDocument.recompute()
 ```
 
-### Old files
-
-Documents saved by older versions open with the same timbers. A test
-(`tests/fc_legacy_test.py`) opens documents saved by eight earlier commits
-(from step 3 to the frame report: every joint type, box frames, both
-roofs, an old shop drawing page), rebuilds everything with the current
-code and compares every timber's volume, bounding box and centre of mass
-with what the old commit built. Where a newer version changes what an
-"auto" value means, `freecad/mortise/legacy.py` sets the old value when
-the file is opened (files from before step 3, and half laps from before
-the cruck frames, which get no pegs from a hidden count left by another
-joint type). Each
-object carries a hidden format number for later migration steps.
-
 ## Code layout
 
 - `freecad/mortise/core.py`: pure Python geometry (no FreeCAD import):
@@ -941,7 +927,6 @@ object carries a hidden format number for later migration steps.
 - `freecad/mortise/ifc.py`: IFC4 export through IfcOpenShell.
 - `freecad/mortise/btlx.py`: BTLx parts, reference sides, processing
   readers and fitting, XML (pure Python).
-- `freecad/mortise/legacy.py`: property values that keep old documents' geometry (pure).
 - `freecad/mortise/shapes.py`: OCCT solids from the core descriptions.
 - `freecad/mortise/features.py`: Member, Joint, Timber and view providers.
 - `freecad/mortise/taskpanels.py`, `commands.py`, `init_gui.py`: GUI.
@@ -952,7 +937,7 @@ object carries a hidden format number for later migration steps.
 ```sh
 python3 -m pytest tests              # pure core, joint types, traditions, BTLx; no FreeCAD needed
                                      # (BTLx schema validation fetches the schema and needs lxml)
-tests/run_freecad_tests.sh           # headless, joint library, step 3, tying joints, step 4, frame, cruck frame, German roof, Japanese, modular, wagoya, Song hall, Lanna house, square rule, English barn, Dutch barn, reciprocal frame, cape, cut list, drawings, BTLx, old files, IFC and GUI tests in Flatpak FreeCAD
+tests/run_freecad_tests.sh           # headless, joint library, step 3, tying joints, step 4, frame, frame system, cruck frame, German roof, Japanese, modular, wagoya, Song hall, Lanna house, square rule, English barn, Dutch barn, reciprocal frame, cape, cut list, drawings, BTLx, IFC and GUI tests in Flatpak FreeCAD
 ```
 
 The FreeCAD runner caps memory at 2 GB, runs the GUI test under `xvfb-run`

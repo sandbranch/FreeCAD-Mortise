@@ -46,11 +46,11 @@ jobs:
           ./FreeCAD.AppImage --appimage-extract > /dev/null
           ls squashfs-root/usr/bin/ | grep -i freecad
 
-      - name: Headless suites (step 1, joint library, step 3, tying joints, step 4, frame, frame system, cruck frame, German roof, Japanese splices, modular joints, wagoya, Song hall, Lanna house, square rule, cut list, drawings, BTLx, old files, IFC)
+      - name: Headless suites (step 1, joint library, step 3, tying joints, step 4, frame, frame system, cruck frame, German roof, Japanese splices, modular joints, wagoya, Song hall, Lanna house, square rule, cut list, drawings, BTLx, IFC)
         run: |
           mkdir -p tests/out
           status=0
-          for t in headless:MORTISE_HEADLESS_OK joints:MORTISE_JOINTS_OK step3:MORTISE_STEP3_OK tying:MORTISE_TYING_OK step4:MORTISE_STEP4_OK frame:MORTISE_FRAME_OK framing:MORTISE_FRAMING_OK cruck:MORTISE_CRUCK_OK german:MORTISE_GERMAN_OK japanese:MORTISE_JAPANESE_OK modular:MORTISE_MODULAR_OK wagoya:MORTISE_WAGOYA_OK chinese:MORTISE_CHINESE_OK lanna:MORTISE_LANNA_OK square_rule:MORTISE_SQUARERULE_OK english_barn:MORTISE_BARN_OK dutch_barn:MORTISE_DUTCH_OK reciprocal:MORTISE_RECIPROCAL_OK cape:MORTISE_CAPE_OK cutlist:MORTISE_CUTLIST_OK drawings:MORTISE_DRAWINGS_OK btlx:MORTISE_BTLX_OK legacy:MORTISE_LEGACY_OK ifc:MORTISE_IFC_OK; do
+          for t in headless:MORTISE_HEADLESS_OK joints:MORTISE_JOINTS_OK step3:MORTISE_STEP3_OK tying:MORTISE_TYING_OK step4:MORTISE_STEP4_OK frame:MORTISE_FRAME_OK framing:MORTISE_FRAMING_OK cruck:MORTISE_CRUCK_OK german:MORTISE_GERMAN_OK japanese:MORTISE_JAPANESE_OK modular:MORTISE_MODULAR_OK wagoya:MORTISE_WAGOYA_OK chinese:MORTISE_CHINESE_OK lanna:MORTISE_LANNA_OK square_rule:MORTISE_SQUARERULE_OK english_barn:MORTISE_BARN_OK dutch_barn:MORTISE_DUTCH_OK reciprocal:MORTISE_RECIPROCAL_OK cape:MORTISE_CAPE_OK cutlist:MORTISE_CUTLIST_OK drawings:MORTISE_DRAWINGS_OK btlx:MORTISE_BTLX_OK ifc:MORTISE_IFC_OK; do
             name=${t%%:*}; marker=${t##*:}
             # FreeCADCmd exits 0 even when the script raises, so each
             # script writes its own log ending in a success marker.

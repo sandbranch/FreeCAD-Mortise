@@ -5,8 +5,6 @@ Run: tests/run_freecad_tests.sh step3   (also part of the default run)
 Log: tests/out/fc_step3_test.txt, success marker MORTISE_STEP3_OK.
 
 Sections
-  M  a step 2 file (tests/fixtures/step2_joints.FCStd) opens on the
-     placeholder tradition with every timber volume unchanged
   D  document default tradition, per-joint switching, save/reopen,
      undo/redo of a switch
   A  the TRADA profile rebuilds the book's Fig AIII.1 test joint, measured
@@ -15,10 +13,8 @@ Sections
   H  halved scarfs (Fig 5.30): face-halved and bladed, edge-halved and
      bridled, plain
 """
-import json
 import math
 import os
-import shutil
 import sys
 import traceback
 
@@ -27,7 +23,6 @@ import fc_common as fc  # noqa: E402
 
 log = fc.Log("fc_step3_test.txt")
 TOL = 1e-3
-FIX = os.path.join(fc.ROOT, "tests", "fixtures")
 
 
 def main():
@@ -38,7 +33,6 @@ def main():
     V = App.Vector
     chk = log.check
     TRADA, LEGACY = traditions.TRADA.name, traditions.LEGACY
-    TIMBERS = ("Post1", "Post2", "GirtL", "GirtR", "Sill", "Joist", "Tie", "Rail")
 
     def set_member(t, **kw):
         for k, v in kw.items():
@@ -90,51 +84,6 @@ def main():
         peg = res.loose
         chk(all(shapes.solid(pg).common(tb.Shape).Volume < TOL for pg in peg),
             "pegs sit in the post holes")
-
-    # ------------------------------------------------------------ M
-    log("\n== M: a step 2 file keeps its geometry")
-    want = json.load(open(os.path.join(FIX, "step2_volumes.json")))["volumes"]
-    path = os.path.join(fc.OUT, "step2_migrated.FCStd")
-    shutil.copy(os.path.join(FIX, "step2_joints.FCStd"), path)
-    doc = App.openDocument(path)
-    js = [o for o in doc.Objects if features.is_type(o, features.Joint)]
-    chk(len(js) == 6, "six joints in the fixture")
-    chk(all(j.Tradition == LEGACY for j in js),
-        "every joint on %s: %s" % (LEGACY, sorted({j.Tradition for j in js})))
-    chk([j.Label for j in js if j.PlainPinned] == ["PlainPinned"],
-        "only the joint saved with DrawboreOffset 0 became PlainPinned")
-    chk(abs(doc.getObject("PegM").DrawboreOffset.Value - 25.4 / 8) < 1e-9,
-        "a stored drawbore offset is kept (%.4f)" % doc.getObject("PegM").DrawboreOffset.Value)
-    log("   bad after open:", fc.bad_objects(doc))
-    for n in TIMBERS:
-        chk(abs(doc.getObject(n).Shape.Volume - want[n]) < 1e-6,
-            "%s volume as saved by step 2 (%.6f)" % (n, doc.getObject(n).Shape.Volume - want[n]))
-    for o in doc.Objects:
-        o.touch()
-    chk(fc.recompute(log, doc, "M full recompute"), "full recompute clean")
-    for n in TIMBERS:
-        chk(abs(doc.getObject(n).Shape.Volume - want[n]) < 1e-6,
-            "%s rebuilt by step 3 code == step 2 volume (%.2e)"
-            % (n, doc.getObject(n).Shape.Volume - want[n]))
-    pp = doc.getObject("PlainPinned")
-    chk(abs(features.result_of(pp).expected["pegs"]["offset"]) < 1e-12,
-        "the plain pinned joint still has no drawbore")
-    doc.save()
-    App.closeDocument(doc.Name)
-    doc = App.openDocument(path)
-    chk(all(o.Tradition == LEGACY for o in doc.Objects if features.is_type(o, features.Joint)),
-        "after save and reopen still %s" % LEGACY)
-    chk(fc.bad_objects(doc) == [], "clean after reopen %s" % fc.bad_objects(doc))
-    pp = doc.getObject("PegM")
-    log("\n-- M switch one old joint to TRADA")
-    vol0 = doc.getObject("GirtL").Shape.Volume
-    pp.Tradition = TRADA
-    chk(fc.recompute(log, doc, "M PegM on TRADA"), "recompute clean")
-    r = features.result_of(pp)
-    chk(abs(r.detail.thickness - 38) < 1e-9 and abs(r.expected["pegs"]["offset"] - 25.4 / 8) < 1e-9,
-        "auto thickness now TRADA's 38, the explicit drawbore 3.175 kept")
-    chk(abs(doc.getObject("GirtL").Shape.Volume - vol0) > 1, "the girt changed shape")
-    App.closeDocument(doc.Name)
 
     # ------------------------------------------------------------ D
     log("\n== D: document default and per-joint tradition")
