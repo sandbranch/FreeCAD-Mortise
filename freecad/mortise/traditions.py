@@ -698,6 +698,28 @@ NEW_ENGLAND = Tradition(
 # The book's rules are member sizes in fen of the cai (the generator
 # chinese_hall.py uses them); it gives no tenon sizes, so the joint rules
 # are the placeholder's. Base: the placeholder (no pegs, no drying checks).
+LANNA = Tradition(
+    "Lanna (Mallikamarl)",
+    "Suchon Mallikamarl, Techniken historischer Holzarchitektur in Lan Na, "
+    "dissertation, TU Wien 2018 (in English), ch. 4",
+    {},
+    base=PLACEHOLDER,
+    notes=(
+        "Tang yo: pairs of inclined members standing on the crosswise beam, which "
+        "ties their feet and so works in tension, not compression (p115, p116).",
+        "Tang yo about 5 x 20 cm, the upper end mortised to a kingpost or crossed, the "
+        "lower end on the crosswise beam or tenoned into it (p115, quoting the "
+        "Encyclopedia of Northern Thai).",
+        "Purlins notched onto the tang yo, both recessed a third of their depths and "
+        "secured by a wooden nail (p119).",
+        "Tai Lue house: crosswise beam 6 x 25 cm laid face up, tenoned on the round "
+        "pillars; scissor-crossed tang yo carrying the ridge purlin in the crossing, "
+        "a collar between them; the purlin over the pillar 4 cm above the beam; the "
+        "eaves arm a through tenon in the pillar keyed by a vertical wedge inside "
+        "(p126).",
+        "No tenon or nail sizes in the source: the joints carry chosen sizes.",
+    ))
+
 SONG = Tradition(
     "Song (Yingzao fashi)",
     "Li Jie, Yingzao fashi, 1103, juan 5 (zh.wikisource.org); Fu Xinian, "
@@ -723,7 +745,7 @@ SONG = Tradition(
 
 
 TRADITIONS = (TRADA, PLACEHOLDER, HOLZER, JAPANESE, AMERICAN, MITCHELL,
-              NEW_ENGLAND, SONG)
+              NEW_ENGLAND, SONG, LANNA)
 BY_NAME = {t.name: t for t in TRADITIONS}
 NAMES = tuple(t.name for t in TRADITIONS)
 DEFAULT = TRADA.name          # new joints (David, 2026-11-28: TRADA for now)

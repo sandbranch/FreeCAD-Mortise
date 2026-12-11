@@ -318,6 +318,23 @@ class ChineseHallCommand:
     def Activated(self):
         taskpanels.show_chinese_hall_panel()
 
+class LannaCommand:
+    def GetResources(self):
+        return {"Pixmap": features.icon("timber"),
+                "MenuText": "Lanna house (northern Thai)...",
+                "ToolTip": "Generate a northern Thai house on stilts on the tang yo "
+                           "system: pillars, flat crosswise beams, scissor-crossed "
+                           "inclined members with a collar, purlins for the concave "
+                           "roof, eaves arms keyed through the pillars, driven by a "
+                           "parameter spreadsheet"}
+
+    def IsActive(self):
+        return not Gui.Control.activeDialog()
+
+    def Activated(self):
+        taskpanels.show_lanna_panel()
+
+
 class SquareRuleCommand:
     def GetResources(self):
         return {"Pixmap": features.icon("timber"),
@@ -586,6 +603,7 @@ Gui.addCommand("Mortise_CruckFrame", CruckFrameCommand())
 Gui.addCommand("Mortise_GermanRoof", GermanRoofCommand())
 Gui.addCommand("Mortise_Wagoya", WagoyaCommand())
 Gui.addCommand("Mortise_ChineseHall", ChineseHallCommand())
+Gui.addCommand("Mortise_Lanna", LannaCommand())
 Gui.addCommand("Mortise_SquareRule", SquareRuleCommand())
 Gui.addCommand("Mortise_EnglishBarn", EnglishBarnCommand())
 Gui.addCommand("Mortise_DutchBarn", DutchBarnCommand())
@@ -603,7 +621,8 @@ TOOLBAR = ["Mortise_NewTimber", "Mortise_Joint", "Mortise_MortiseTenon",
            "Mortise_TyingJoint"]
 MENU = TOOLBAR + ["Separator", "Mortise_BoxFrame", "Mortise_CruckFrame",
                   "Mortise_GermanRoof",
-                  "Mortise_Wagoya", "Mortise_ChineseHall", "Mortise_SquareRule",
+                  "Mortise_Wagoya", "Mortise_ChineseHall", "Mortise_Lanna",
+                  "Mortise_SquareRule",
                   "Mortise_EnglishBarn",
                   "Mortise_DutchBarn", "Mortise_Reciprocal", "Mortise_ModularFrame",
                   "Mortise_Cape",

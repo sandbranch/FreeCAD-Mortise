@@ -860,6 +860,62 @@ class ChineseHallPanel(FramePanel):
         self.doc.recompute()
         return True
 
+class LannaPanel(FramePanel):
+    """Lanna tang yo house generator (lanna.py): bays, the main sizes, the
+    granary's ridge post and the floor; OK builds the frame in one undo
+    step. All other sizes stay live in the frame's parameter Spreadsheet."""
+
+    def __init__(self, doc):
+        global ACTIVE
+        from . import lanna
+        self.doc = doc
+        self.form = QtGui.QWidget()
+        self.form.setWindowTitle("Lanna house")
+        lay = QtGui.QFormLayout(self.form)
+        self.bays = QtGui.QSpinBox()
+        self.bays.setRange(1, 20)
+        self.bays.setValue(3)
+        lay.addRow("Bays", self.bays)
+        self.fields = {}
+        for name in ("BayLength", "Span", "PillarHeight", "FloorHeight"):
+            sp = _spin(lanna.DEFAULTS[name], 500.0, 20000.0, " mm")
+            lay.addRow(name, sp)
+            self.fields[name] = sp
+        sp = _spin(lanna.DEFAULTS["RoofPitch"], 20.0, 75.0, " deg")
+        lay.addRow("RoofPitch", sp)
+        self.fields["RoofPitch"] = sp
+        self.ridge_post = QtGui.QCheckBox("Ridge post beside the tang yo (granary)")
+        self.floor = QtGui.QCheckBox("Floor on the stilts")
+        self.floor.setChecked(True)
+        lay.addRow(self.ridge_post)
+        lay.addRow(self.floor)
+        note = QtGui.QLabel("A northern Thai (Lanna) house on stilts after Mallikamarl "
+                            "(TU Wien 2018): flat crosswise beams on the pillars, a pair "
+                            "of tang yo standing on each beam and crossed like scissors "
+                            "under the ridge purlin, a collar between them, purlins "
+                            "making the concave roof, eaves arms keyed through the "
+                            "pillars. All sizes stay editable in the frame's parameter "
+                            "spreadsheet.")
+        note.setWordWrap(True)
+        lay.addRow(note)
+        self.result = None
+        ACTIVE = self
+
+    def build(self):
+        vals = {k: sp.value() for k, sp in self.fields.items()}
+        self.doc.openTransaction("Lanna house")
+        try:
+            self.result = features.make_lanna(
+                self.doc, self.bays.value(), values=vals,
+                ridge_post=self.ridge_post.isChecked(), floor=self.floor.isChecked())
+        except ValueError as e:
+            self.doc.abortTransaction()
+            App.Console.PrintWarning("Mortise: %s\n" % e)
+            return False
+        self.doc.commitTransaction()
+        self.doc.recompute()
+        return True
+
 class SquareRulePanel(FramePanel):
     """American square rule frame generator (square_rule.py, Beemer's core
     frame): bays and the main sizes; OK builds the frame in one undo step.
@@ -1253,6 +1309,14 @@ def show_wagoya_panel(doc=None):
 def show_chinese_hall_panel(doc=None):
     doc = doc or App.ActiveDocument or App.newDocument()
     p = ChineseHallPanel(doc)
+    if Gui.Control.activeDialog():
+        Gui.Control.closeDialog()
+    Gui.Control.showDialog(p)
+    return p
+
+def show_lanna_panel(doc=None):
+    doc = doc or App.ActiveDocument or App.newDocument()
+    p = LannaPanel(doc)
     if Gui.Control.activeDialog():
         Gui.Control.closeDialog()
     Gui.Control.showDialog(p)

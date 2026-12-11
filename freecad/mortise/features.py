@@ -977,6 +977,26 @@ def make_chinese_hall(doc=None, bays=3, framework=13, end_framework=12, values=N
     chinese_hall.member_frames(members, vals)    # raises before anything is made
     return _build_frame(doc, label, chinese_hall.PARAMS, vals, members, jdefs, tdefs)
 
+def make_lanna(doc=None, bays=3, values=None, ridge_post=False, floor=True,
+               label="Lanna house"):
+    """Build a Lanna (northern Thai) tang yo house frame (lanna.lanna_frame:
+    pillars, flat crosswise beams, scissor-crossed tang yo with a collar,
+    ridge, upper, main and eaves purlins, eaves arms keyed through the
+    pillars; optionally the granary's ridge post and a floor) driven by a
+    Spreadsheet as the box frame. Returns (group, sheet, timbers by name,
+    joints)."""
+    from . import lanna
+    doc = doc or App.ActiveDocument or App.newDocument()
+    unknown = set(values or {}) - set(lanna.DEFAULTS)
+    if unknown:
+        raise ValueError("unknown frame parameters: %s" % ", ".join(sorted(unknown)))
+    vals = dict(lanna.DEFAULTS)
+    vals.update(values or {})
+    members, jdefs, tdefs = lanna.lanna_frame(bays, values, ridge_post, floor)
+    lanna.member_frames(members, vals)           # raises before anything is made
+    return _build_frame(doc, label, lanna.PARAMS, vals, members, jdefs, tdefs)
+
+
 def make_square_rule_frame(doc=None, bays=2, values=None, label="Square rule frame"):
     """Build Will Beemer's 12 x 16 ft core frame (square_rule.core_frame:
     sills, posts, plates, tie beams with wedged half dovetails, braces,

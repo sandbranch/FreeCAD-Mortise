@@ -80,6 +80,8 @@ ROLE_CLASS = {
     # Song hall (piece 34): the short post (shuzhu) on a beam under a purlin
     # or the ridge, and the architrave (lan'e) between the column tops
     "shuzhu": ("IfcMember", "POST"),
+    "tangyo": ("IfcMember", "RAFTER"),
+    "eavesarm": ("IfcBeam", "BEAM"),
     "architrave": ("IfcBeam", "BEAM"),
 }
 

@@ -314,6 +314,7 @@ def run():
     run_reciprocal(chk)
     run_cape(chk)
     run_chinese(chk)
+    run_lanna(chk)
     run_hodgson(chk)
     run_modular(chk)
     guard.stop()
@@ -1189,6 +1190,55 @@ def run_reciprocal(chk):
         "undo removes the roof")
     App.closeDocument(doc.Name)
 
+
+def run_lanna(chk):
+    """Lanna house: the command builds a two bay granary-style frame (ridge
+    post, no floor) from its panel in one undo step, pitch from the panel,
+    every joint Lanna whatever the document default; undo removes it."""
+    import FreeCAD as App
+    import FreeCADGui as Gui
+
+    from freecad.mortise import features, lanna, taskpanels, traditions
+
+    log("\n== Lanna house command")
+    doc = App.newDocument("MortiseGuiLanna")
+    doc.UndoMode = 1
+    n0 = len(doc.UndoNames)
+    chk(Gui.Command.get("Mortise_Lanna").isActive(), "Lanna house command active")
+    Gui.runCommand("Mortise_Lanna")
+    Gui.updateGui()
+    lp = taskpanels.ACTIVE
+    chk(isinstance(lp, taskpanels.LannaPanel), "Lanna house panel shown")
+    lp.bays.setValue(2)
+    lp.fields["RoofPitch"].setValue(55)
+    lp.ridge_post.setChecked(True)
+    lp.floor.setChecked(False)
+    lp.accept()
+    Gui.updateGui()
+    chk(taskpanels.ACTIVE is None, "panel closed")
+    ts = [o for o in doc.Objects if features.is_type(o, features.Timber)]
+    ms, _js, _ = lanna.lanna_frame(2, {"RoofPitch": 55}, ridge_post=True, floor=False)
+    chk(len(ts) == len(ms), "%d timbers as the layout (%d)" % (len(ts), len(ms)))
+    chk(sum(t.Label.startswith("RidgePost") for t in ts) == 3
+        and not any(t.Label.startswith("Joist") for t in ts),
+        "a ridge post in each frame, no floor")
+    chk(doc.UndoNames[0] == "Lanna house" and len(doc.UndoNames) == n0 + 1,
+        "one undo step: %s" % doc.UndoNames[:2])
+    chk(fc.recompute(log, doc, "lanna gui"), "clean")
+    m = doc.getObject("TangYo0A").Member
+    d = m.End - m.Start
+    import math
+    chk(abs(math.degrees(math.atan2(d.z, d.y)) - 55) < 1e-6, "tang yo at the panel's pitch")
+    chk(not [t.Label for t in ts if t.Warnings], "no warnings %s"
+        % [(t.Label, list(t.Warnings)) for t in ts if t.Warnings][:3])
+    js = [o for o in doc.Objects if features.is_type(o, features.Joint)]
+    chk(all(j.Tradition == traditions.LANNA.name for j in js),
+        "every joint Lanna, whatever the document default")
+    doc.undo()
+    doc.recompute()
+    chk(not [o for o in doc.Objects if features.is_type(o, features.Timber)],
+        "undo removes the frame")
+    App.closeDocument(doc.Name)
 
 def run_chinese(chk):
     """Song hall: the command builds a one bay hall from its panel in one

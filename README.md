@@ -360,6 +360,34 @@ the columns, round sections, flying rafters, hipped roofs.
 | **Framework 13: a two-rafter beam abutting a four-rafter beam** | **Two purlin pieces lifted off a short post's seat** |
 | ![Section: front eaves column with a two-rafter and a one-rafter beam tenoned into the tall inner column, the four-rafter beam behind, short posts, the top beam and the ridge post](docs/images/song_section_13.png) | ![A short post on the top beam with a seat across its head between two cheeks, the two bay-long purlin pieces lifted, each lying in its half](docs/images/song_ridge_seat_apart.png) |
 
+Lanna house (**Mortise > Lanna house (northern Thai)...**, or
+`features.make_lanna(doc, bays, values, ridge_post, floor)`): a northern
+Thai house on stilts on the tang yo system, after Suchon Mallikamarl's
+dissertation on Lanna timber architecture (TU Wien 2018, in English, open
+access), sources and what is chosen in `docs/lanna-sources.md`. Each
+transverse frame is a pair of pillars carrying a flat crosswise beam (6 x
+25 cm laid face up, as in the Tai Lue house of Chiang Kham). On the beam
+stand two tang yo (inclined members about 5 x 20 cm), tenoned into it and
+crossed like scissors at the top, where they hold the ridge purlin; a
+collar braces the pair. The beam ties the feet together, so it works in
+tension, unlike a beam under modern rafters. The purlins make the concave
+roof that a thin bent board follows: an upper purlin notched onto each
+tang yo's back (both recessed a third), the main purlin on the beam end 4
+cm above it, and the eaves purlin on an eaves arm that runs through the
+pillar and is keyed by a vertical wedge inside. Options: a floor on the
+stilts (2.3 m), and the rice granary's ridge post standing beside the
+crossed tang yo on a key-wedged through tenon. Every joint records the
+Lanna tradition with chosen sizes (the source gives none). Not yet: round
+pillars, the pillar's tenon running on into the main purlin, the gon
+boards, walls, hanging posts, the standing pillar (tang mai) system of the
+temple halls.
+
+| **Lanna house, three bays, floor on the stilts** | **Section: tang yo standing on the flat crosswise beam** |
+|---|---|
+| ![Three bay Lanna house: pillars, flat crosswise beams, scissor-crossed tang yo with collars, ridge, upper, main and eaves purlins, a floor of joists on floor beams](docs/images/frame_lanna_house.png) | ![Section through an inner frame: the tang yo pair crossing under the ridge purlin, the collar, upper purlins on their backs, the main purlins on the beam ends, eaves arms through the pillars, the floor beam](docs/images/lanna_section.png) |
+| **The tang yo pair and its ridge purlin lifted off the beam** | **Eaves arm drawn out of the pillar, wedge lifted** |
+| ![The crosswise beam with the two foot mortises and the main purlin housings, the scissor pair with its halvings and collar above it, the ridge purlin above that](docs/images/lanna_tangyo_apart.png) | ![A pillar with the through mortise for the eaves arm, the arm with its through tenon and wedge hole, the vertical wedge lifted](docs/images/lanna_eaves_arm_apart.png) |
+
 American square rule frame (**Mortise > Square rule frame
 (American)...**, or `features.make_square_rule_frame(doc, bays, values)`):
 Will Beemer's 12 x 16 ft core frame from *Learn to Timber Frame* (Storey
@@ -847,6 +875,7 @@ object carries a hidden format number for later migration steps.
   wagoya and the American square rule core frame layouts, likewise.
 - `freecad/mortise/chinese_hall.py`: the Song hall layout after the
   Yingzao fashi, likewise.
+- `freecad/mortise/lanna.py`: the Lanna tang yo house layout, likewise.
 - `freecad/mortise/english_barn.py`: Sobon's English barn layout, likewise.
 - `freecad/mortise/dutch_barn.py`: Sobon's New World Dutch barn layout,
   likewise.
@@ -881,7 +910,7 @@ object carries a hidden format number for later migration steps.
 ```sh
 python3 -m pytest tests              # pure core, joint types, traditions, BTLx; no FreeCAD needed
                                      # (BTLx schema validation fetches the schema and needs lxml)
-tests/run_freecad_tests.sh           # headless, joint library, step 3, tying joints, step 4, frame, cruck frame, German roof, Japanese, modular, wagoya, Song hall, square rule, English barn, Dutch barn, reciprocal frame, cape, cut list, drawings, BTLx, old files, IFC and GUI tests in Flatpak FreeCAD
+tests/run_freecad_tests.sh           # headless, joint library, step 3, tying joints, step 4, frame, cruck frame, German roof, Japanese, modular, wagoya, Song hall, Lanna house, square rule, English barn, Dutch barn, reciprocal frame, cape, cut list, drawings, BTLx, old files, IFC and GUI tests in Flatpak FreeCAD
 ```
 
 The FreeCAD runner caps memory at 2 GB, runs the GUI test under `xvfb-run`

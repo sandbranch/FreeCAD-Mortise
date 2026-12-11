@@ -3218,3 +3218,69 @@ and a rice granary. Vietnam: AIJ papers on J-STAGE (Yamada, Tran, Fujita
 2005 on joints and a full-scale frame test; the 2009 survey of northern,
 Hue and south-central frames; Tran Thi Que Ha and Yamada on northern
 houses).
+
+### Step 4, piece 35 (2026-12-11): Lanna (northern Thai) tang yo house
+
+David asked for Thailand. Source read first, rows in
+`docs/lanna-sources.md`: Suchon Mallikamarl, *Techniken historischer
+Holzarchitektur in Lan Na* (dissertation, TU Wien 2018, in English, open
+access on repositum.tuwien.at; **PDF = printed + 11**), chapter 4: p115
+(tang yo about 5 x 20 cm; they stand on the crosswise beam and pull it in
+tension, unlike rafters), p116 (angle-stable triangle), p119 (purlin and
+tang yo both recessed a third; the curved roof from purlin heights, the
+gon board), p126 (Tai Lue house: stilts 2.3 m, crosswise beam 6 x 25 cm
+face up on pillar tenons, scissor-crossed tang yo carrying the ridge
+purlin, collar, purlin 4 cm above the beam, eaves arm through the pillar
+keyed by a vertical wedge), p130 (rice granary: the ridge post beside the
+tang yo on a key-wedged through tenon); Figs 4.10-4.19 rendered (no
+dimensions on the drawings). The thesis has no tenon or nail sizes.
+
+**Tradition** `traditions.LANNA` "Lanna (Mallikamarl)", base PLACEHOLDER,
+appended, notes only. Legacy snapshot: additions only, no legacy step.
+
+**Generator** `lanna.py` (`lanna_frame(bays, values, ridge_post, floor,
+joists)`, `features.make_lanna`, command Mortise > Lanna house,
+`LannaPanel`): per frame pillars (M&T through the flat beam), the beam,
+two tang yo (BraceTenon foot into the beam top, 40 deep), HalfLap scissor
+crossing, a HalfLap collar flush with their outer faces, the ridge purlin
+in the V (Trench into both tang yo), an upper purlin per side rolled to
+the pitch on the tang yo back (HalfLap, LapDepth a third of the tang yo,
+the purlin keeping a third), the main purlin just outside the pillar on
+the beam end (Trench, its top PurlinRise 40 above the beam), the eaves arm
+(TuskTenon through the pillar, WedgeThrough Width = a vertical wedge) with
+the eaves purlin on its end (Trench); options: floor beams through the
+pillars at the stilt height with joists seated on them, and the granary
+ridge post (TuskTenon through the beam, M&T into the ridge) beside the
+crossing. Every joint Lanna with explicit sizes. Departures: square
+pillars; the doubled-height tenon through beam and purlin is a through
+tenon in the beam only, so the purlin lies beside the pillar; nails, gon
+boards, walls, hanging posts not built. A test (`test_concave_roof`)
+checks that the purlin tops make a concave profile (ridge to upper purlin
+55 deg, then 42, then 32 at the defaults).
+
+**Verification (2026-12-11, Flatpak FreeCAD 26.3.0):** pytest
+`tests/test_lanna.py` 72 (4 variants x 4 bay counts and 17 parameter
+sets x 2 variants with zero plan errors, conflicts and warnings; geometry
+after p126 and p119; concave roof for five parameter sets; counts; 11
+refusals; sheet sources; tradition and IFC roles); whole pytest 987 passed. `run_freecad_tests.sh
+lanna` (new, in CI with its BTLx file validated): 165 checks, 0 failed:
+H three bays with the floor (50 timbers, 104 joints) and seven sheet edits
+(pitch 58, span 4600, bay 2300, pillar 4900, foot inset 360, collar 0.35,
+floor 2100), G two bays with the ridge post and no floor and two edits:
+clean recompute, Members where the layout puts them, valid single solids,
+zero interference between any two timbers, no warnings, every timber ==
+plain body less its joints' regions, seated solids in voids, wedges clear;
+on the OCCT shapes the main purlin top 40 above the beam, the tang yo back
+recessed exactly a third under the upper purlin, the foot tenons 40 into
+the beam, the ridge post's tenon through under the beam; E cut list (9
+wedges), BTLx, IFC (pillars IfcColumn, tang yo IfcMember RAFTER, validate
+clean); R save, reopen, undo, redo. GUI: the command builds a two bay
+granary-style frame at pitch 55 from its panel in one undo step, every
+joint Lanna. Pictures looked at (`tests/shots_lanna.py`):
+`docs/images/frame_lanna_house.png`, `lanna_section.png`,
+`lanna_scissor.png`, `lanna_tangyo_apart.png`, `lanna_eaves_arm{,_apart}.png`,
+`lanna_granary_section.png`.
+
+**Open:** chapter 3's tang mai (standing pillar) system of the temple
+halls, round pillars, hanging posts, the halved arms at corner pillars,
+the granary's pile substructure; Vietnam (AIJ papers on J-STAGE).
