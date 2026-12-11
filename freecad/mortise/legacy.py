@@ -39,6 +39,8 @@ Steps so far:
   suddenly get pegs: such a half lap gets ``Pegs`` 0. Nothing else
   changed: ``lap_peg_diameter`` is a new tradition rule only half laps
   with pegs ask for.
+- 3 (piece 29): tusk tenons take pins (``Pegs``); a tusk tenon saved
+  before it with a hidden nonzero ``Pegs`` (left by a type switch) gets 0.
 
 Rule for future changes: a new Member or Joint property whose default
 changes the geometry of an object saved without it, a changed meaning of
@@ -56,7 +58,7 @@ from __future__ import annotations
 #: Hidden integer property on Members, Joints and Timbers.
 FORMAT_PROP = "MortiseFormat"
 #: The current format (see the module docstring for what each one means).
-FORMAT = 2
+FORMAT = 3
 
 #: Placeholder tradition name (traditions.LEGACY), kept here as a literal
 #: so a later rename of the tradition does not change what old files get.
@@ -80,11 +82,20 @@ def _before_lap_pegs(get):
     return {}
 
 
+def _before_tusk_pins(get):
+    if get("JointType") == "TuskTenon" and int(get("Pegs")) != 0:
+        return {"Pegs": 0}
+    return {}
+
+
 STEPS = (
     ("Joint", "Tradition", _before_traditions,
      "before step 3: step 2 auto values, DrawboreOffset 0 meant no drawbore"),
     ("Joint", 2, _before_lap_pegs,
      "before piece 18: half laps had no pegs; a hidden Pegs count left from "
+     "another type is cleared"),
+    ("Joint", 3, _before_tusk_pins,
+     "before piece 29: tusk tenons had no pins; a hidden Pegs count left from "
      "another type is cleared"),
 )
 

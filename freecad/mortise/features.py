@@ -985,6 +985,25 @@ def make_english_barn(doc=None, values=None, roof="Purlin plates",
     return _build_frame(doc, label, english_barn.PARAMS, vals, members, jdefs, tdefs)
 
 
+def make_dutch_barn(doc=None, bays=4, values=None, sills=True, label="Dutch barn"):
+    """Build Sobon's New World Dutch barn (dutch_barn.dutch_barn: H-bents
+    of aisle posts and anchorbeams with wedged extended through tenons,
+    heavy braces, purlin plates with long wind braces, low side walls of
+    studs, aisle ties, rafters birdsmouthed over both plates) driven by a
+    Spreadsheet as the box frame. Returns (group, sheet, timbers by name,
+    joints)."""
+    from . import dutch_barn
+    doc = doc or App.ActiveDocument or App.newDocument()
+    unknown = set(values or {}) - set(dutch_barn.DEFAULTS)
+    if unknown:
+        raise ValueError("unknown frame parameters: %s" % ", ".join(sorted(unknown)))
+    vals = dict(dutch_barn.DEFAULTS)
+    vals.update(values or {})
+    members, jdefs, tdefs = dutch_barn.dutch_barn(bays, values, sills=sills)
+    dutch_barn.member_frames(members, vals)       # raises before anything is made
+    return _build_frame(doc, label, dutch_barn.PARAMS, vals, members, jdefs, tdefs)
+
+
 def make_modular_frame(doc=None, nx=4, ny=3, values=None, sills=True, braces=True,
                        ties=None, label="Modular frame"):
     """Build a modular post and beam frame after Mitchell's grid plan

@@ -20,7 +20,7 @@ so it stands out on both sides of the tenon.
 
 from .. import core, traditions
 from .base import JointResult, JointType, auto
-from .mortise_tenon import drying_note, params, tenon_results
+from .mortise_tenon import drawbore_pegs, drying_note, params, tenon_results
 TOOL = 1.0
 
 
@@ -31,7 +31,8 @@ class TuskTenon(JointType):
     ROLES = ("tenon", "mortise")
     USES = ("Tradition", "Thickness", "TenonWidth", "ThicknessOffset", "WidthOffset",
             "ShoulderDepth", "TuskProjection", "WedgeThrough", "WedgeHoleWidth",
-            "WedgeHoleLength", "WedgeSlope", "WedgeDraw")
+            "WedgeHoleLength", "WedgeSlope", "WedgeDraw", "Pegs", "PegDiameter",
+            "PegDistance", "DrawboreOffset", "PlainPinned")
 
     def layout(self, a, b, p, conn):
         trad = traditions.of(p)
@@ -102,10 +103,17 @@ class TuskTenon(JointType):
             raise ValueError("wedge too steep for its length")
         wedge = f.prism(((0.0, w0), (dout(w0), w0), (dout(w1), w1), (0.0, w1)),
                         bc - hw / 2, bc + hw / 2)
+        # pins through the mortise member as in a mortise and tenon (the
+        # Dutch barn anchorbeam, HATJ p6 Fig 14: two pins and a wedge)
+        mt, mr, tt, tr, pegs, info = drawbore_pegs(a, b, lay, p,
+                                                   plane_at(depth_total + proj_n), trad)
+        warnings += info.get("warnings", [])
         ct = core.MemberCut(end=lay.tenon_at_end, end_plane=lay.shoulder_plane,
-                            adds=[tenon], subs=[hole], regions=[hole],
+                            adds=[tenon], subs=[hole] + tt, regions=[hole] + tr,
                             cut_noun="wedge hole", warnings=list(warnings))
         cm = lay.mortise_cut()
+        cm.subs += mt
+        cm.regions += mr
         cm.warnings = list(warnings)
         # hole volume inside the tenon, exact for a square entry
         hole_in = hw * ((ea1 - ea0) * L0
@@ -118,11 +126,16 @@ class TuskTenon(JointType):
         summary = ("Tusk tenon %.1f x %.1f, projects %.1f mm; wedge hole %.1f x %.1f "
                    "mm, 1 in %.0f, %.1f mm inside the far face; %s end, face %s"
                    % (T, W, proj, hw, L0, slope, draw, res["TenonEnd"], lay.face_name))
-        return JointResult(self.NAME, conn.kind if conn else "", (ct, cm), loose=[wedge],
+        if pegs:
+            summary += ("; %d pin(s) %.1f mm, %.1f mm from the face, drawbore %.1f mm"
+                        % (len(pegs), info["diameter"], info["distance"], info["offset"]))
+        return JointResult(self.NAME, conn.kind if conn else "", (ct, cm),
+                           loose=[wedge] + pegs,
                            display=[tenon], summary=summary, results=res,
                            warnings=warnings,
                            expected={"void": lay.expected_void,
                                      "projection": T * W * proj,
                                      "hole_in_tenon": hole_in,
-                                     "wedge": wedge.volume(), "relish": relish},
+                                     "wedge": wedge.volume(), "relish": relish,
+                                     "pegs": info},
                            detail=lay)

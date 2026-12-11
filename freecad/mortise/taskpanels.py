@@ -895,6 +895,58 @@ class EnglishBarnPanel(FramePanel):
         return True
 
 
+class DutchBarnPanel(FramePanel):
+    """Dutch barn generator (dutch_barn.py, after Sobon): bays, the main
+    sizes and sills; OK builds the barn in one undo step."""
+
+    def __init__(self, doc):
+        global ACTIVE
+        from . import dutch_barn
+        self.doc = doc
+        self.form = QtGui.QWidget()
+        self.form.setWindowTitle("Dutch barn")
+        lay = QtGui.QFormLayout(self.form)
+        self.bays = QtGui.QSpinBox()
+        self.bays.setRange(1, 8)
+        self.bays.setValue(4)
+        lay.addRow("Bays", self.bays)
+        self.fields = {}
+        for name in ("BayLength", "Width", "NaveSpan", "WallHeight", "AnchorDrop", "Pitch"):
+            sp = (_spin(dutch_barn.DEFAULTS[name], 1.0, 24.0, " in 12")
+                  if name == "Pitch" else _spin(dutch_barn.DEFAULTS[name], 1.0))
+            lay.addRow(name, sp)
+            self.fields[name] = sp
+        self.sills = QtGui.QCheckBox("Sills under the walls and the aisle posts")
+        self.sills.setChecked(True)
+        lay.addRow(self.sills)
+        note = QtGui.QLabel("Jack Sobon's New World Dutch barn, 47 x 45 ft in four bays "
+                            "at the defaults (the Root, New York barn): H-bents of "
+                            "aisle posts and 11 x 24 anchorbeams with extended, wedged "
+                            "and pinned through tenons, heavy braces, purlin plates "
+                            "with wind braces, low side walls of studs, rafters "
+                            "birdsmouthed over both plates. Sizes in mm; all stay "
+                            "editable in the frame's parameter spreadsheet.")
+        note.setWordWrap(True)
+        lay.addRow(note)
+        self.result = None
+        ACTIVE = self
+
+    def build(self):
+        vals = {k: sp.value() for k, sp in self.fields.items()}
+        self.doc.openTransaction("Dutch barn")
+        try:
+            self.result = features.make_dutch_barn(
+                self.doc, bays=self.bays.value(), values=vals,
+                sills=self.sills.isChecked())
+        except ValueError as e:
+            self.doc.abortTransaction()
+            App.Console.PrintWarning("Mortise: %s\n" % e)
+            return False
+        self.doc.commitTransaction()
+        self.doc.recompute()
+        return True
+
+
 class ModularPanel(FramePanel):
     """Modular post and beam frame generator (modular_frame.py, Mitchell's
     grid plan): grid modules each way and the main sizes; OK builds the
@@ -966,6 +1018,15 @@ def show_modular_panel(doc=None):
 def show_english_barn_panel(doc=None):
     doc = doc or App.ActiveDocument or App.newDocument()
     p = EnglishBarnPanel(doc)
+    if Gui.Control.activeDialog():
+        Gui.Control.closeDialog()
+    Gui.Control.showDialog(p)
+    return p
+
+
+def show_dutch_barn_panel(doc=None):
+    doc = doc or App.ActiveDocument or App.newDocument()
+    p = DutchBarnPanel(doc)
     if Gui.Control.activeDialog():
         Gui.Control.closeDialog()
     Gui.Control.showDialog(p)

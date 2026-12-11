@@ -2828,3 +2828,75 @@ transverse section), `barn_wall.png`, `joint_barn_tying{,_apart}.png`,
 floors and the loft; end ties at eave height; scarfed plates; the
 earlier tie-at-plate barn (English tying joint, jowl posts: the box frame
 generator has the joint).
+
+### Step 4, piece 29 (2026-12-11): Sobon's New World Dutch barn
+
+**CI.** The pushes of 44d01d7 (modular) and 2ff916e (English barn) ran
+green: https://github.com/sandbranch/FreeCAD-Mortise/actions/runs/48671253022.
+
+Sources read first, rows in `docs/dutch-barn-sources.md`: HATJ (PDF =
+printed + 3) pp6-7 (Figs 14-16 rendered at 400 dpi), p21, p31, p33,
+pp35-39, p45, p46; TFC (EPUB print markers) pp33-34 and the saltbox garage
+pp171-172; Hand Hewn (PDF = printed + 1) p56, p126. The survey's other
+Dutch barn sources (Fitchen) are not on the shelf.
+
+**Tusk tenon pins.** `TuskTenon` now uses `Pegs`, `PegDiameter`,
+`PegDistance`, `DrawboreOffset`, `PlainPinned` and reuses
+`mortise_tenon.drawbore_pegs` (relish measured to the projection's end);
+pins go in the joint's loose parts with the wedge. Legacy format 3: a
+tusk tenon saved before it with a hidden nonzero `Pegs` gets 0; the 22
+legacy fixtures still rebuild identically; snapshot updated. HATJ Fig 14
+laid out with the joint: 24 in. from the shoulder to the tenon end, as
+the figure; pins 2 1/2 in. from the post face (`PegDistance` is measured
+from the face, so 1 1/2 in. past the housing, as HATJ p3's rule).
+
+**Generator** `dutch_barn.py` (`dutch_barn(bays, values, sills)`,
+`features.make_dutch_barn`, command Mortise > Dutch barn,
+`DutchBarnPanel`), after the English barn: the Root barn's 47 x 45 ft in
+four bays (count chosen), H-bents of 11 x 12 aisle posts and 11 x 24
+anchorbeams with the Fig 14 tusk tenon (top shoulder 3 in. chosen; pins
+evenly spread, Fig 14 has them uneven), 8 x 10 anchorbeam braces with 2
+in. tenons twice as long as thick (HATJ p31), purlin plates on the post
+heads with one wind brace each way, side walls of wall posts and studs at
+about 4 ft (TFC p34), aisle ties, wall sills with end sills tenoned
+between them and the interior sills tenoned into those with two pins
+(HATJ p21 Fig 4), 7 x 7 rafters (HATJ p45) birdsmouthed over the wall
+plate and the purlin plate (Fig 18), open M&T at the peak. The purlin
+plate's height follows from the pitch: the rafter underside passes
+PlateSeat under the wall plate's outer top edge and PurlinSeat under the
+purlin plate's. Joints record the US square rule tradition. IFC roles
+anchorbeam (IfcBeam BEAM) and stud (IfcMember STUD).
+
+Found with the checks: 1 in. pins in the anchor braces' 3 in. tenons
+warn on relish (fixed by HATJ p31's tenon twice as long as thick); two
+wind braces' head tenons meet in the purlin plate when the clear bay is
+under two legs plus two housings (refused by `_check`); a first `_check`
+that kept the anchor braces above the aisle ties was too strict (they
+enter opposite faces of the post), now only the anchorbeam's projecting
+tenon must stay above the aisle tie; an 8 in. anchor brace tenon meets
+the aisle tie's tenon inside the post once the tie is raised to 96 in.
+(caught by the conflict check, a test).
+
+**Verification (2026-12-11, Flatpak FreeCAD 26.3.0):** pytest
+`tests/test_dutch_barn.py` 55 (1-5 bays with and without sills, 15
+parameter sets x 2 bay counts, zero plan errors, conflicts and warnings;
+plan, bents and studs; the Fig 14 joint measured on the layout; rafters
+over both plates; braces; pins and tradition; 7 refusals; the limit
+caught; IFC roles). `run_freecad_tests.sh dutch_barn` (new, in CI with its
+BTLx file validated): F (113 timbers, 227 joints, 193 pins) through six
+sheet edits (bay 140 in., width 50 ft, nave 28 ft, wall 9 ft, anchor drop
+7 ft, pitch 10): clean recompute (about 9 s), Members where the layout
+puts them, valid single solids, zero interference between any two
+timbers, no warnings, bookkeeping (worst 1e-5 mm^3), 10 wedges clear,
+20 pins of 1 1/4 in., every pin in its holes; the anchorbeam's tenon 13
+in. past the post on the OCCT shapes; N two bays without sills; E cut list
+(10 wedges), BTLx, IFC (20 IfcColumn, 16 studs, 5 anchorbeams, validate
+clean); R save, reopen, undo, redo. Joints, legacy and GUI suites pass
+(GUI: the command builds a two bay barn from its panel in one undo step).
+Pictures looked at: `docs/images/frame_dutch_barn.png`, `dutch_bent.png`
+(as HATJ Fig 15), `dutch_wall.png`, `joint_anchorbeam{,_apart}.png` (as
+Fig 14 with a square tenon end), `dutch_purlin.png`.
+
+**Open:** rafter pins on the purlin plate, round tenon ends, crossing
+wind braces, pentice roofs, loft joists, end walls and doors, the lapped
+half dovetail sill joint (Fig 6).

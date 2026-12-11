@@ -148,7 +148,9 @@ Tusk tenon: the tenon goes through and stands out by `TuskProjection`
 (auto 2.5 x thickness); a wedge hole through the projecting part
 (`WedgeThrough` thickness or width, `WedgeHoleWidth`, `WedgeHoleLength`,
 `WedgeSlope` 1 in 12, `WedgeDraw` 1/16 in. inside the far face) holds a
-tapered wedge, which is drawn as the joint's own shape.
+tapered wedge, which is drawn as the joint's own shape. `Pegs` adds pins
+through the mortise member as in a mortise and tenon (the Dutch barn
+anchorbeam: two pins and a wedge, HATJ Fig 14).
 
 Half lap: `LapDepth` (auto: half the depth the two timbers share) and
 `LapFlip`. Each timber must have a face square to the plane of both axes;
@@ -375,6 +377,25 @@ follow Sobon's rule by member depth. Sources and what is chosen:
 | ![Three bay English barn: sills, posts, dropped tie beams, purlin posts and plates, rafters, girts and braces, the door bay in the middle](docs/images/frame_english_barn.png) | ![A bent: tie beam a foot under the plates with braces to the posts, two purlin posts on the tie under the purlin plates, the rafter pair meeting on the equilateral triangle's peak](docs/images/barn_bent.png) |
 | **Long wall** | **Adams tying joint, the tie drawn aside** |
 | ![Long wall from outside: girts at 3 and 7 ft in the outer bays, the door header at the tie's height over the threshing floor, braces](docs/images/barn_wall.png) | ![Post with its through mortise, the wedge room over it and the wedge; the tie's dovetailed tenon with its pin hole; the door header](docs/images/joint_barn_tying_apart.png) |
+
+Dutch barn (**Mortise > Dutch barn (American)...**, or
+`features.make_dutch_barn(doc, bays, values, sills)`): Jack Sobon's New
+World Dutch barn, the aisled barn of New York and New Jersey (*Historic
+American Timber Joinery* pp6-7, *Timber Frame Construction* pp33-34).
+H-bents of 11 x 12 aisle posts and 11 x 24 anchorbeams joined by the
+extended, wedged and pinned through tenon of the 47 x 45 ft barn in Root,
+New York (HATJ Fig 14: the tenon 3 in. thick, 24 in. from the shoulder,
+one wedge, two 1 1/4 in. pins); heavy braces under the anchorbeams;
+full length purlin plates on the post heads with wind braces; low side
+walls of studs at about 4 ft; aisle ties; rafters birdsmouthed over the
+wall plates and the purlin plates. Sources and what is chosen:
+`docs/dutch-barn-sources.md`.
+
+| **Dutch barn, four bays** | **H-bent in section** |
+|---|---|
+| ![Four bay Dutch barn: H-bents of aisle posts and anchorbeams, purlin plates with wind braces, low stud walls, rafters from the wall plates over the purlin plates](docs/images/frame_dutch_barn.png) | ![A bent: the anchorbeam through both aisle posts with its tenons standing out into the aisles, braces under it, aisle ties out to the wall posts, rafters over the wall and purlin plates](docs/images/dutch_bent.png) |
+| **Anchorbeam joint (HATJ Fig 14)** | **Drawn apart** |
+| ![The anchorbeam's tenon standing past the post's outside face with its wedge](docs/images/joint_anchorbeam.png) | ![The post's through mortise with the 1 in. housing; the anchorbeam's 3 in. tenon with two pin holes and the wedge hole; the wedge and pins](docs/images/joint_anchorbeam_apart.png) |
 
 Modular post and beam frame (**Mortise > Modular post and beam
 frame...**, or `features.make_modular_frame(doc, nx, ny, values)`): James
@@ -717,6 +738,8 @@ object carries a hidden format number for later migration steps.
   `freecad/mortise/square_rule.py`: the German collar roof, the Japanese
   wagoya and the American square rule core frame layouts, likewise.
 - `freecad/mortise/english_barn.py`: Sobon's English barn layout, likewise.
+- `freecad/mortise/dutch_barn.py`: Sobon's New World Dutch barn layout,
+  likewise.
 - `freecad/mortise/modular_frame.py`: Mitchell's modular post and beam
   frame layout, likewise.
 - `freecad/mortise/assembly.py`: assembly order from the built geometry
@@ -742,7 +765,7 @@ object carries a hidden format number for later migration steps.
 ```sh
 python3 -m pytest tests              # pure core, joint types, traditions, BTLx; no FreeCAD needed
                                      # (BTLx schema validation fetches the schema and needs lxml)
-tests/run_freecad_tests.sh           # headless, joint library, step 3, tying joints, step 4, frame, cruck frame, German roof, Japanese, modular, wagoya, square rule, English barn, cut list, drawings, BTLx, old files, IFC and GUI tests in Flatpak FreeCAD
+tests/run_freecad_tests.sh           # headless, joint library, step 3, tying joints, step 4, frame, cruck frame, German roof, Japanese, modular, wagoya, square rule, English barn, Dutch barn, cut list, drawings, BTLx, old files, IFC and GUI tests in Flatpak FreeCAD
 ```
 
 The FreeCAD runner caps memory at 2 GB, runs the GUI test under `xvfb-run`
@@ -752,7 +775,8 @@ lap, jowl and tying joint pictures from the GUI test's saved document,
 `tests/shots_step4.py` the step 4 brace pictures, `tests/shots_crucks.py`
 the cruck frame pictures, `tests/shots_square_rule.py` the square rule
 frame and its joints, `tests/shots_modular.py` the modular frame and its
-joints, `tests/shots_english_barn.py` the English barn. `.github/workflows/test.yml` runs pytest
+joints, `tests/shots_english_barn.py` the English barn,
+`tests/shots_dutch_barn.py` the Dutch barn. `.github/workflows/test.yml` runs pytest
 and the same FreeCAD suites against the official FreeCAD 1.1.4 AppImage
 (extracted, cached), grepping the same markers.
 
@@ -773,7 +797,7 @@ and the same FreeCAD suites against the official FreeCAD 1.1.4 AppImage
   *Green oak in construction*, TRADA Technology 2007.
 - Square rule rules and the core frame referred to by page: Will Beemer,
   *Learn to Timber Frame*, Storey Publishing 2016.
-- English barn plan, proportions and tying joint referred to by page:
+- English and Dutch barn plans, proportions and tying joints referred to by page:
   Jack Sobon and Roger Schroeder, *Timber Frame Construction*, Storey
   1984; Jack Sobon, *Hand Hewn*, Storey 2019; Jack Sobon, *Historic
   American Timber Joinery: A Graphic Guide*, Timber Framers Guild 2004;

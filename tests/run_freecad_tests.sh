@@ -6,7 +6,7 @@
 # success marker line that is grepped here.
 # The GUI test needs a real X server: Qt's offscreen platform in this
 # Flatpak has no OpenGL and saveImage() hangs, so it runs under xvfb-run.
-# Usage: tests/run_freecad_tests.sh [headless|joints|step3|tying|step4|frame|cruck|german|japanese|modular|wagoya|square_rule|english_barn|cutlist|drawings|btlx|legacy|ifc|gui]
+# Usage: tests/run_freecad_tests.sh [headless|joints|step3|tying|step4|frame|cruck|german|japanese|modular|wagoya|square_rule|english_barn|dutch_barn|cutlist|drawings|btlx|legacy|ifc|gui]
 set -u
 cd "$(dirname "$0")/.."
 CAP="systemd-run --user --scope -q -p MemoryMax=2G -p MemorySwapMax=0"
@@ -98,6 +98,12 @@ if [ "$which" = all ] || [ "$which" = english_barn ]; then
       "$PWD/tests/fc_english_barn_test.py" >tests/out/fc_english_barn_stdout.txt 2>&1
   grep -E "FAIL|EXCEPTION|Traceback|== [0-9]+ failed|MORTISE_" tests/out/fc_english_barn_test.txt
   grep -q MORTISE_BARN_OK tests/out/fc_english_barn_test.txt || status=1
+fi
+if [ "$which" = all ] || [ "$which" = dutch_barn ]; then
+  timeout 900 $CAP flatpak run --command=FreeCADCmd org.freecad.FreeCAD \
+      "$PWD/tests/fc_dutch_barn_test.py" >tests/out/fc_dutch_barn_stdout.txt 2>&1
+  grep -E "FAIL|EXCEPTION|Traceback|== [0-9]+ failed|MORTISE_" tests/out/fc_dutch_barn_test.txt
+  grep -q MORTISE_DUTCH_OK tests/out/fc_dutch_barn_test.txt || status=1
 fi
 
 if [ "$which" = all ] || [ "$which" = german ]; then

@@ -74,6 +74,8 @@ ROLE_CLASS = {
     "doorpost": ("IfcMember", "STUD"),
     # English barn (piece 28): a short post on a tie under the purlin plate
     "purlinpost": ("IfcMember", "POST"),
+    "anchorbeam": ("IfcBeam", "BEAM"),
+    "stud": ("IfcMember", "STUD"),
 }
 
 WOOD = {"TRADA green oak (UK)": "Oak (green, TRADA)"}
