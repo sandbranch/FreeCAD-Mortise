@@ -3137,3 +3137,84 @@ sheet edit with zero interference and closed bookkeeping; section N with
 roof braces (8) at pitch 10, 12 and 14 and a reach edit. Joints, legacy
 (22 fixtures identical) and GUI suites pass (GUI: roof braces from the
 panel, 153 timbers).
+
+### Step 4, piece 34 (2026-12-11): Song hall (Chinese, Yingzao fashi)
+
+David asked about other Asian frames (China, Thailand, Vietnam). Sources
+first, rows in `docs/chinese-sources.md`: Fu Xinian, *Traditional Chinese
+Architecture* (Princeton 2017; PDF = printed + 35 around pp212-262):
+Table 7.1 (pp212-213, rendered), the cai grades and bay widths (pp212,
+220-221), building types (pp253-254), the eighteen tingtang frameworks
+(pp259-265, Fig 9.4 rendered); Jiren Feng, *Chinese Architecture and
+Metaphor*, pp36-37 (Kaogongji roof heights); and the Yingzao fashi itself
+(Li Jie 1103, public domain), juan 5 on Chinese Wikisource (營造法式/第五卷,
+oldid 2633376), read by a subagent: juzhe (raise a third / a quarter plus
+8, 5 or 3 fen per chi; break a tenth, halved per purlin, each line from
+the purlin just set to the eaves purlin), beams in cai and zhi by span
+(hall: four or five rafters at most 2 cai 1 zhi, three 2 cai, a one-rafter
+beam not bracketed out at most 1 cai 1 zhi; thickness two thirds), purlins,
+short posts, chashou, tuojiao, columns, rafters (6 chi at most apart,
+eaves projection). Web pages on juzhe (architecturasinica.org 403, three
+others) gave no numbers; the manual's text did.
+
+**Tradition** `traditions.SONG` "Song (Yingzao fashi)", base PLACEHOLDER,
+appended; no rules of its own (no tenon sizes in the sources), the member
+rules as notes. Legacy snapshot: additions only, no legacy step.
+
+**Trench** now takes a crossing member that ends inside the housed one
+(housed only as far as it reaches) and the corner kind (a purlin piece
+ending over a post top: half the end slot). Nothing old changes: every
+existing Trench had its crossing member run through (legacy fixtures,
+frame, wagoya, reciprocal and cruck suites pass unchanged); the Joint
+command offers Trench for corners after the half lap.
+
+**Generator** `chinese_hall.py` (`hall_frame(bays, framework,
+end_framework, values, rafters)`, `features.make_chinese_hall`, command
+Mortise > Song hall, `ChineseHallPanel`): `FRAMEWORKS` 1-18 after Fig 9.4
+(column purlin indices read off the figure and captions); `tiers(n, cols)`
+stacks the beams between neighbouring columns by purlin height (a beam
+spans the purlins at or above its height, carries those at its height on
+its ends, rests on a column top or a short post on the tier below, is
+tenoned into a column that rises higher; the ridge on a post or a column),
+from the topology alone; `raise_coeffs(n)` makes the juzhe heights linear
+in the rise and the break fraction, so they stay sheet expressions. Sizes
+in fen times `Fen` (fifth grade 13.42 mm). Purlins a bay long (juan 5)
+seated across beam ends, column and post tops (Trench, PurlinSeat 4 fen);
+rafters a step long, the underside meeting each purlin's downhill top edge
+1.5 fen down (a shallow wedge at any pitch: an axis-line seat went past
+half the purlin at a palace pitch), neighbouring steps beside each other;
+architraves between column tops, hung from the lower one where the gable
+frames' framework gives a different height. Short post 24 fen (chosen,
+wider than the 21 fen purlin so the seat has cheeks). `_check` refuses
+rafters more than 6 chi apart, beams stacked too tight, a break fraction
+that inverts the profile, rafters that would hit a beam end or post top
+(conservative), a beam end not past its column.
+
+**Verification (2026-12-11, Flatpak FreeCAD 26.3.0):** pytest
+`tests/test_chinese_hall.py` 85: the juzhe worked example (a 2 zhang rise
+breaks 2 chi, 1 chi, 5 cun, 2.5 cun, rebuilt with straight lines), raise
+by roof, tiers of #13, #12 and #18, every purlin carried in all 18
+frameworks, every framework laid out with zero plan errors, conflicts and
+warnings, mixed ends, 14 parameter sets x 3 frameworks, geometry,
+refusals, roles; whole pytest 915 passed. `run_freecad_tests.sh chinese`
+(new, in CI with its BTLx
+file): F two bays #13 / #12 (104 timbers, 178 joints) and seven sheet
+edits incl. the third grade and a palace roof: clean recompute (about 2
+s), Members where the layout puts them, valid single solids, zero
+interference between any two timbers, no warnings, bookkeeping, purlin
+tops on the juzhe profile, every seat PurlinSeat deep; A frameworks 4, 7,
+14, 16, 18; E cut list, BTLx, IFC (columns IfcColumn, short posts IfcMember
+POST, architraves IfcBeam, validate clean); R save, reopen, undo, redo.
+GUI: the command builds a #18 hall at the fourth grade from its panel in
+one undo step. Legacy, wagoya, reciprocal, frame and cruck suites pass
+with the Trench change.
+
+**Next (sources found, not yet read in full):** Lanna (northern Thai):
+Suchon Mallikamarl, *Techniken historischer Holzarchitektur in Lan Na*
+(dissertation, TU Wien 2018, repositum.tuwien.at, in English): tang mai
+(standing pillars) and tang yo (inclined members standing on a crosswise
+beam that ties their feet), measured case studies incl. a Tai Lue house
+and a rice granary. Vietnam: AIJ papers on J-STAGE (Yamada, Tran, Fujita
+2005 on joints and a full-scale frame test; the 2009 survey of northern,
+Hue and south-central frames; Tran Thi Que Ha and Yamada on northern
+houses).

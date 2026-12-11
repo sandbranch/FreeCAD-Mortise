@@ -794,6 +794,72 @@ class WagoyaPanel(FramePanel):
         return True
 
 
+class ChineseHallPanel(FramePanel):
+    """Song hall generator (chinese_hall.py): bays, the framework of the
+    transverse frames and of the gable frames (Fu Fig 9.4), the grade and
+    the main sizes in fen; OK builds the frame in one undo step. All other
+    sizes stay live in the frame's parameter Spreadsheet."""
+
+    def __init__(self, doc):
+        global ACTIVE
+        from . import chinese_hall as ch
+        self.doc = doc
+        self.form = QtGui.QWidget()
+        self.form.setWindowTitle("Song hall")
+        lay = QtGui.QFormLayout(self.form)
+        self.bays = QtGui.QSpinBox()
+        self.bays.setRange(1, 20)
+        self.bays.setValue(3)
+        lay.addRow("Bays", self.bays)
+
+        def combo(default):
+            c = QtGui.QComboBox()
+            for k, (n, cols, _py, en) in sorted(ch.FRAMEWORKS.items()):
+                c.addItem("%d: %s" % (k, en), k)
+            c.setCurrentIndex(default - 1)
+            return c
+        self.framework = combo(13)
+        self.end_framework = combo(12)
+        lay.addRow("Framework (Fig 9.4)", self.framework)
+        lay.addRow("Gable frames", self.end_framework)
+        self.fields = {}
+        for name in ("Fen", "BayWidth", "RafterStep", "ColumnHeight", "RaiseFraction"):
+            if name == "Fen":
+                sp = _spin(ch.DEFAULTS[name], 4.0, 25.0, " mm", decimals=2)
+            elif name == "RaiseFraction":
+                sp = _spin(ch.DEFAULTS[name], 0.1, 0.5, "", decimals=3)
+            else:
+                sp = _spin(ch.DEFAULTS[name], 10.0, 1000.0, " fen")
+            lay.addRow(name, sp)
+            self.fields[name] = sp
+        note = QtGui.QLabel("A tingtang hall after the Yingzao fashi (1103): the "
+                            "transverse frames stack beams and short posts under a "
+                            "juzhe roof (raised a quarter of the depth, each purlin "
+                            "broken below the line), purlins one bay long, rafters "
+                            "one step long. Sizes are in fen; Fen is the grade of "
+                            "cai in mm (fifth grade 13.42). The gable frames must "
+                            "have as many rafters as the others. All sizes stay "
+                            "editable in the frame's parameter spreadsheet.")
+        note.setWordWrap(True)
+        lay.addRow(note)
+        self.result = None
+        ACTIVE = self
+
+    def build(self):
+        vals = {k: sp.value() for k, sp in self.fields.items()}
+        self.doc.openTransaction("Song hall")
+        try:
+            self.result = features.make_chinese_hall(
+                self.doc, self.bays.value(), self.framework.currentData(),
+                self.end_framework.currentData(), values=vals)
+        except ValueError as e:
+            self.doc.abortTransaction()
+            App.Console.PrintWarning("Mortise: %s\n" % e)
+            return False
+        self.doc.commitTransaction()
+        self.doc.recompute()
+        return True
+
 class SquareRulePanel(FramePanel):
     """American square rule frame generator (square_rule.py, Beemer's core
     frame): bays and the main sizes; OK builds the frame in one undo step.
@@ -1183,6 +1249,14 @@ def show_wagoya_panel(doc=None):
     Gui.Control.showDialog(p)
     return p
 
+
+def show_chinese_hall_panel(doc=None):
+    doc = doc or App.ActiveDocument or App.newDocument()
+    p = ChineseHallPanel(doc)
+    if Gui.Control.activeDialog():
+        Gui.Control.closeDialog()
+    Gui.Control.showDialog(p)
+    return p
 
 def show_german_roof_panel(doc=None):
     doc = doc or App.ActiveDocument or App.newDocument()

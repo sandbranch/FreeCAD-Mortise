@@ -77,6 +77,10 @@ ROLE_CLASS = {
     "purlinpost": ("IfcMember", "POST"),
     "anchorbeam": ("IfcBeam", "BEAM"),
     "stud": ("IfcMember", "STUD"),
+    # Song hall (piece 34): the short post (shuzhu) on a beam under a purlin
+    # or the ridge, and the architrave (lan'e) between the column tops
+    "shuzhu": ("IfcMember", "POST"),
+    "architrave": ("IfcBeam", "BEAM"),
 }
 
 WOOD = {"TRADA green oak (UK)": "Oak (green, TRADA)"}

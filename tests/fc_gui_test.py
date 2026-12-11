@@ -313,6 +313,7 @@ def run():
     run_dutch_barn(chk)
     run_reciprocal(chk)
     run_cape(chk)
+    run_chinese(chk)
     run_hodgson(chk)
     run_modular(chk)
     guard.stop()
@@ -409,7 +410,7 @@ def run_joints(chk):
     select(la, lb)
     Gui.runCommand("Mortise_Joint")
     p = taskpanels.ACTIVE
-    chk(p.type_names() == ["HalfLap", "Butt", "TongueFork", "EndHousing"],
+    chk(p.type_names() == ["HalfLap", "Trench", "Butt", "TongueFork", "EndHousing"],
         "corner offers only %s" % p.type_names())
     p.checks["LapFlip"].setChecked(True)
     Gui.updateGui()
@@ -1186,6 +1187,53 @@ def run_reciprocal(chk):
     doc.recompute()
     chk(not [o for o in doc.Objects if features.is_type(o, features.Timber)],
         "undo removes the roof")
+    App.closeDocument(doc.Name)
+
+
+def run_chinese(chk):
+    """Song hall: the command builds a one bay hall from its panel in one
+    undo step (framework 18 inside and at the gables, the fourth grade),
+    every joint Song whatever the document default; undo removes it."""
+    import FreeCAD as App
+    import FreeCADGui as Gui
+
+    from freecad.mortise import chinese_hall, features, taskpanels, traditions
+
+    log("\n== Song hall command")
+    doc = App.newDocument("MortiseGuiSong")
+    doc.UndoMode = 1
+    n0 = len(doc.UndoNames)
+    chk(Gui.Command.get("Mortise_ChineseHall").isActive(), "Song hall command active")
+    Gui.runCommand("Mortise_ChineseHall")
+    Gui.updateGui()
+    cp = taskpanels.ACTIVE
+    chk(isinstance(cp, taskpanels.ChineseHallPanel), "Song hall panel shown")
+    cp.bays.setValue(1)
+    cp.framework.setCurrentIndex(17)
+    cp.end_framework.setCurrentIndex(17)
+    cp.fields["Fen"].setValue(14.64)
+    cp.accept()
+    Gui.updateGui()
+    chk(taskpanels.ACTIVE is None, "panel closed")
+    ts = [o for o in doc.Objects if features.is_type(o, features.Timber)]
+    ms, _js, _ = chinese_hall.hall_frame(1, 18, 18, {"Fen": 14.64})
+    chk(len(ts) == len(ms), "%d timbers as the layout (%d)" % (len(ts), len(ms)))
+    chk(sum(t.Label.startswith("Column") for t in ts) == 4, "two columns a frame (#18)")
+    chk(doc.UndoNames[0] == "Song hall" and len(doc.UndoNames) == n0 + 1,
+        "one undo step: %s" % doc.UndoNames[:2])
+    chk(fc.recompute(log, doc, "song gui"), "clean")
+    m = doc.getObject("Column0_0").Member
+    chk(abs((m.End - m.Start).Length - 250 * 14.64) < 1e-6,
+        "column 250 fen at the panel's grade")
+    chk(not [t.Label for t in ts if t.Warnings], "no warnings %s"
+        % [(t.Label, list(t.Warnings)) for t in ts if t.Warnings][:3])
+    js = [o for o in doc.Objects if features.is_type(o, features.Joint)]
+    chk(all(j.Tradition == traditions.SONG.name for j in js),
+        "every joint Song, whatever the document default")
+    doc.undo()
+    doc.recompute()
+    chk(not [o for o in doc.Objects if features.is_type(o, features.Timber)],
+        "undo removes the frame")
     App.closeDocument(doc.Name)
 
 

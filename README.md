@@ -328,6 +328,38 @@ tenon through the hari into the keta, hipped roofs, floors and verandas.
 | **Keta on a hari end, kama tsugi past it** | **The same apart: watari ago cog and the gooseneck** |
 | ![Keta cogged onto the hari end above the column, rafters housed into the keta, the keta's kama tsugi just past the hari](docs/images/wagoya_keta_hari.png) | ![The keta piece lifted: the cog standing up on the hari, the slot across the keta underside, the gooseneck splice](docs/images/wagoya_keta_hari_apart.png) |
 
+Song hall (**Mortise > Song hall (Chinese frame)...**, or
+`features.make_chinese_hall(doc, bays, framework, end_framework, values)`):
+a Chinese tingtang hall after the Song building manual *Yingzao fashi*
+(Li Jie, 1103, juan 5, read on Chinese Wikisource) and Fu Xinian,
+*Traditional Chinese Architecture* (Princeton 2017), sources and what is
+chosen in `docs/chinese-sources.md`. Every size is in fen, multiplied by
+`Fen` (mm per fen: the grade of cai, fifth grade 13.42 mm), so one cell
+scales the hall. The transverse frames follow one of the manual's
+eighteen frameworks (Fu Fig 9.4: 4, 6, 8 or 10 rafters deep, two to six
+columns); the gable frames may use another of the same depth (default:
+#13 inside, #12 at the gables, as the Kaishan Monastery hall Fu describes).
+Between two columns the beams stack in tiers under the purlins, each
+resting on a column top or on a short post on the tier below, tenoned into
+a column that rises higher; beams 21, 30 or 36 fen high by span, two
+thirds as thick. The roof is the juzhe profile: the ridge raised a quarter
+of the depth plus 8 fen per chi (a tiled hall), each purlin under the
+ridge broken a tenth of the rise below its line and half as much for each
+lower one (`RaiseFraction`, `RaiseAdd`, `BreakFraction`). Purlins are a
+bay long and lie in seats across whatever carries them (two pieces meet
+over each support), rafters are a step long and housed into the purlins,
+architraves tie the column tops. Rafters more than 6 chi apart are
+refused, as the manual says. Every joint records the Song tradition (the
+sources give no tenon sizes, so joints keep the placeholder's rules). Not
+yet: bracket sets, chashou and tuojiao braces, the corner rise and lean of
+the columns, round sections, flying rafters, hipped roofs.
+
+| **Song hall, three bays (#13 inside, #12 at the gables)** | **The eighteen frameworks (cf. Fu Fig 9.4)** |
+|---|---|
+| ![Three bay Song hall: columns, stacked beams and short posts in each transverse frame, bay-long purlins, rafters one step long](docs/images/frame_song_hall.png) | ![The eighteen frameworks of the Yingzao fashi, 10, 8, 6 and 4 rafters deep, each under its concave juzhe roof](docs/images/song_frameworks.png) |
+| **Framework 13: a two-rafter beam abutting a four-rafter beam** | **Two purlin pieces lifted off a short post's seat** |
+| ![Section: front eaves column with a two-rafter and a one-rafter beam tenoned into the tall inner column, the four-rafter beam behind, short posts, the top beam and the ridge post](docs/images/song_section_13.png) | ![A short post on the top beam with a seat across its head between two cheeks, the two bay-long purlin pieces lifted, each lying in its half](docs/images/song_ridge_seat_apart.png) |
+
 American square rule frame (**Mortise > Square rule frame
 (American)...**, or `features.make_square_rule_frame(doc, bays, values)`):
 Will Beemer's 12 x 16 ft core frame from *Learn to Timber Frame* (Storey
@@ -813,6 +845,8 @@ object carries a hidden format number for later migration steps.
 - `freecad/mortise/german_roofs.py`, `freecad/mortise/wagoya.py`,
   `freecad/mortise/square_rule.py`: the German collar roof, the Japanese
   wagoya and the American square rule core frame layouts, likewise.
+- `freecad/mortise/chinese_hall.py`: the Song hall layout after the
+  Yingzao fashi, likewise.
 - `freecad/mortise/english_barn.py`: Sobon's English barn layout, likewise.
 - `freecad/mortise/dutch_barn.py`: Sobon's New World Dutch barn layout,
   likewise.
@@ -847,7 +881,7 @@ object carries a hidden format number for later migration steps.
 ```sh
 python3 -m pytest tests              # pure core, joint types, traditions, BTLx; no FreeCAD needed
                                      # (BTLx schema validation fetches the schema and needs lxml)
-tests/run_freecad_tests.sh           # headless, joint library, step 3, tying joints, step 4, frame, cruck frame, German roof, Japanese, modular, wagoya, square rule, English barn, Dutch barn, reciprocal frame, cape, cut list, drawings, BTLx, old files, IFC and GUI tests in Flatpak FreeCAD
+tests/run_freecad_tests.sh           # headless, joint library, step 3, tying joints, step 4, frame, cruck frame, German roof, Japanese, modular, wagoya, Song hall, square rule, English barn, Dutch barn, reciprocal frame, cape, cut list, drawings, BTLx, old files, IFC and GUI tests in Flatpak FreeCAD
 ```
 
 The FreeCAD runner caps memory at 2 GB, runs the GUI test under `xvfb-run`

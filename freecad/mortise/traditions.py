@@ -692,8 +692,38 @@ NEW_ENGLAND = Tradition(
     ))
 
 
+# ------------------------------------------------- Song (Yingzao fashi)
+# Li Jie, Yingzao fashi (1103), juan 5 (Chinese Wikisource), with Fu Xinian,
+# Traditional Chinese Architecture (Princeton 2017), Table 7.1 and Fig 9.4.
+# The book's rules are member sizes in fen of the cai (the generator
+# chinese_hall.py uses them); it gives no tenon sizes, so the joint rules
+# are the placeholder's. Base: the placeholder (no pegs, no drying checks).
+SONG = Tradition(
+    "Song (Yingzao fashi)",
+    "Li Jie, Yingzao fashi, 1103, juan 5 (zh.wikisource.org); Fu Xinian, "
+    "Traditional Chinese Architecture, Princeton UP 2017",
+    {},
+    base=PLACEHOLDER,
+    notes=(
+        "Sizes are in fen: the cai is 15 fen high and 10 wide, one fen 0.3 to 0.6 "
+        "cun by the grade (Fu p220).",
+        "Beam thickness two thirds of its height (juan 5, beams).",
+        "Hall beams of four or five rafters not more than 2 cai 1 zhi high (36 fen), "
+        "three rafters 2 cai (30 fen); a one-rafter beam not bracketed out not more "
+        "than 1 cai 1 zhi (21 fen) (juan 5).",
+        "Hall columns 2 cai 1 zhi (36 fen), hall purlins cai plus 3 fen up to 1 zhi, "
+        "hall rafters 7 to 8 fen (juan 5); rafters not more than 6 chi apart "
+        "horizontally (juan 5, rafters).",
+        "Roof: raised a quarter of the depth for a tiled hall and 8 fen added per "
+        "chi, then each purlin broken below the line, a tenth of the rise under the "
+        "ridge and half as much for each lower one (juan 5, juzhe).",
+        "No tenon, peg or joint sizes in these sources: the joints keep the "
+        "placeholder's rules.",
+    ))
+
+
 TRADITIONS = (TRADA, PLACEHOLDER, HOLZER, JAPANESE, AMERICAN, MITCHELL,
-              NEW_ENGLAND)
+              NEW_ENGLAND, SONG)
 BY_NAME = {t.name: t for t in TRADITIONS}
 NAMES = tuple(t.name for t in TRADITIONS)
 DEFAULT = TRADA.name          # new joints (David, 2026-11-28: TRADA for now)

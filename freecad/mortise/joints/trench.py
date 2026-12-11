@@ -22,7 +22,12 @@ housing deeper than half the member is warned.
 A housing that runs through the member's section but stops short along
 its axis is a slot in the member's end (the ridge seated in a king post's
 head, TRADA Fig 5.37a: the head forks round the ridge); its depth is
-measured from the end. ``SeatInLap``: the housed member is halved over a
+measured from the end. Two crossing pieces may meet inside the housed
+member, each housed only as far as it reaches: the bay-long purlins of a
+Song hall meet over the beam end, column or short post that carries them
+(Yingzao fashi juan 5: a purlin's length follows the bay), and over a post
+or column top the pair is a corner, each piece in its half of the seat.
+``SeatInLap``: the housed member is halved over a
 third one at the same place (a ridge seated in the apex where two
 principal rafters are halved together, Fig 5.33's apex lap), so the
 housing overlaps that lap's removal by design; the conflict check then
@@ -38,7 +43,7 @@ from .birdsmouth import TOOL, _clip, _long_faces
 class Trench(JointType):
     NAME = "Trench"
     LABEL = "Trenched housing"
-    KINDS = (core.CROSSING, core.END_SIDE, core.SIDE_END)
+    KINDS = (core.CROSSING, core.END_SIDE, core.SIDE_END, core.CORNER)
     ROLES = ("housed member", "crossing member")
     USES = ("SeatInLap",)
     TOOLTIP = "A crossing member (a purlin) let into the face of another (a principal " \
@@ -52,10 +57,18 @@ class Trench(JointType):
         if abs(a.x.dot(b.x)) > 1 - 1e-9:
             raise ValueError("the members are parallel")
         reach = [(v - b.start).dot(b.x) for v in core.member_body(a).vertices]
+        lo, hi = min(reach) - 10.0, max(reach) + 10.0
+        # a crossing member that ends inside the housed one (two purlin
+        # pieces meeting over a beam, column or post, each in its half of
+        # the seat) is housed only as far as it reaches
+        if min(reach) + core.TOL < 0.0 < max(reach) - core.TOL:
+            lo = 0.0
+        if min(reach) + core.TOL < b.length < max(reach) - core.TOL:
+            hi = b.length
         prism = core.clipped_prism(b.start, b.x, b.y, b.z,
                                    core.rect_corners(0.0, 0.0, b.width, b.height),
-                                   core.Plane(b.start + b.x * (min(reach) - 10.0), b.x),
-                                   core.Plane(b.start + b.x * (max(reach) + 10.0), b.x))
+                                   core.Plane(b.start + b.x * lo, b.x),
+                                   core.Plane(b.start + b.x * hi, b.x))
         region = _clip(prism, _long_faces(a))
         if region is None or region.volume() < core.TOL:
             raise ValueError("the crossing member does not reach into the housed one: "
@@ -78,7 +91,13 @@ class Trench(JointType):
                     if best is None or key < (best[0] >= best[1] - core.TOL, best[0]):
                         best = (d, 2 * half)
         slot = None
-        if best is None or best[0] >= best[1] - core.TOL:
+        along = [(v - a.start).dot(a.x) for v in region.vertices]
+        if conn.kind == core.CORNER and max(along) >= a.length - core.TOL:
+            # half a seat in an end (a purlin piece ending over a post top)
+            slot, best = "End", (a.length - min(along), a.length)
+        elif conn.kind == core.CORNER and min(along) <= core.TOL:
+            slot, best = "Start", (max(along), a.length)
+        elif best is None or best[0] >= best[1] - core.TOL:
             # through the section: a slot in an end, if it stops short along
             # the axis and reaches past that end's face
             along = [(v - a.start).dot(a.x) for v in region.vertices]

@@ -957,6 +957,26 @@ def make_wagoya(doc=None, bays=3, values=None, label="Wagoya"):
     return _build_frame(doc, label, wagoya.PARAMS, vals, members, jdefs, tdefs)
 
 
+def make_chinese_hall(doc=None, bays=3, framework=13, end_framework=12, values=None,
+                      label="Song hall"):
+    """Build a Song hall frame (chinese_hall.hall_frame: transverse frames
+    after one of the Yingzao fashi's eighteen frameworks, Fu Fig 9.4, the
+    gable frames optionally another of the same depth; stacked beams and
+    short posts under a juzhe roof, bay-long purlins, rafters, architraves),
+    every size in fen of the sheet's Fen. Returns (group, sheet, timbers by
+    name, joints)."""
+    from . import chinese_hall
+    doc = doc or App.ActiveDocument or App.newDocument()
+    unknown = set(values or {}) - set(chinese_hall.DEFAULTS)
+    if unknown:
+        raise ValueError("unknown frame parameters: %s" % ", ".join(sorted(unknown)))
+    vals = dict(chinese_hall.DEFAULTS)
+    vals.update(values or {})
+    members, jdefs, tdefs = chinese_hall.hall_frame(bays, framework, end_framework,
+                                                    values)
+    chinese_hall.member_frames(members, vals)    # raises before anything is made
+    return _build_frame(doc, label, chinese_hall.PARAMS, vals, members, jdefs, tdefs)
+
 def make_square_rule_frame(doc=None, bays=2, values=None, label="Square rule frame"):
     """Build Will Beemer's 12 x 16 ft core frame (square_rule.core_frame:
     sills, posts, plates, tie beams with wedged half dovetails, braces,

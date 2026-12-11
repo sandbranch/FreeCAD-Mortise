@@ -302,6 +302,22 @@ class WagoyaCommand:
         taskpanels.show_wagoya_panel()
 
 
+class ChineseHallCommand:
+    def GetResources(self):
+        return {"Pixmap": features.icon("timber"),
+                "MenuText": "Song hall (Chinese frame)...",
+                "ToolTip": "Generate a Chinese hall after the Song building manual "
+                           "(Yingzao fashi): transverse frames after one of its "
+                           "eighteen frameworks, stacked beams and short posts under "
+                           "a juzhe roof, purlins, rafters and architraves, sized in "
+                           "fen and driven by a parameter spreadsheet"}
+
+    def IsActive(self):
+        return not Gui.Control.activeDialog()
+
+    def Activated(self):
+        taskpanels.show_chinese_hall_panel()
+
 class SquareRuleCommand:
     def GetResources(self):
         return {"Pixmap": features.icon("timber"),
@@ -569,6 +585,7 @@ Gui.addCommand("Mortise_BoxFrame", BoxFrameCommand())
 Gui.addCommand("Mortise_CruckFrame", CruckFrameCommand())
 Gui.addCommand("Mortise_GermanRoof", GermanRoofCommand())
 Gui.addCommand("Mortise_Wagoya", WagoyaCommand())
+Gui.addCommand("Mortise_ChineseHall", ChineseHallCommand())
 Gui.addCommand("Mortise_SquareRule", SquareRuleCommand())
 Gui.addCommand("Mortise_EnglishBarn", EnglishBarnCommand())
 Gui.addCommand("Mortise_DutchBarn", DutchBarnCommand())
@@ -586,7 +603,8 @@ TOOLBAR = ["Mortise_NewTimber", "Mortise_Joint", "Mortise_MortiseTenon",
            "Mortise_TyingJoint"]
 MENU = TOOLBAR + ["Separator", "Mortise_BoxFrame", "Mortise_CruckFrame",
                   "Mortise_GermanRoof",
-                  "Mortise_Wagoya", "Mortise_SquareRule", "Mortise_EnglishBarn",
+                  "Mortise_Wagoya", "Mortise_ChineseHall", "Mortise_SquareRule",
+                  "Mortise_EnglishBarn",
                   "Mortise_DutchBarn", "Mortise_Reciprocal", "Mortise_ModularFrame",
                   "Mortise_Cape",
                   "Separator", "Mortise_CutList", "Mortise_AssemblyOrder",
