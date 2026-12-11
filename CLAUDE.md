@@ -3009,3 +3009,13 @@ Pictures looked at: `docs/images/roof_hodgson_king.png`,
 
 **Open:** queen and princess posts, the tie's camber, iron straps,
 rule 29's slenderness check, scarfed ties.
+
+**CI after pieces 29-31.** The pushes of 603f558 (Dutch barn) and cfd570d
+(reciprocal) failed on the 1.1.4 AppImage (OCCT 7.8.1; the Flatpak 26.3
+has OCCT 8.0.2, checked with `Part.OCC_VERSION`) in exactly two checks of
+each new suite: volumes after reopen and after undo differed from before
+by 4.5e-6 mm^3 on a 1.3e8 mm^3 rafter (1.4e-14 relative), against an
+absolute bound of 1e-6. Floating point noise from the rerun booleans, not
+a change in geometry; both suites now compare relative to the volume
+(1e-12) and print the worst value. Verified with the 1.1.4 AppImage run
+locally (extracted into the scratchpad): both suites pass.

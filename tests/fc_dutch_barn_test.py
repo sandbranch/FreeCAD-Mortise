@@ -261,8 +261,10 @@ def main():
         o.touch()
     chk(fc.recompute(log, doc, "R full"), "full recompute clean")
     timbers = {n: doc.getObject(n) for n in vols}
-    chk(all(abs(timbers[n].Shape.Volume - v) < 1e-6 for n, v in vols.items()),
-        "every timber volume restored")
+    # relative: OCCT 7.8 (FreeCAD 1.1.4) re-running the booleans after a
+    # reopen or undo differs in the 14th digit (4.5e-6 mm^3 on a rafter)
+    worst = max((abs(timbers[n].Shape.Volume - v) / v, n) for n, v in vols.items())
+    chk(worst[0] < 1e-12, "every timber volume restored (worst %.2g relative, on %s)" % worst)
     sheet = doc.getObject(frames.SHEET)
     doc.UndoMode = 1
     doc.openTransaction("pitch")
@@ -274,8 +276,10 @@ def main():
         "rafters and posts follow the pitch")
     doc.undo()
     chk(fc.recompute(log, doc, "R undo"), "recompute clean")
-    chk(all(abs(timbers[n].Shape.Volume - v) < 1e-6 for n, v in vols.items()),
-        "undo restores every timber")
+    # relative: OCCT 7.8 (FreeCAD 1.1.4) re-running the booleans after a
+    # reopen or undo differs in the 14th digit (4.5e-6 mm^3 on a rafter)
+    worst = max((abs(timbers[n].Shape.Volume - v) / v, n) for n, v in vols.items())
+    chk(worst[0] < 1e-12, "undo restores every timber (worst %.2g relative, on %s)" % worst)
     doc.redo()
     chk(fc.recompute(log, doc, "R redo"), "recompute clean")
     chk(abs(timbers["Rafter2S"].Shape.Volume - vols["Rafter2S"]) > 1.0, "redo repeats")
