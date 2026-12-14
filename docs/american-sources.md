@@ -16,7 +16,7 @@ example or a figure; **description** = shown or named, no numbers;
 
 | Short | Source | What was read |
 |---|---|---|
-| Beemer | Will Beemer, *Learn to Timber Frame: Craftsmanship, Simplicity, Timeless Beauty*, Storey Publishing 2016 (David's copy; **PDF page = printed page + 1**; page numbers below are printed) | ch. 5 drawboring (pp75-77) and rules of thumb (pp78-80), ch. 6 the core frame: plans and sections (pp81-88), timber list (p88), sills and joists (pp89-93), posts (pp94-96), tie beams and the wedged half dovetail (pp97-104, pp115-116), girts (pp105-107), braces (p95, p108), door posts (p114), collars (pp112-113), plates and rafters (pp117-125) |
+| Beemer | Will Beemer, *Learn to Timber Frame: Craftsmanship, Simplicity, Timeless Beauty*, Storey Publishing 2016 (private copy; **PDF page = printed page + 1**; page numbers below are printed) | ch. 5 drawboring (pp75-77) and rules of thumb (pp78-80), ch. 6 the core frame: plans and sections (pp81-88), timber list (p88), sills and joists (pp89-93), posts (pp94-96), tie beams and the wedged half dovetail (pp97-104, pp115-116), girts (pp105-107), braces (p95, p108), door posts (p114), collars (pp112-113), plates and rafters (pp117-125) |
 
 Figures were rendered and looked at, not only the text layer. Beemer's
 frame is Jack Sobon's garden shed (*Timber Frame Construction*) with

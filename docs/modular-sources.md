@@ -2,8 +2,7 @@
 
 James Mitchell, *The Craft of Modular Post & Beam: Building Log and
 Timber Homes Affordably*, Hartley & Marks 1997, ISBN 0-88179-131-8.
-David's copy: `~/store/Nextcloud/Library/Books/Architecture/Timber
-Frame/The Craft of Modular Post and Beam.pdf`, an Internet Archive scan
+Private copy (not committed), an Internet Archive scan
 (394 PDF pages) with an OCR text layer that is usable as it is. Digits
 are sometimes misread ("loo mm" for 100 mm, "5o mm"), so every number
 below was read off the rendered page, not only the text layer.

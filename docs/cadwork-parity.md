@@ -23,7 +23,7 @@ and said cadwork is "dialog-driven ... none are scriptable/open". Corrections an
 
 ## 1. Mortise today (from the code)
 
-Sources: `/home/david/store/code/sandbranch/FreeCAD-Mortise/README.md`, `CLAUDE.md`, `freecad/mortise/`.
+Sources: `README.md`, `CLAUDE.md`, `freecad/mortise/`.
 Pure-Python pytest: 187 passed (run read-only today).
 
 - **Elements:** one kind only: a rectangular timber (Member -> Joint -> Timber, strict DAG,

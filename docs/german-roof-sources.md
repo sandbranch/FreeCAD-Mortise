@@ -14,7 +14,7 @@ worked example or figure; **description** = shown or named, no numbers;
 
 | Short | Source | What was read |
 |---|---|---|
-| Holzer | Stefan M. Holzer, *Statische Beurteilung historischer Tragwerke*, Band 2: *Holzkonstruktionen*, Ernst & Sohn 2015, ISBN 978-3-433-03058-5 (David's copy; printed page = PDF page - 4) | pp123-124 (laps, pegs), p131 (tenons, rafter foot), p134 and p140 (head braces), p145 (peg diameters), pp162-166 (worked example, Bild 5.45 and 5.51, rendered and looked at), pp186-189 and p200 (liegender Stuhl: canonical form, foot, head, economy forms), pp190-191 and p196 (liegender Stuhl details), p220 (Bild 6.40, rendered at 500 dpi) |
+| Holzer | Stefan M. Holzer, *Statische Beurteilung historischer Tragwerke*, Band 2: *Holzkonstruktionen*, Ernst & Sohn 2015, ISBN 978-3-433-03058-5 (private copy; printed page = PDF page - 4) | pp123-124 (laps, pegs), p131 (tenons, rafter foot), p134 and p140 (head braces), p145 (peg diameters), pp162-166 (worked example, Bild 5.45 and 5.51, rendered and looked at), pp186-189 and p200 (liegender Stuhl: canonical form, foot, head, economy forms), pp190-191 and p196 (liegender Stuhl details), p220 (Bild 6.40, rendered at 500 dpi) |
 | Opderbecke | Opderbecke, *Der Holzbau* (scan "Das Holzbau-Buch.pdf"; the signature marks read "Opderbecke, Holzbau"; the scan has no title page, so edition and year are not confirmed) | p45 (cogs, Figs 66-69, rendered and OCRed with the German model) |
 
 ## Facts used

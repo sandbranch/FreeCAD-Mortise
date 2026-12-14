@@ -5,8 +5,7 @@ Wallas)" in `traditions.py` and the joint type `EndHousing`. Facts and
 dimensions only, paraphrased, with printed page numbers.
 
 Stewart Elliott and Eugenie Wallas, *The Timber Framing Book*, Housesmiths
-Press, York, Maine 1977. David's copy is a scan with a text layer
-(`Library/Books/Architecture/Timber Frame/The Timber Framing Book.pdf`).
+Press, York, Maine 1977. The copy read (private, not committed) is a scan with a text layer.
 PDF page = printed page + 12 for about pp26 to 75, printed + 11 from p84
 on (checked on the page headers: p31 is PDF 43, p140 is PDF 151, p143 is
 PDF 154). The cape pages were read in the text layer and the plan

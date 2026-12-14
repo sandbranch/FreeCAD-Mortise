@@ -5,9 +5,7 @@ these notes yet unless the code says so.
 
 ## Fu Xinian, *Traditional Chinese Architecture* (Princeton 2017)
 
-Edited by Nancy S. Steinhardt, translated by Alexandra Harrer. David's
-copy: `Library/Books/Architecture/Asian Architecture/Traditional Chinese
-Architecture.pdf` (text layer; printed page numbers are in the running
+Edited by Nancy S. Steinhardt, translated by Alexandra Harrer. Private copy (not committed; text layer; printed page numbers are in the running
 heads).
 
 | What | Book | Page |
@@ -24,8 +22,7 @@ heads).
 
 ## Jiren Feng, *Chinese Architecture and Metaphor* (Hong Kong UP / Hawai'i 2012)
 
-David's copy: `Library/Books/Architecture/Asian Architecture/Chinese
-Architecture and Metaphor.pdf`. Background on the Yingzao fashi (YZFS)
+private copy (not committed). Background on the Yingzao fashi (YZFS)
 and the Kaogongji roof rule (thatch a third of the width high, tiles a
 quarter; pp36-37); the YZFS juzhe method sets the ridge first, then breaks
 the line for the other purlins (p37, p64).

@@ -1,10 +1,10 @@
-# Frame survey of the timber framing shelf (2026-12-09)
+# Frame survey of the timber framing books (2026-12-09)
 
-First pass by a research subagent over the books in David's Library/Books/Architecture/Timber Frame. **Not yet checked by hand:** every page reference must be verified in the book before it is used in code or docs (the CLAUDE.md "verify first" rule).
+First pass by a research subagent over the timber frame books (private copies, not committed). **Not yet checked by hand:** every page reference must be verified in the book before it is used in code or docs (the CLAUDE.md "verify first" rule).
 
-# Survey: whole frame designs on the Timber Frame shelf (2026-12-09)
+# Survey: whole frame designs in the timber frame books (2026-12-09)
 
-Shelf: `~/store/Nextcloud/Library/Books/Architecture/Timber Frame/`. Research
+Books: the timber frame books (private copies, not committed). Research
 only, nothing in the repository was changed. Facts, dimensions and short
 paraphrases only.
 

@@ -425,7 +425,7 @@ TRADA = Tradition(
 # ------------------------------------------------------------ Holzer
 # Stefan M. Holzer, Statische Beurteilung historischer Tragwerke, Band 2:
 # Holzkonstruktionen, Ernst & Sohn 2015, ISBN 978-3-433-03058-5. Printed page
-# numbers (PDF page = printed + 4 in David's copy). A survey of historic
+# numbers (PDF page = printed + 4 in the copy read). A survey of historic
 # German (mainly southern, oak and softwood) roof framing for engineers;
 # joint geometry in sections 5.1 (laps), 5.2 (tenons) and 6. Where the book
 # is silent the profile falls back to TRADA and says so.
@@ -470,7 +470,7 @@ HOLZER = Tradition(
 # Yasuo Nakahara, Japanese Joinery (Rikogakusha 1967), translated by Koichi
 # Paul Nii in Sato and Nakahara, The Complete Japanese Joinery, Hartley &
 # Marks 1995, ISBN 978-0-88179-121-1. Printed page numbers (PDF page =
-# printed + 16 in David's copy). The figures are drawn for 120 mm (4 sun)
+# printed + 16 in the copy read). The figures are drawn for 120 mm (4 sun)
 # timber, the standard post (Engel, Measure and Construction of the
 # Japanese House, chapter 1). Where the book is silent the profile falls
 # back to TRADA and says so.

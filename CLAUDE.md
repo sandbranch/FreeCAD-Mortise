@@ -184,8 +184,7 @@ the runs above are in `spikes/out/*.log`. One FreeCAD at a time.
 
 David decided (2026-11-28) to use the TRADA standard for now: Peter Ross,
 Christopher Mettem, Andrew Holloway, *Green oak in construction*, TRADA
-Technology 2007, ISBN 978-1900510-45-5 (his copy: `~/store/Nextcloud/
-Library/Books/Architecture/Timber Frame/Green Oak in Construction.pdf`,
+Technology 2007, ISBN 978-1900510-45-5 (private copy, not committed,
 186 PDF pages, text-extractable). Copyrighted: only dimensional rules and
 facts are taken, with page numbers, paraphrased; no text passages, figures
 or page images go into the repo. **Page numbers below are the book's
@@ -2074,8 +2073,7 @@ Stopped at a clean point when the session was wound down; the work is in
 `drawings.py`, section J of `tests/fc_drawings_test.py`). `git stash pop`
 restores it.
 
-**Convention, sourced:** Beemer, *Learn to Timber Frame* (Storey 2016,
-David's copy in Library/Books/Architecture/Timber Frame), p34: the
+**Convention, sourced:** Beemer, *Learn to Timber Frame* (Storey 2016), p34: the
 shoulder-to-shoulder length of a tenoned piece is the critical dimension
 that decides the building's size, the tenon length matters much less; the
 same book lays joints out from reference faces (pp36, 55). So a detail
@@ -2308,7 +2306,7 @@ the old code (blade and spur) and passes now. Drawings, cruck and GUI
 suites 0 failed.
 
 **Frame survey.** `docs/frame-survey.md`: a first pass over the timber
-framing shelf for new frame generators (German Kehlbalkendach with
+framing books for new frame generators (German Kehlbalkendach with
 stehender/liegender Stuhl from Holzer, US square rule frames from Beemer
 and Sobon, the reciprocal frame from Larsen, the Japanese wagoya, the Dutch
 barn H-bent). Its page references are not yet checked by hand.
@@ -2410,9 +2408,8 @@ says so); the sweep sets move the strut foot in. Pictures looked at:
 `docs/images/roof_german_{stuhl,binder,couple,stuhl_long,
 strut_lap_apart,foot}.png` (the Binder section has Bild 5.51's layout).
 
-**OCR.** David has more old books to scan. `~/.local/bin/ocr-book IN.pdf
-[LANGS]` (ocrmypdf, German and Fraktur models in ~/.local/share/tessdata,
-plain PDF output because the PDF/A step's Ghostscript fails here).
+**OCR.** Scanned books go through ocrmypdf with the German and Fraktur
+tesseract models (plain PDF output, because the PDF/A step's Ghostscript fails).
 
 **Open:** lying Stuhl (Bild 6.40), Versatz, scarfs in the longitudinal
 timbers, Opderbecke's cog width (which timber's width is meant was not
@@ -2594,8 +2591,8 @@ rule tradition and the joints its frames need, (B) Beemer's core frame,
 1; text read and figures rendered). David's later finds for future rounds:
 James Mitchell, *The Craft of Modular Post & Beam* (Hartley & Marks 1997,
 ISBN 0-88179-131-8, an Internet Archive scan, OCR text only) and
-*Timberframe: The Art and Craft of the Post-and-Beam Home*, both on the
-Timber Frame shelf; Sobon's *Timber Frame Construction* is there as an
+*Timberframe: The Art and Craft of the Post-and-Beam Home*, both among the
+timber frame books; Sobon's *Timber Frame Construction* is among them as an
 epub.
 
 **Tradition** `traditions.AMERICAN`, "US square rule (Beemer)", base
@@ -2838,7 +2835,7 @@ Sources read first, rows in `docs/dutch-barn-sources.md`: HATJ (PDF =
 printed + 3) pp6-7 (Figs 14-16 rendered at 400 dpi), p21, p31, p33,
 pp35-39, p45, p46; TFC (EPUB print markers) pp33-34 and the saltbox garage
 pp171-172; Hand Hewn (PDF = printed + 1) p56, p126. The survey's other
-Dutch barn sources (Fitchen) are not on the shelf.
+Dutch barn sources (Fitchen) are not among these books.
 
 **Tusk tenon pins.** `TuskTenon` now uses `Pegs`, `PegDiameter`,
 `PegDistance`, `DrawboreOffset`, `PlainPinned` and reuses
@@ -3430,8 +3427,7 @@ machinery is removed in the next commit.
 
 ### Step 4, piece 38 (2026-12-11): A-frame family
 
-David's inspiration folder (Library/Maker/Tiny Houses/A-frame cabin,
-photographs only). Sources in `docs/aframe-sources.md`: Lantz, *Everyone's
+Photographs of A-frame cabins, looked at for patterns only. Sources in `docs/aframe-sources.md`: Lantz, *Everyone's
 Cabin in the Woods* (USDA FS 2010) p43 and p49 (plan 29L, an equilateral
 triangle 16 ft on all sides), Mulfinger, *Back to the Cabin* pp87, 89
 (midspan ties carry the loft), Rahn, *The Modern A-Frame* (Reemelin, 7 ft

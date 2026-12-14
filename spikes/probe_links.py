@@ -66,7 +66,7 @@ p("after undo: objects", [o.Name for o in doc.Objects], "T.Js =", [j.Name for j 
 doc.recompute()
 p("states", [(o.Name, o.State) for o in doc.Objects])
 import os
-path = os.path.expanduser("~/store/code/sandbranch/FreeCAD-Mortise/spikes/out/probe_links.FCStd")
+path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "out", "probe_links.FCStd")
 doc.saveAs(path); App.closeDocument("probe")
 doc = App.openDocument(path)
 p("reopened, states", [(o.Name, o.State) for o in doc.Objects])
